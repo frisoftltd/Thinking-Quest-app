@@ -1,0 +1,7 @@
+/vendor/
+/node_modules/
+/assets/build/*
+!/assets/build/.gitkeep
+*.zip
+.env
+/reference/
