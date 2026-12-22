@@ -1,0 +1,80 @@
+name: Build release zip
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SLUG: tangnest-thinking-quest
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name }}
+
+      - name: Check that the tag matches the plugin version
+        run: |
+          TAG_VERSION="${TAG#v}"
+          HEADER_VERSION=$(grep -m1 -E '^[[:space:]]*\*[[:space:]]*Version:' "$SLUG.php" | sed -E 's/.*Version:[[:space:]]*//' | tr -d '[:space:]')
+          CONST_VERSION=$(grep -m1 "define( 'TQ_VERSION'" "$SLUG.php" | sed -E "s/.*'TQ_VERSION', *'([^']+)'.*/\1/")
+          echo "Tag: $TAG_VERSION  Header: $HEADER_VERSION  TQ_VERSION: $CONST_VERSION"
+          if [ "$TAG_VERSION" != "$HEADER_VERSION" ] || [ "$TAG_VERSION" != "$CONST_VERSION" ]; then
+            echo "::error::Tag $TAG does not match the plugin header Version and TQ_VERSION."
+            exit 1
+          fi
+
+      - name: Install Composer dependencies (only if composer.json exists)
+        if: hashFiles('composer.json') != ''
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
+      - name: Copy the plugin into its folder
+        run: |
+          BUILD="$RUNNER_TEMP/build"
+          mkdir -p "$BUILD/$SLUG"
+          rsync -a \
+            --exclude='.git' \
+            --exclude='.github' \
+            --exclude='node_modules' \
+            --exclude='tests' \
+            --exclude='reference' \
+            --exclude='*.md' \
+            --exclude='*.html' \
+            --exclude='.gitignore' \
+            --exclude='.gitkeep' \
+            --exclude='composer.json' \
+            --exclude='composer.lock' \
+            ./ "$BUILD/$SLUG/"
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
+
+      - name: Create the zip
+        run: |
+          cd "$BUILD"
+          zip -r -q "$SLUG.zip" "$SLUG"
+          unzip -l "$SLUG.zip"
+
+      - name: Check that vendor/autoload.php is in the zip (only if composer.json exists)
+        if: hashFiles('composer.json') != ''
+        run: |
+          if ! unzip -l "$BUILD/$SLUG.zip" | grep -q "$SLUG/vendor/autoload.php"; then
+            echo "::error::vendor/autoload.php is missing from the zip."
+            exit 1
+          fi
+
+      - name: Check that no HTML file is in the zip
+        run: |
+          if unzip -l "$BUILD/$SLUG.zip" | grep -qiE '\.html?$'; then
+            echo "::error::An HTML file was found in the zip."
+            exit 1
+          fi
+
+      - name: Attach the zip to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" "$BUILD/$SLUG.zip" --clobber --repo "$GITHUB_REPOSITORY"

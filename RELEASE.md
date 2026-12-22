@@ -1,0 +1,55 @@
+# Release process — Tangnest Thinking Quest
+
+Sites update this plugin from GitHub Releases of `frisoftltd/Thinking-Quest-app`.
+The updater (`src/Update/GitHubUpdater.php`) reads the latest **full** release and
+uses only the `tangnest-thinking-quest.zip` file attached to it.
+
+## Releasing a new version
+
+1. Bump the version in **both** places in `tangnest-thinking-quest.php`:
+   - the header line `* Version: X.Y.Z`
+   - `define( 'TQ_VERSION', 'X.Y.Z' );`
+2. Add a row to the history table below.
+3. Commit and push to `main`.
+4. Publish a full release (not a draft, not a pre-release) with the tag `vX.Y.Z`:
+
+   ```
+   gh release create vX.Y.Z --title "vX.Y.Z" --notes "What changed." --latest
+   ```
+
+   The release notes are shown as the changelog in WordPress (View details).
+5. The **Build release zip** workflow (`.github/workflows/release.yml`) runs on publish:
+   - fails if the tag does not match the header Version and `TQ_VERSION`;
+   - copies the plugin into `tangnest-thinking-quest/`, leaving out `.git`, `.github`,
+     `node_modules`, `tests`, `reference`, Markdown files, HTML files, `.gitignore`,
+     `.gitkeep`, `composer.json` and `composer.lock`;
+   - if `composer.json` exists, runs `composer install --no-dev` and fails when
+     `vendor/autoload.php` is missing from the zip;
+   - attaches `tangnest-thinking-quest.zip` to the release.
+6. Check it worked: `gh run watch`, then `gh release view vX.Y.Z` must list
+   `tangnest-thinking-quest.zip`.
+
+Never commit or release HTML lesson files, exam answers, passwords, `.env` files or learner data.
+
+## Updating sites
+
+- **First install is manual**: download `tangnest-thinking-quest.zip` from a release and upload it
+  in Plugins → Add New → Upload Plugin. After that, updates arrive through WordPress.
+- Sites check GitHub about twice a day (answer cached 6 hours). To check now, click
+  **Check for Updates** on the plugin's row in Plugins.
+- After an update, OPcache is reset if the server allows it.
+
+## If no update is offered
+
+- The release must be a **full** release: `/releases/latest` ignores drafts and pre-releases.
+- The zip must be attached. Until it is, no update is offered and the answer is not cached.
+- The tag must be higher than the installed version (`v0.2.0` > `0.1.0`).
+- If GitHub could not be reached, the plugin waits 15 minutes before asking again and writes
+  the reason to the PHP error log, prefixed `[Tangnest Thinking Quest]`. Clicking
+  Check for Updates skips the wait.
+
+## History
+
+| Version | Date       | Notes                                       |
+|---------|------------|---------------------------------------------|
+| 0.1.0   | 2026-12-22 | First release: minimal plugin with GitHub updater. |
