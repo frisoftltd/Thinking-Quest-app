@@ -41,4 +41,23 @@ final class Settings {
 		$all['show_test_panel'] = (bool) $show;
 		update_option( self::OPTION, $all, false );
 	}
+
+	/**
+	 * Whether a chapter is shown automatically in its mapped lesson (off by default).
+	 *
+	 * @return bool
+	 */
+	public static function auto_show_in_lesson() {
+		$all = self::all();
+		return ! empty( $all['auto_show_in_lesson'] );
+	}
+
+	/**
+	 * @param bool $show Show automatically.
+	 */
+	public static function set_auto_show_in_lesson( $show ) {
+		$all                        = self::all();
+		$all['auto_show_in_lesson'] = (bool) $show;
+		update_option( self::OPTION, $all, false );
+	}
 }

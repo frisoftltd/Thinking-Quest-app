@@ -9,6 +9,7 @@ namespace Tangnest\ThinkingQuest;
 
 use Tangnest\ThinkingQuest\Access\AccessPolicy;
 use Tangnest\ThinkingQuest\Access\AccessService;
+use Tangnest\ThinkingQuest\Admin\LessonEditorButton;
 use Tangnest\ThinkingQuest\Admin\SettingsPage;
 use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
@@ -57,9 +58,13 @@ final class Plugin {
 		$access   = new AccessService( $adapter, new AccessPolicy(), $audit );
 		$mapping  = new MappingService( $adapter, $chapters, $audit );
 
+		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access );
+
 		( new CompletionGuard( $adapter, $chapters, $audit ) )->register();
-		( new ChapterShortcode( $adapter, $chapters, $progress, $access ) )->register();
+		$shortcode->register();
 		( new RestController( $adapter, $chapters, $progress, $access, $mapping ) )->register();
+		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
+		( new LessonEditorButton( $chapters, $shortcode ) )->register();
 
 		if ( is_admin() ) {
 			( new SettingsPage( $adapter, $chapters, $audit, $mapping ) )->register();

@@ -55,6 +55,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.1.0   | 2026-12-22 | First release: minimal plugin with GitHub updater. |
 | 0.1.1   | 2026-12-22 | Updater test release; workflow uses actions/checkout@v5. |
 | 0.2.0   | 2026-12-23 | Phase 1: database and migrations, Tutor LMS adapter, Chapter 1 course mapping, permissions and access checks, REST API, completion guard, test panel. |
+| 0.2.1   | 2026-12-23 | Fix: shortcode shown as text in Tutor lessons (non-breaking space / curly quotes); "Add Thinking Quest Chapter" button in both course builders; optional auto-show in the mapped lesson. |
 
 ## Database migrations
 

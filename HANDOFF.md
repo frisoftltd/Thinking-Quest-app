@@ -2,7 +2,7 @@
 
 ## Version
 
-- Released: 0.2.0 (Phase 1). Previous: 0.1.1 (updater).
+- Released: 0.2.1 (Phase 1 fix). Previous: 0.2.0 (Phase 1), 0.1.1 (updater).
 - Database schema: 3 (option `tq_db_version`).
 
 ## Approved phases
@@ -44,13 +44,37 @@
   transients.
 - Assets are plain CSS/JS in `assets/src/` (no build step). Loaded only on pages with the
   shortcode; printed inline as a fallback when they were not enqueued.
+- 0.2.1 shortcode repair: Tutor's course-builder TinyMCE saves with entity_encoding "raw", so a
+  non-breaking space typed after the tag is stored as U+00A0, and WordPress's do_shortcode()
+  then prints the shortcode as text. `src/Frontend/ShortcodeNormalizer.php` (plain PHP, unit
+  tested) repairs only our own tag on `the_content` at priority 9 (before wptexturize and
+  do_shortcode): U+00A0, U+200B, `&nbsp;`, `&#160;` become spaces, curly quotes become straight.
+  Fallback on Tutor's `tutor_lesson/single/content` runs our tag only. Attributes left in
+  positional form are recovered.
+- 0.2.1 "Add Thinking Quest Chapter" button (`src/Admin/LessonEditorButton.php`,
+  `assets/src/teacher/lesson-editor-button.js`): Tutor 4.2.5 has no hook, filter or JS slot for
+  editor buttons, so a script is enqueued on `tutor_before_course_builder_load` (both builders:
+  wp-admin `admin.php?page=create-course` and the Pro front-end `dashboard/create-course`) and
+  places the button inside the lesson modal (marker: Tutor's `data-testid="save-lesson"` button)
+  after "Add H5P Content" or "Add Media". tq_manage users only. It inserts the shortcode with
+  straight quotes and plain spaces. Depends on Tutor's markup (not a public API): re-check after
+  every Tutor update; if the markup changes the button just does not appear.
+- 0.2.1 setting "Show the chapter automatically in its mapped lesson" (`tq_settings`
+  `auto_show_in_lesson`, default off, changes logged): appends the chapter's shortcode to the
+  mapped lesson's content on the front end. Never added when the lesson already contains our
+  shortcode. Keeps Tutor's Overview tab visible for an otherwise empty lesson
+  (`tutor_has_lesson_content`).
 
 ## Tests run
 
 - `php -l` on every PHP file: no syntax errors (local PHP 8.3; code written for PHP 7.4).
 - `php tests/Unit/AccessPolicyTest.php`: 34 of 34 checks passed, exit code 0.
-- Class load check (all 22 classes and interfaces load without WordPress; migrations implement
+- `php tests/Unit/ShortcodeNormalizerTest.php`: 29 of 29 checks passed, exit code 0 (0.2.1).
+- Class load check (all 24 classes and interfaces load without WordPress; migrations implement
   the interface).
+- 0.2.1, outside the repo: WordPress 6.8 core `shortcodes.php` + `formatting.php` run with the
+  normaliser in the the_content order (repair 9, wptexturize/wpautop 10, do_shortcode 11):
+  U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
 
@@ -70,6 +94,14 @@
 - Uninstall removes only transients.
 - Every test-panel button for: learner, course instructor, unrelated instructor, administrator,
   administrator with `tq_view_private_records`, guest.
+- 0.2.1: the lesson from the defect report renders without retyping; curly-quoted and
+  `&nbsp;` variants render; other shortcodes (H5P) unchanged.
+- 0.2.1: "Add Thinking Quest Chapter" button in the wp-admin builder and the front-end
+  `dashboard/create-course` builder (lesson modal only, not in quiz/assignment/course
+  description editors), Visual and Text tabs, inserted text is saved with the lesson, button
+  hidden for users without tq_manage.
+- 0.2.1: auto-show setting off by default; on: chapter appears in the mapped lesson only, not
+  twice when the shortcode is also present, Overview tab shown for an empty lesson.
 
 ## Known issues
 
@@ -85,9 +117,14 @@
 - Whether Tutor 4.x loads lesson content by AJAX, and whether the inline fallback then runs,
   is NOT VERIFIED.
 - The audit log has no screen for older entries yet (latest 20 on the settings screen).
+- 0.2.1 editor button depends on Tutor's course-builder markup (`.button.insert-media.add_media`,
+  `.add-h5p-content-button`, `data-testid="save-lesson"`, `.wp-editor-wrap`). Not in an editor
+  that Tutor renders inside an iframe (inline TinyMCE mode). NOT VERIFIED on staging.
+- If the H5P button is drawn before "Add Media", our button can stay next to the H5P button's
+  first position (cosmetic).
 
 ## Next action
 
-Update staging to 0.2.0 (Check for Updates, or upload the release zip), copy the Environment box from the
+Update staging to 0.2.1 (Check for Updates, or upload the release zip), copy the Environment box from the
 Thinking Quest screen, map Chapter 1, switch on the test panel, and run the NOT RUN list with
 test accounts that use synthetic email addresses.

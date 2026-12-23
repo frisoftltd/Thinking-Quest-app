@@ -47,32 +47,137 @@ final class ChapterShortcode {
 	/** @var bool Inline JS already printed in this request. */
 	private $inline_js_printed = false;
 
+	/** @var ShortcodeNormalizer */
+	private $normalizer;
+
+	/** @var array<int, array|null> Auto-insert chapter per lesson id (request cache). */
+	private $auto_cache = array();
+
 	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access ) {
-		$this->adapter  = $adapter;
-		$this->chapters = $chapters;
-		$this->progress = $progress;
-		$this->access   = $access;
+		$this->adapter    = $adapter;
+		$this->chapters   = $chapters;
+		$this->progress   = $progress;
+		$this->access     = $access;
+		$this->normalizer = new ShortcodeNormalizer( self::TAG );
 	}
 
 	public function register() {
 		add_shortcode( self::TAG, array( $this, 'render' ) );
 		add_action( 'template_redirect', array( $this, 'prepare_page' ), 1 );
+
+		// Repair our tag before wptexturize (10) and do_shortcode (11); optionally add the chapter.
+		add_filter( 'the_content', array( $this, 'filter_content' ), 9 );
+		// Tutor's legacy/AJAX lesson output: render our tag if it is still raw (our tag only).
+		add_filter( 'tutor_lesson/single/content', array( $this, 'fallback_render' ), 20 );
+		// Keep Tutor's Overview tab visible when the chapter is added automatically to an empty lesson.
+		add_filter( 'tutor_has_lesson_content', array( $this, 'has_lesson_content' ), 20, 2 );
 	}
 
 	/**
-	 * Before any output: no caching and assets only on pages that use the shortcode.
+	 * Before any output: no caching and assets only on pages that show the chapter.
 	 */
 	public function prepare_page() {
 		if ( ! is_singular() ) {
 			return;
 		}
 		$post = get_queried_object();
-		if ( ! $post instanceof \WP_Post || ! has_shortcode( (string) $post->post_content, self::TAG ) ) {
+		if ( ! $post instanceof \WP_Post ) {
+			return;
+		}
+		$uses_shortcode = has_shortcode( $this->normalizer->normalize( (string) $post->post_content ), self::TAG );
+		if ( ! $uses_shortcode && ! $this->auto_chapter_for( (int) $post->ID ) ) {
 			return;
 		}
 		$this->no_cache();
 		nocache_headers();
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ) );
+	}
+
+	/**
+	 * the_content, priority 9: repair our tag; add the chapter to its mapped lesson when the
+	 * setting is on and the lesson does not already contain our shortcode.
+	 *
+	 * @param string $content Content.
+	 * @return string
+	 */
+	public function filter_content( $content ) {
+		if ( ! is_string( $content ) ) {
+			return $content;
+		}
+		$content = $this->normalizer->normalize( $content );
+
+		$post = get_post();
+		if ( $post instanceof \WP_Post && ! $this->normalizer->contains( $content ) ) {
+			$chapter = $this->auto_chapter_for( (int) $post->ID );
+			if ( $chapter ) {
+				$content .= "\n\n" . $this->shortcode_for( $chapter ) . "\n";
+			}
+		}
+		return $content;
+	}
+
+	/**
+	 * Fallback for Tutor output that did not pass through do_shortcode: run OUR tag only.
+	 *
+	 * @param string $html Lesson HTML.
+	 * @return string
+	 */
+	public function fallback_render( $html ) {
+		if ( ! is_string( $html ) || ! $this->normalizer->contains( $html ) ) {
+			return $html;
+		}
+		$html   = $this->normalizer->normalize( $html );
+		$regex  = get_shortcode_regex( array( self::TAG ) );
+		$result = preg_replace_callback( '/' . $regex . '/', 'do_shortcode_tag', $html );
+		return null === $result ? $html : $result;
+	}
+
+	/**
+	 * @param mixed $has       Tutor's value.
+	 * @param int   $lesson_id Lesson id.
+	 * @return mixed
+	 */
+	public function has_lesson_content( $has, $lesson_id = 0 ) {
+		if ( $has ) {
+			return $has;
+		}
+		return $this->auto_chapter_for( (int) $lesson_id ) ? true : $has;
+	}
+
+	/**
+	 * Chapter to add automatically to this lesson, or null (setting off, not a mapped lesson,
+	 * or not a front-end view).
+	 *
+	 * @param int $post_id Post id.
+	 * @return array|null
+	 */
+	private function auto_chapter_for( $post_id ) {
+		if ( $post_id <= 0 || ! Settings::auto_show_in_lesson() ) {
+			return null;
+		}
+		if ( ( is_admin() && ! wp_doing_ajax() ) || ( defined( 'REST_REQUEST' ) && REST_REQUEST ) ) {
+			return null;
+		}
+		if ( ! array_key_exists( $post_id, $this->auto_cache ) ) {
+			$chapter                      = $this->chapters->find_by_lesson( $post_id );
+			$this->auto_cache[ $post_id ] = ( $chapter && ChapterRepository::is_mapped( $chapter ) ) ? $chapter : null;
+		}
+		return $this->auto_cache[ $post_id ];
+	}
+
+	/**
+	 * Shortcode text for a chapter (straight quotes, plain spaces).
+	 *
+	 * @param array $chapter Chapter.
+	 * @return string
+	 */
+	public function shortcode_for( $chapter ) {
+		$programme = $this->chapters->programme_slug( (int) $chapter['programme_id'] );
+		$text      = '[' . self::TAG . ' chapter="' . $chapter['slug'] . '"';
+		if ( '' !== $programme && Migration002Seed::PROGRAMME_SLUG !== $programme ) {
+			$text .= ' programme="' . $programme . '"';
+		}
+		return $text . ']';
 	}
 
 	public function enqueue() {
@@ -95,6 +200,8 @@ final class ChapterShortcode {
 	public function render( $atts ) {
 		$this->no_cache(); // Fallback when prepare_page() did not see the shortcode.
 
+		// Named attributes WordPress left in positional form (e.g. after an &nbsp; entity).
+		$atts = $this->normalizer->recover_named( is_array( $atts ) ? $atts : array(), array( 'chapter', 'programme' ) );
 		$atts = shortcode_atts(
 			array(
 				'chapter'   => Migration002Seed::CHAPTER_SLUG,
@@ -104,7 +211,9 @@ final class ChapterShortcode {
 			self::TAG
 		);
 
-		$chapter = $this->chapters->find_by_slug( sanitize_key( $atts['programme'] ), sanitize_key( $atts['chapter'] ) );
+		$programme_slug = sanitize_key( $this->normalizer->clean_value( $atts['programme'] ) );
+		$chapter_slug   = sanitize_key( $this->normalizer->clean_value( $atts['chapter'] ) );
+		$chapter        = $this->chapters->find_by_slug( $programme_slug, $chapter_slug );
 		if ( ! $chapter || ! $this->access->can_view_chapter( $chapter ) ) {
 			return $this->inline_css() . $this->denied();
 		}

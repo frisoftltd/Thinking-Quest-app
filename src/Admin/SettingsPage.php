@@ -206,10 +206,15 @@ final class SettingsPage {
 
 	private function render_settings() {
 		?>
-		<h2><?php esc_html_e( 'Testing', 'tangnest-thinking-quest' ); ?></h2>
+		<h2><?php esc_html_e( 'Display and testing', 'tangnest-thinking-quest' ); ?></h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="tq_save_settings">
 			<?php wp_nonce_field( 'tq_save_settings' ); ?>
+			<label>
+				<input type="checkbox" name="auto_show_in_lesson" value="1" <?php checked( Settings::auto_show_in_lesson() ); ?>>
+				<?php esc_html_e( 'Show the chapter automatically in its mapped lesson', 'tangnest-thinking-quest' ); ?>
+			</label>
+			<p class="description"><?php esc_html_e( 'Adds the chapter at the end of the mapped lesson\'s content. It is never added twice: a lesson that already contains the Thinking Quest shortcode is left as it is.', 'tangnest-thinking-quest' ); ?></p>
 			<label>
 				<input type="checkbox" name="show_test_panel" value="1" <?php checked( Settings::show_test_panel() ); ?>>
 				<?php esc_html_e( 'Show Phase 1 test panel', 'tangnest-thinking-quest' ); ?>
@@ -411,6 +416,13 @@ final class SettingsPage {
 		if ( $old !== $new ) {
 			Settings::set_show_test_panel( $new );
 			$this->audit->log( get_current_user_id(), 'test_panel_changed', 'setting', 0, $old ? '1' : '0', $new ? '1' : '0' );
+		}
+
+		$old_auto = Settings::auto_show_in_lesson();
+		$new_auto = ! empty( $_POST['auto_show_in_lesson'] );
+		if ( $old_auto !== $new_auto ) {
+			Settings::set_auto_show_in_lesson( $new_auto );
+			$this->audit->log( get_current_user_id(), 'auto_show_changed', 'setting', 0, $old_auto ? '1' : '0', $new_auto ? '1' : '0' );
 		}
 		$this->finish( 'success', __( 'Settings saved.', 'tangnest-thinking-quest' ) );
 	}
