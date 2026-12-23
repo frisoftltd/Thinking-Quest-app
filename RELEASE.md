@@ -59,7 +59,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.2.2   | 2026-12-23 | Mapped lesson fills the content area (no tabs, card frame or Mark as Complete); readable chapter title; editor button placement fix, diagnostics and second hook. |
 | 0.2.3   | 2026-12-23 | Chapter lesson: 24px space beside the panel (16px on phones), 32px panel padding (20px on phones), border-box, rounded corners; text no longer cut on the left. |
 | 0.2.4   | 2026-12-23 | Learner look for the chapter: hero with drawn scene, greeting by name, "Your quest" cards (plain text, Opening soon); Tutor course sidebar and top bar restyled on the chapter lesson only. |
-| 0.3.0   | unreleased | Phase 2: three activities, Tool Vault, saved drafts and submissions. Migrations 4-6 (schema 6): `tq_content_versions`, `tq_chapters.published_version_id`, Chapter 1 content version 1 imported and published, `tq_items`, `tq_submissions`. |
+| 0.3.0   | 2026-12-23 | Phase 2: three activities, Tool Vault, saved drafts and submissions. Migrations 4-6 (schema 6): `tq_content_versions`, `tq_chapters.published_version_id`, Chapter 1 content version 1 imported and published, `tq_items`, `tq_submissions`. |
 
 ## Database migrations
 

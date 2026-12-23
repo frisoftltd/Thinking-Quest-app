@@ -2,8 +2,8 @@
 
 ## Version
 
-- Built, NOT released: 0.3.0 (Phase 2, branch `phase-2`).
-- Released: 0.2.4 (learner look). Previous: 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
+- Released: 0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions).
+- Previous: 0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
 - Database schema: 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4 (option `tq_db_version`).
 
@@ -13,7 +13,7 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — built (0.3.0),
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0),
   not released, not tested on staging.
 - Not started (do not build yet): file uploads, teacher screens, chat, marking work as verified,
   final project, exam, badges.
@@ -289,7 +289,7 @@ Phase 1 and earlier:
 
 ## Next action
 
-After "RELEASE 0.3.0": update staging to 0.3.0 (Check for Updates, or upload the release zip),
+Update staging to 0.3.0 (Check for Updates, or upload the release zip),
 check `tq_db_version` = 6, open the mapped Chapter 1 lesson as an enrolled test learner and as an
 administrator, and run the Phase 2 NOT RUN list (P2.1, P2.2, two tabs, lost connection, ended
 session, second learner, preview, another lesson) with test accounts that use synthetic email
