@@ -219,3 +219,42 @@ body.admin-bar .tq-chapter.tq-chapter--fill {
 		--tq-fill-offset: 220px;
 	}
 }
+
+/* ------------------------------------------------------------------
+ * 0.2.3 — space around and inside the panel (mapped lesson only).
+ * Since 0.2.2 the container had no inline padding on desktop, so the panel's left edge sat
+ * exactly on the right edge of Tutor's fixed sidebar (z-index 20, drawn on top); on phones
+ * Tutor's .tutor-lesson-content { margin-inline: -16px } pulled it to the window edge. The
+ * panel padding is raised in specificity so a theme rule cannot zero it.
+ * ------------------------------------------------------------------ */
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-container,
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-learning-area-container {
+	padding-inline: 24px;
+}
+
+body.tq-chapter-lesson .tutor-learning-area .tutor-lesson-content,
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-lesson-content {
+	margin-inline: 0;
+}
+
+body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
+.tutor-learning-area:has(.tq-chapter--fill) .tq-chapter.tq-chapter--fill {
+	box-sizing: border-box;
+	max-width: 100%;
+	min-width: 0;
+	padding: 32px;
+	border-radius: 12px;
+	overflow-wrap: break-word;
+}
+
+@media (max-width: 576px) {
+	body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-container,
+	.tutor-learning-area:has(.tq-chapter--fill) .tutor-learning-area-container {
+		padding-inline: 16px;
+	}
+
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
+	.tutor-learning-area:has(.tq-chapter--fill) .tq-chapter.tq-chapter--fill {
+		padding: 20px;
+	}
+}

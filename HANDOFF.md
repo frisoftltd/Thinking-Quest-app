@@ -2,8 +2,8 @@
 
 ## Version
 
-- Released: 0.2.2 (mapped-lesson layout). Previous: 0.2.1 (Phase 1 fix), 0.2.0 (Phase 1),
-  0.1.1 (updater).
+- Released: 0.2.3 (panel spacing). Previous: 0.2.2 (mapped-lesson layout), 0.2.1 (Phase 1
+  fix), 0.2.0 (Phase 1), 0.1.1 (updater).
 - Database schema: 3 (option `tq_db_version`).
 
 ## Approved phases
@@ -148,10 +148,15 @@
 - 0.2.1 front-end builder: the button did not appear for an administrator. The cause was NOT
   confirmed from the source (hook, marker and main-page modal were ruled out); 0.2.2 ships a
   placement fix plus diagnostics. Read `data-tq-editor-button` on staging to close this.
+- 0.2.3 left clipping: cause taken from the Tutor source, NOT confirmed on screen. Since
+  0.2.2 the panel had 0px space next to Tutor's fixed 320px sidebar (z-index 20) on desktop,
+  and Tutor's -16px margin put it on the window edge on phones. 0.2.3 adds 24px/16px
+  container padding, removes that margin on the chapter lesson only, and sets 32px/20px
+  panel padding with higher specificity (a theme rule cannot zero it).
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
 
-Update staging to 0.2.2 (Check for Updates, or upload the release zip), copy the Environment box from the
+Update staging to 0.2.3 (Check for Updates, or upload the release zip), copy the Environment box from the
 Thinking Quest screen, map Chapter 1, switch on the test panel, and run the NOT RUN list with
 test accounts that use synthetic email addresses.
