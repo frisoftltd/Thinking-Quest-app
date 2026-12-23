@@ -576,20 +576,10 @@ body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages but
 	color: #ffffff;
 }
 
-/* Below the WordPress admin bar and, in the mapped lesson, below Tutor's fixed top bar. */
+/* Below the WordPress admin bar. (On the mapped lesson the bar is fixed instead: see 0.3.3.) */
 @media (min-width: 783px) {
 	body.admin-bar .tq-chapter .tq-topbar {
 		top: 32px;
-	}
-}
-
-body.tq-chapter-lesson .tq-chapter .tq-topbar {
-	top: var(--tutor-learning-header-height, 64px);
-}
-
-@media (min-width: 783px) {
-	body.tq-chapter-lesson.admin-bar .tq-chapter .tq-topbar {
-		top: calc(var(--tutor-learning-header-height, 64px) + 32px);
 	}
 }
 
@@ -809,6 +799,191 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	.tq-chapter.tq-chapter .tq-topbar .tq-tab,
 	.tq-work.tq-work .tq-topbar .tq-tab {
 		font-size: 14px;
+	}
+}
+
+/* ------------------------------------------------------------------
+ * 0.3.3 — on the MAPPED lesson our bar replaces Tutor's top bar (Tutor 4.2.5 class names,
+ * scoped to body.tq-chapter-lesson; other lessons are unchanged).
+ * - Tutor's .tutor-learning-header (fixed, about 64px) is hidden. Our bar sits full width at
+ *   the very top, directly under the WordPress admin bar, above Tutor's sidebar (z-index 20,
+ *   drawer 22) and our panel. Windows wider than 760px: fixed. 760px or less (approved): in
+ *   the page at the very top, full width, scrolls away.
+ * - --tq-bar-h is the bar's real height (work.js measures it; 66px = one row is the fallback).
+ *   Tutor's 64px content padding becomes bar + gap, link targets get the same scroll-margin,
+ *   and Tutor's sidebar starts below the bar.
+ * - Back button left (the course page); course-menu button right, only while Tutor shows
+ *   the sidebar as a drawer (992px or less, Tutor's own breakpoint).
+ * ------------------------------------------------------------------ */
+body.tq-chapter-lesson {
+	--tq-admin-h: 0px;
+	--tq-bar-h: 66px;
+	--tq-bar-gap: 16px;
+}
+
+/* WordPress's own admin bar heights (32px; 46px at 782px or less). */
+body.tq-chapter-lesson.admin-bar {
+	--tq-admin-h: 32px;
+}
+
+@media (max-width: 782px) {
+	body.tq-chapter-lesson.admin-bar {
+		--tq-admin-h: 46px;
+	}
+}
+
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-header {
+	display: none;
+}
+
+/* Tutor's 8px above the lesson content: the bar or the gap below it provides the space. */
+body.tq-chapter-lesson .tutor-learning-area .tutor-lesson-content {
+	margin-top: 0;
+}
+
+/* Tutor's own rules (theme-header mode) read this for the sidebar's top. */
+body.tq-chapter-lesson .tutor-learning-area {
+	--tutor-learning-header-height: var(--tq-bar-h);
+}
+
+/* The lesson bar is its own container: brand text and tab scrolling follow the BAR's width. */
+body.tq-chapter-lesson .tq-chapter .tq-topbar--lesson {
+	container: tq-bar / inline-size;
+}
+
+.tq-chapter .tq-topbar__back,
+.tq-chapter .tq-topbar__menu {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	width: 44px;
+	height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 1px solid #456480;
+	border-radius: 12px;
+	background: #26405f;
+	box-shadow: none;
+	color: #ffffff;
+	font: inherit;
+	line-height: 1;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.tq-chapter.tq-chapter .tq-topbar__back:hover,
+.tq-chapter.tq-chapter .tq-topbar__menu:hover {
+	background: #345374;
+	color: #ffffff;
+}
+
+.tq-chapter.tq-chapter .tq-topbar__back:focus-visible,
+.tq-chapter.tq-chapter .tq-topbar__menu:focus-visible {
+	outline: 3px solid #ffd166;
+	outline-offset: 2px;
+}
+
+.tq-chapter .tq-topbar__back svg,
+.tq-chapter .tq-topbar__menu svg {
+	display: block;
+	width: 20px;
+	height: 20px;
+}
+
+/* The menu only while Tutor's sidebar is a drawer (Tutor: max-width 992px). */
+.tq-chapter.tq-chapter .tq-topbar__menu {
+	display: none;
+}
+
+@media (max-width: 992px) {
+	body.tq-chapter-lesson .tq-chapter.tq-chapter .tq-topbar__menu {
+		display: inline-flex;
+	}
+}
+
+/* Not enough room for the name on the lesson bar (back button: 56px more than 0.3.2). */
+@container tq-bar (max-width: 1049px) {
+	.tq-chapter .tq-topbar--lesson .tq-topbar__brand-text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}
+
+@container tq-bar (max-width: 1189px) {
+	.tq-chapter .tq-topbar--lesson.tq-topbar--teacher .tq-topbar__brand-text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}
+
+/* Wider than 760px: fixed, full width, under the admin bar. */
+@media (min-width: 761px) {
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
+		position: fixed;
+		top: var(--tq-admin-h);
+		right: 0;
+		left: 0;
+		z-index: 30;
+		margin: 0;
+		border-radius: 0;
+	}
+
+	body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-content {
+		padding-top: calc(var(--tq-bar-h) + var(--tq-bar-gap));
+	}
+
+	/* Sidebar (column or drawer) starts below the bar. */
+	body.tq-chapter-lesson .tutor-learning-area:not(.tutor-has-site-shell) .tutor-learning-sidebar {
+		top: calc(var(--tq-admin-h) + var(--tq-bar-h));
+		height: calc(100vh - var(--tq-admin-h) - var(--tq-bar-h));
+		height: calc(100dvh - var(--tq-admin-h) - var(--tq-bar-h));
+	}
+
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill [id] {
+		scroll-margin-top: calc(var(--tq-admin-h) + var(--tq-bar-h) + var(--tq-bar-gap));
+	}
+
+	/* Tutor's theme-header mode: below the theme header (NOT VERIFIED on staging). */
+	body.tq-chapter-lesson .tutor-learning-area.tutor-has-site-shell .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
+		top: var(--tutor-site-header-offset, var(--tq-admin-h));
+	}
+}
+
+/* 760px or less: at the very top of the page, full width (out of the panel's side padding). */
+@media (max-width: 760px) {
+	body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-content {
+		padding-top: 0;
+		padding-inline-end: 0;
+	}
+
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
+		margin: 0 -24px 16px;
+		border-radius: 0;
+	}
+
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill [id] {
+		scroll-margin-top: calc(var(--tq-admin-h) + var(--tq-bar-gap));
+	}
+}
+
+/* The panel's side padding is 16px at 576px or less (0.2.3). */
+@media (max-width: 576px) {
+	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
+		margin: 0 -16px 16px;
 	}
 }
 

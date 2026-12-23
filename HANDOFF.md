@@ -2,13 +2,13 @@
 
 ## Version
 
-- Released: 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
-  width).
-- Previous: 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title),
+- Released: 0.3.3 (mapped lesson: our bar replaces Tutor's top bar).
+- Previous: 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
+  width), 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title),
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 7 with 0.3.1 and 0.3.2 (migration 7, no new migration in 0.3.2); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 7 with 0.3.1 to 0.3.3 (migration 7, no new migration since); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -17,7 +17,7 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.2),
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.3),
   not tested on staging.
 - Not started (do not build yet): file uploads, teacher screens, chat, marking work as verified,
   final project, exam, badges.
@@ -226,7 +226,55 @@
 - Markup changes: the brand text is in its own span (`tq-topbar__brand-text`), the star in
   `tq-topbar__star`, locked tabs use `tq-tab__lock` and `tq-tab__sr`; work.js draws the same bar.
 
+### Lesson top bar (0.3.3)
+
+- On the MAPPED lesson only (`body.tq-chapter-lesson`, Tutor 4.2.5 class names, no Tutor or
+  theme file edited), Tutor's white top bar (`.tutor-learning-header`: back arrow, course title,
+  phone sidebar toggle, Complete course / Retake) is hidden and our Thinking Quest bar takes its
+  place: full width at the very top, directly under the WordPress admin bar, above Tutor's
+  sidebar and our panel. Wider than 760px it is fixed; at 760px or less it stays at the very top
+  and full width but scrolls away (approved).
+- Back button (←, left, "Back to the course"): the course page (approved; note Tutor 4.2.5's own
+  arrow goes to the Tutor dashboard). The address comes from `TutorAdapter::course_url()`; no
+  back button when it is empty.
+- Course-menu button (☰, right, "Course content") at 992px or less, where Tutor shows the
+  sidebar as a drawer (Tutor's own breakpoint). It fires Tutor's `toggle-sidebar` window event,
+  like Tutor's hidden button; the click does not bubble, or Tutor's click-outside handler would
+  close the sidebar again.
+- Complete course / Retake from Tutor's bar are gone on this lesson (approved: the plugin
+  controls completion here).
+- Offsets come from the bar's real height: work.js measures it into `--tq-bar-h` on `<body>`
+  (fallback 66px, one row). Tutor's 64px content padding becomes bar + 16px, link targets get the
+  same `scroll-margin-top`, Tutor's sidebar (column and drawer) starts below the bar
+  (`--tq-admin-h`: 32px, or 46px at 782px or less, WordPress's own sizes), Tutor's 8px margin
+  above the lesson content is removed (it made the gap), and `--tutor-learning-header-height`
+  is set to the bar's height for Tutor's theme-header mode.
+- The bar's brand text now follows the bar's own width on the lesson (a named container,
+  `tq-bar`): hidden below 1050px of bar content (1190px with the Teacher tab), measured with the
+  back button.
+- Other lessons, the shortcode on other pages and the activity / Tool Vault screens are
+  unchanged.
+
 ## Tests run
+
+- 0.3.3, outside the repo: a mock of Tutor 4.2.5's learning area (its real
+  `tutor-core.min.css` and `tutor-learning-area.min.css` from a local copy, its header / sidebar
+  / lesson markup, stand-ins for its Alpine sidebar handlers, a fake admin bar, the hostile test
+  theme) in headless Microsoft Edge, learner and administrator, windows 1600, 1366, 1280 and
+  1024 with the sidebar open and closed, 900 and 780 with the drawer, and 390 (in an iframe):
+  22 of 22 runs pass: Tutor's bar hidden, our bar under the admin bar (fixed above 760px, at
+  the very top at 760px or less), full width, on top of the sidebar, page header 16px below the
+  bar and fully visible on load, a link target lands below the bar, sidebar and drawer start
+  below the bar and fit the window, the menu opens the drawer and it stays open, menu shown only
+  at 992px or less, back button = course page, every bar control 44px, pill on one line, no
+  sideways scroll. Two runs first failed "link target below the bar" (administrator, sidebar
+  closed) and passed 4 of 4 when repeated; the probe showed the target 16px below the bar, so it
+  was timing in the test. Another lesson in the same mock: Tutor's bar shown, our bar as in 0.3.2,
+  no back button. 0.3.2 width rules on a normal page: 26 of 26. Functional: learner 92 of 92 (a
+  first run in a new Edge profile failed 3 timing checks, the rerun passed), preview 10 of 10,
+  schema-not-ready 4 of 4, 390px phone: no sideways scroll. `TutorAdapter::course_url()` with
+  stubs: 4 of 4. Tutor's slide animation was switched off in the mock (headless Edge does not run
+  it). Real Tutor, its JavaScript and a real theme were NOT part of this.
 
 - 0.3.2, outside the repo: headless Microsoft Edge with the real home, work.js, a fake API and the
   hostile test theme, learner and administrator (Teacher tab), at panel widths 1200, 1000, 900,
@@ -276,6 +324,17 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Lesson top bar (0.3.3):
+
+- The mapped lesson as a learner and as an administrator, sidebar open and closed (Tutor's «
+  button), at a desktop and a laptop window: no white Tutor bar, no gap above our bar, page header
+  fully visible on load, sidebar below our bar, ← opens the course page.
+- A tablet / phone width: ☰ opens Tutor's course drawer, its × closes it, focus moves into the
+  drawer and back.
+- Another lesson of the course: Tutor's bar and back arrow as before.
+- If Tutor's "show theme header" option is on in the learning area: our bar below the theme
+  header (written from Tutor's CSS only).
 
 Desktop layout fix (0.3.2):
 
@@ -356,6 +415,17 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Lesson top bar (0.3.3) known risks:
+
+- Tutor's theme-header mode (`.tutor-has-site-shell`) is handled from Tutor's CSS only: bar at
+  `--tutor-site-header-offset`. NOT VERIFIED.
+- The ☰ button has no `aria-expanded` (Tutor keeps the open state inside Alpine).
+- On phones the drawer opens over our bar (it starts under the admin bar, as Tutor's does); it is
+  closed with Tutor's own × in the drawer.
+- A theme that puts `transform`, `filter` or `contain` on a Tutor wrapper would stop the fixed
+  bar from spanning the window. NOT VERIFIED with a real theme.
+- Tutor's Complete course / Retake buttons are not shown on the mapped lesson (approved).
+
 Desktop layout fix (0.3.2) known risks:
 
 - Container queries need a 2023 browser (Chrome/Edge 105+, Safari 16+, Firefox 110+). Older
@@ -422,8 +492,8 @@ Phase 1 and earlier:
 
 ## Next action
 
-After the 0.3.2 release: update staging (Check for Updates, or upload the release zip) and run
-the 0.3.2 NOT RUN list with Tutor's sidebar open and closed. Before that (0.3.1): check
+After the 0.3.3 release: update staging (Check for Updates, or upload the release zip) and run
+the 0.3.3 and 0.3.2 NOT RUN lists with Tutor's sidebar open and closed. Before that (0.3.1): check
 `tq_db_version` = 7, run the 0.3.1 NOT RUN list, open the mapped Chapter 1 lesson as an enrolled test learner and as an
 administrator, and run the Phase 2 NOT RUN list (P2.1, P2.2, two tabs, lost connection, ended
 session, second learner, preview, another lesson) with test accounts that use synthetic email

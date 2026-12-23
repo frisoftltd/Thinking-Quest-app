@@ -1501,9 +1501,46 @@
 		});
 	};
 
+	/* ---------------- Mapped-lesson bar (0.3.3) ---------------- */
+
+	/*
+	 * On the mapped lesson our bar replaces Tutor's top bar. Its real height goes into
+	 * --tq-bar-h on <body>, which chapter.css uses for the content offset, scroll-margin and
+	 * the top of Tutor's course sidebar (CSS has a fallback when this does not run). The
+	 * course-menu button fires Tutor's own "toggle-sidebar" window event; the click must not
+	 * bubble, or Tutor's click-outside handler closes the sidebar again (Tutor uses @click.stop).
+	 */
+	function lessonBar() {
+		var bar = document.querySelector('.tq-chapter [data-tq-lesson-bar]');
+		if (!bar || bar.getAttribute('data-tq-bar-ready') === '1') {
+			return;
+		}
+		bar.setAttribute('data-tq-bar-ready', '1');
+		var measure = function () {
+			var height = Math.ceil(bar.getBoundingClientRect().height);
+			if (height > 0) {
+				document.body.style.setProperty('--tq-bar-h', height + 'px');
+			}
+		};
+		measure();
+		if (window.ResizeObserver) {
+			new window.ResizeObserver(measure).observe(bar);
+		} else {
+			window.addEventListener('resize', measure);
+		}
+		var menu = bar.querySelector('[data-tq-course-menu]');
+		if (menu && typeof window.CustomEvent === 'function') {
+			menu.addEventListener('click', function (event) {
+				event.stopPropagation();
+				window.dispatchEvent(new window.CustomEvent('toggle-sidebar'));
+			});
+		}
+	}
+
 	/* ---------------- Start ---------------- */
 
 	function init() {
+		lessonBar();
 		var root = document.querySelector('.tq-chapter[data-tq-work]');
 		if (!root || root.getAttribute('data-tq-work-ready') === '1' || !window.fetch || !window.TQRouteMath) {
 			return;

@@ -99,6 +99,20 @@ final class TutorAdapter {
 	}
 
 	/**
+	 * Public address of a Tutor course (the course page), or '' when it is not a course.
+	 *
+	 * @param int $course_id Tutor course id.
+	 * @return string
+	 */
+	public function course_url( $course_id ) {
+		if ( ! $this->is_course( $course_id ) ) {
+			return '';
+		}
+		$url = get_permalink( (int) $course_id );
+		return is_string( $url ) ? $url : '';
+	}
+
+	/**
 	 * Course of a lesson, or 0 when the post is not a Tutor lesson.
 	 *
 	 * @param int $lesson_id Lesson id.

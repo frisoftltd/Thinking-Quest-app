@@ -256,10 +256,11 @@ final class ChapterShortcode {
 		$preview = WorkService::MODE_PREVIEW === $context['mode'];
 		$total   = ( $content && ! empty( $content['activities'] ) ) ? count( $content['activities'] ) : count( $outline['activities'] );
 		$bar     = ChapterHome::topbar_config( $chapter, $subject->is_instructor || $subject->is_admin, $total, (bool) $content );
+		$fill    = $this->in_mapped_lesson( $chapter );
 
 		ob_start();
 		?>
-		<div class="tq-chapter<?php echo $this->in_mapped_lesson( $chapter ) ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
+		<div class="tq-chapter<?php echo $fill ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
 			<?php
 			$this->home->render(
 				array(
@@ -271,6 +272,7 @@ final class ChapterShortcode {
 					'preview'   => $preview,
 					'name'      => $preview ? '' : $this->first_name( $user ),
 					'bar'       => $bar,
+					'lesson'    => $fill ? ChapterHome::lesson_bar( $this->adapter->course_url( (int) $chapter['tutor_course_id'] ) ) : null,
 				)
 			);
 			?>

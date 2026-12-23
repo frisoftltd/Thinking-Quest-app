@@ -8,7 +8,8 @@
  *   bar is not printed (templates/learning-area/lesson/content.php:83);
  * - tutor_learning_area_lesson_mark_as_complete (templates/learning-area/lesson/footer.php:77)
  *   hides "Mark as Complete" (the completion guard blocks completion anyway).
- * Previous/Next, the course sidebar and the top bar stay. Other lessons are unchanged.
+ * Previous/Next and the course sidebar stay; since 0.3.3 chapter.css hides Tutor's top bar and
+ * our bar takes its place (back button, course menu). Other lessons are unchanged.
  *
  * @package Tangnest\ThinkingQuest
  */

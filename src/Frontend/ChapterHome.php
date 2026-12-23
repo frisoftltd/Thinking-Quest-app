@@ -87,14 +87,35 @@ final class ChapterHome {
 	}
 
 	/**
-	 * The navy top bar on the home. work.js draws the same bar on the screens.
+	 * 0.3.3: extra controls for the bar on the MAPPED lesson, where it replaces Tutor's top bar.
 	 *
-	 * @param array<string, mixed> $bar      topbar_config().
-	 * @param int                  $verified Activities verified.
+	 * @param string $course_url The course page ('' = no back button).
+	 * @return array<string, string>
 	 */
-	public function topbar( $bar, $verified ) {
+	public static function lesson_bar( $course_url ) {
+		return array(
+			'back'      => (string) $course_url,
+			'backLabel' => __( 'Back to the course', 'tangnest-thinking-quest' ),
+			'menuLabel' => __( 'Course content', 'tangnest-thinking-quest' ),
+		);
+	}
+
+	/**
+	 * The navy top bar on the home. work.js draws the same bar on the screens.
+	 * On the mapped lesson ($lesson set) it also has a back button (left) and, below 992px
+	 * (CSS), a course-menu button (right) that opens Tutor's course sidebar.
+	 *
+	 * @param array<string, mixed>       $bar      topbar_config().
+	 * @param int                        $verified Activities verified.
+	 * @param array<string, string>|null $lesson   lesson_bar(), or null.
+	 */
+	public function topbar( $bar, $verified, $lesson = null ) {
+		$classes = 'tq-topbar' . ( $bar['showTeacher'] ? ' tq-topbar--teacher' : '' ) . ( $lesson ? ' tq-topbar--lesson' : '' );
 		?>
-		<nav class="tq-topbar<?php echo $bar['showTeacher'] ? ' tq-topbar--teacher' : ''; ?>" aria-label="<?php echo esc_attr( $bar['label'] ); ?>">
+		<nav class="<?php echo esc_attr( $classes ); ?>" aria-label="<?php echo esc_attr( $bar['label'] ); ?>"<?php echo $lesson ? ' data-tq-lesson-bar' : ''; ?>>
+			<?php if ( $lesson && '' !== $lesson['back'] ) : ?>
+				<a class="tq-topbar__back" href="<?php echo esc_url( $lesson['back'] ); ?>" aria-label="<?php echo esc_attr( $lesson['backLabel'] ); ?>" title="<?php echo esc_attr( $lesson['backLabel'] ); ?>"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+			<?php endif; ?>
 			<p class="tq-topbar__brand"><span class="tq-topbar__star" aria-hidden="true">✦</span><span class="tq-topbar__brand-text"> TANGNEST <span class="tq-topbar__brand-accent">THINKING QUEST</span></span></p>
 			<ul class="tq-topbar__tabs">
 				<li><span class="tq-tab tq-tab--current" aria-current="page"><span aria-hidden="true">🏠 </span><?php echo esc_html( $bar['chapter'] ); ?></span></li>
@@ -112,6 +133,9 @@ final class ChapterHome {
 				<?php endif; ?>
 			</ul>
 			<p class="tq-topbar__xp"><?php printf( esc_html( $bar['verified'] ), '<span data-tq-count="verified">' . (int) $verified . '</span>', (int) $bar['total'] ); ?></p>
+			<?php if ( $lesson ) : ?>
+				<button type="button" class="tq-topbar__menu" data-tq-course-menu aria-label="<?php echo esc_attr( $lesson['menuLabel'] ); ?>" title="<?php echo esc_attr( $lesson['menuLabel'] ); ?>"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
+			<?php endif; ?>
 		</nav>
 		<?php
 	}
@@ -142,6 +166,7 @@ final class ChapterHome {
 	 *     @type bool       $preview   Preview for an unenrolled instructor or administrator.
 	 *     @type string     $name      Learner's first name ('' in preview).
 	 *     @type array      $bar       topbar_config().
+	 *     @type array|null $lesson    lesson_bar() on the mapped lesson, else null (optional).
 	 * }
 	 */
 	public function render( $v ) {
@@ -155,7 +180,7 @@ final class ChapterHome {
 		$counts     = WorkService::counts( $items, $total );
 		$id         = (string) $chapter['id'];
 
-		$this->topbar( $v['bar'], $counts['verified'] );
+		$this->topbar( $v['bar'], $counts['verified'], isset( $v['lesson'] ) ? $v['lesson'] : null );
 
 		if ( $preview ) :
 			?>
