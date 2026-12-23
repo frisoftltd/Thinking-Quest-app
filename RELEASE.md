@@ -61,6 +61,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.2.4   | 2026-12-23 | Learner look for the chapter: hero with drawn scene, greeting by name, "Your quest" cards (plain text, Opening soon); Tutor course sidebar and top bar restyled on the chapter lesson only. |
 | 0.3.0   | 2026-12-23 | Phase 2: three activities, Tool Vault, saved drafts and submissions. Migrations 4-6 (schema 6): `tq_content_versions`, `tq_chapters.published_version_id`, Chapter 1 content version 1 imported and published, `tq_items`, `tq_submissions`. |
 | 0.3.1   | 2026-12-23 | Phase 2 fix: chapter home in the V1.5 layout (top bar, header, hero and progress, badge strip, activity rows, project and exam cards); activities shown only when the database schema is at least 6; migration 7 (schema 7) renames the default programme to "Foundation Programme 2027"; setting renamed "Show test panel". |
+| 0.3.2   | 2026-12-23 | Desktop layout fix: top bar and chapter home sized by the panel's own width (container queries, so Tutor's sidebar is taken into account); one-row top bar with lock icons ("Opening soon" as tooltip and screen-reader text), brand text hidden first, then tabs scroll; hero card about 60% with the drawing never covered (strip under the card below 900px); hero and progress side by side only from 1150px. No database change. |
 
 ## Database migrations
 
@@ -84,3 +85,6 @@ From 0.3.1 back to 0.3.0 (or 0.2.4): install that zip. `tq_db_version` (7) is hi
 last migration, so nothing runs and nothing is deleted. The programme title stays "Foundation
 Programme 2027" (0.3.0 does not show it to learners; the settings screen does not show it
 either). Learner work is unchanged. Do not lower `tq_db_version` by hand.
+
+From 0.3.2 back to 0.3.1: install the 0.3.1 zip. 0.3.2 changes only the look (PHP markup, CSS,
+JS); no database or option change, nothing to undo.

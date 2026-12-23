@@ -879,9 +879,16 @@
 			return null;
 		}
 		var self = this;
+		function lockIcon() {
+			var svg = svgEl('svg', { 'class': 'tq-tab__lock', viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': 'true', focusable: 'false' });
+			svg.appendChild(svgEl('path', { d: 'M4.75 7.25V5.5a3.25 3.25 0 0 1 6.5 0v1.75', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round' }));
+			svg.appendChild(svgEl('rect', { x: 3, y: 7, width: 10, height: 7.5, rx: 2, fill: 'currentColor' }));
+			return svg;
+		}
+		/* A tab that is not open yet: lock, tooltip and screen-reader text "Opening soon". */
 		function soonTab(icon, label) {
-			return el('li', null, el('button', { type: 'button', className: 'tq-tab', 'aria-disabled': 'true' }, [
-				el('span', { 'aria-hidden': 'true', text: icon + ' ' }), label, ' ', el('span', { className: 'tq-tab__soon', text: b.soon })
+			return el('li', null, el('button', { type: 'button', className: 'tq-tab tq-tab--locked', 'aria-disabled': 'true', title: b.soon }, [
+				el('span', { 'aria-hidden': 'true', text: icon + ' ' }), label, lockIcon(), el('span', { className: 'tq-tab__sr', text: ', ' + b.soon })
 			]));
 		}
 		var vaultTab = key === 'vault'
@@ -894,9 +901,10 @@
 			}
 			return part === '%2$s' ? String(b.total) : part;
 		}));
-		return el('nav', { className: 'tq-topbar', 'aria-label': b.label }, [
+		return el('nav', { className: 'tq-topbar' + (b.showTeacher ? ' tq-topbar--teacher' : ''), 'aria-label': b.label }, [
 			el('p', { className: 'tq-topbar__brand' }, [
-				el('span', { 'aria-hidden': 'true', text: '✦ ' }), 'TANGNEST ', el('span', { className: 'tq-topbar__brand-accent', text: 'THINKING QUEST' })
+				el('span', { className: 'tq-topbar__star', 'aria-hidden': 'true', text: '✦' }),
+				el('span', { className: 'tq-topbar__brand-text' }, [' TANGNEST ', el('span', { className: 'tq-topbar__brand-accent', text: 'THINKING QUEST' })])
 			]),
 			el('ul', { className: 'tq-topbar__tabs' }, [
 				el('li', null, el('button', { type: 'button', className: 'tq-tab', onclick: function () { self.close(false); } }, [el('span', { 'aria-hidden': 'true', text: '🏠 ' }), b.chapter])),

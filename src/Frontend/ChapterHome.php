@@ -93,27 +93,40 @@ final class ChapterHome {
 	 * @param int                  $verified Activities verified.
 	 */
 	public function topbar( $bar, $verified ) {
-		$soon = '<span class="tq-tab__soon">' . esc_html( $bar['soon'] ) . '</span>';
 		?>
-		<nav class="tq-topbar" aria-label="<?php echo esc_attr( $bar['label'] ); ?>">
-			<p class="tq-topbar__brand"><span aria-hidden="true">✦ </span>TANGNEST <span class="tq-topbar__brand-accent">THINKING QUEST</span></p>
+		<nav class="tq-topbar<?php echo $bar['showTeacher'] ? ' tq-topbar--teacher' : ''; ?>" aria-label="<?php echo esc_attr( $bar['label'] ); ?>">
+			<p class="tq-topbar__brand"><span class="tq-topbar__star" aria-hidden="true">✦</span><span class="tq-topbar__brand-text"> TANGNEST <span class="tq-topbar__brand-accent">THINKING QUEST</span></span></p>
 			<ul class="tq-topbar__tabs">
 				<li><span class="tq-tab tq-tab--current" aria-current="page"><span aria-hidden="true">🏠 </span><?php echo esc_html( $bar['chapter'] ); ?></span></li>
 				<li>
 					<?php if ( $bar['hasVault'] ) : ?>
 						<a class="tq-tab" href="<?php echo esc_attr( self::hash_for( 'vault' ) ); ?>"><span aria-hidden="true">🎒 </span><?php echo esc_html( $bar['vault'] ); ?></a>
 					<?php else : ?>
-						<button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">🎒 </span><?php echo esc_html( $bar['vault'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button>
+						<?php $this->locked_tab( '🎒', $bar['vault'], $bar['soon'] ); ?>
 					<?php endif; ?>
 				</li>
-				<li><button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">📝 </span><?php echo esc_html( $bar['exam'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button></li>
-				<li><button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">🏅 </span><?php echo esc_html( $bar['badges'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button></li>
+				<li><?php $this->locked_tab( '📝', $bar['exam'], $bar['soon'] ); ?></li>
+				<li><?php $this->locked_tab( '🏅', $bar['badges'], $bar['soon'] ); ?></li>
 				<?php if ( $bar['showTeacher'] ) : ?>
-					<li><button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">👩‍🏫 </span><?php echo esc_html( $bar['teacher'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button></li>
+					<li><?php $this->locked_tab( '👩‍🏫', $bar['teacher'], $bar['soon'] ); ?></li>
 				<?php endif; ?>
 			</ul>
 			<p class="tq-topbar__xp"><?php printf( esc_html( $bar['verified'] ), '<span data-tq-count="verified">' . (int) $verified . '</span>', (int) $bar['total'] ); ?></p>
 		</nav>
+		<?php
+	}
+
+	/**
+	 * A tab that is not open yet: small lock, "Opening soon" as tooltip and for screen readers.
+	 * aria-disabled (not disabled) keeps it reachable with the keyboard.
+	 *
+	 * @param string $icon  Emoji (decorative).
+	 * @param string $label Tab name.
+	 * @param string $soon  "Opening soon".
+	 */
+	private function locked_tab( $icon, $label, $soon ) {
+		?>
+		<button type="button" class="tq-tab tq-tab--locked" aria-disabled="true" title="<?php echo esc_attr( $soon ); ?>"><span aria-hidden="true"><?php echo esc_html( $icon ); ?> </span><?php echo esc_html( $label ); ?><svg class="tq-tab__lock" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" focusable="false"><path d="M4.75 7.25V5.5a3.25 3.25 0 0 1 6.5 0v1.75" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="3" y="7" width="10" height="7.5" rx="2" fill="currentColor"/></svg><span class="tq-tab__sr"><?php echo esc_html( ', ' . $soon ); ?></span></button>
 		<?php
 	}
 
@@ -266,14 +279,16 @@ final class ChapterHome {
 	}
 
 	/**
-	 * Decorative grid map behind the hero card (inline SVG, hidden from screen readers).
+	 * Decorative grid map beside the hero card (or under it on a narrow panel). Inline SVG,
+	 * hidden from screen readers; the view box is the grid part only, so the route and the robot
+	 * are always fully inside the drawing.
 	 *
 	 * @param string $id Chapter id, for a unique pattern id.
 	 */
 	private function grid_map( $id ) {
 		$pattern = 'tq-grid-' . $id;
 		?>
-		<svg class="tq-start__map" viewBox="0 0 650 315" aria-hidden="true" focusable="false">
+		<svg class="tq-start__map" viewBox="320 0 330 315" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
 			<defs><pattern id="<?php echo esc_attr( $pattern ); ?>" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" stroke="#55c5cc" stroke-width="1" fill="none" opacity=".5"/></pattern></defs>
 			<rect x="320" width="330" height="315" fill="url(#<?php echo esc_attr( $pattern ); ?>)"/>
 			<path d="M360 250V160H460V88H560" stroke="#046772" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>

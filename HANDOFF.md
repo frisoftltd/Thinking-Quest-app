@@ -2,11 +2,13 @@
 
 ## Version
 
-- Released: 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title).
-- Previous: 0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
+- Released: 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
+  width).
+- Previous: 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title),
+  0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 7 with 0.3.1 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 7 with 0.3.1 and 0.3.2 (migration 7, no new migration in 0.3.2); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -15,8 +17,8 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0),
-  not released, not tested on staging.
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.2),
+  not tested on staging.
 - Not started (do not build yet): file uploads, teacher screens, chat, marking work as verified,
   final project, exam, badges.
 
@@ -199,7 +201,45 @@
   (Part B) are unchanged. Two theme leaks in work.css (0.3.0) fixed: a theme link background on
   the VEX links, a theme list-item margin on the step chips.
 
+### Desktop layout fix (0.3.2)
+
+- Every layout breakpoint uses the panel's own width (container queries on `.tq-chapter`; the
+  activity screen `.tq-work` is a container too, and as a full-window screen its width is the
+  window), because Tutor's 320px sidebar narrows the panel. Only "sticky or not" still uses the
+  window (760px or less: not sticky), as approved.
+- Top bar on one row: brand left, tabs in the middle, "n / 3 verified" right (never wraps).
+  - Exam, Badges and Teacher (and Tool Vault before the database is ready) show a small lock icon
+    instead of the words "Opening soon"; the words are the tooltip (`title`) and screen-reader
+    text (", Opening soon"). They stay `aria-disabled` buttons, reachable by keyboard.
+  - Not enough room: first the brand text is hidden and only ✦ stays (panel below 1020px, or
+    below 1160px when the Teacher tab is shown; measured: the bar needs 1012px / 1147px with the
+    text); then the tabs scroll sideways inside the bar.
+  - Phones (panel below 560px): two rows as approved: ✦ and the verified pill on top, the
+    scrolling tabs under them.
+- Hero: the white card takes about 60% of the hero (minus its margin), the grid drawing sits in
+  the right 40% and is never covered (measured overlap 0 at every width; robot inside the hero).
+  Below a 900px panel the drawing becomes a short strip (140px) under the card, as approved.
+  The drawing's view box was cropped to the route and the robot so it scales into both shapes.
+- Hero and "My Chapter Progress" side by side only from a 1150px panel; otherwise stacked. The
+  three progress boxes keep their labels on one or two lines; below a 520px panel they become
+  three full-width rows (number and label on one line).
+- Markup changes: the brand text is in its own span (`tq-topbar__brand-text`), the star in
+  `tq-topbar__star`, locked tabs use `tq-tab__lock` and `tq-tab__sr`; work.js draws the same bar.
+
 ## Tests run
+
+- 0.3.2, outside the repo: headless Microsoft Edge with the real home, work.js, a fake API and the
+  hostile test theme, learner and administrator (Teacher tab), at panel widths 1200, 1000, 900,
+  760 and 390 (390 in an iframe), and in a fake Tutor layout (fixed 320px sidebar, open and
+  closed) at windows 1600, 1366, 1280 and 1024 (panels 1208/1528, 974/1294, 888/1208, 632/952):
+  26 of 26 runs (13 per role) met every rule: top bar one row (two rows only at 390), pill on one line and
+  inside the bar, brand text hidden only where the bar would not fit, tabs scroll only at
+  760 (administrator), 632 and 390, robot and route never covered, side by side only at 1150px or
+  more, progress labels at most 2 lines, no sideways page scroll, no control under 44px, on both
+  the home and the activity screen. Functional checks: learner 92 of 92 (the old "two columns at
+  a 1000px panel" check now expects stacking; lock-tab and brand-span checks added), preview 10
+  of 10, schema-not-ready 4 of 4, 390px phone: no sideways scroll on home, activity and Tool
+  Vault. Tutor LMS, a real theme and the real REST API were NOT part of this.
 
 - `php -l` on every PHP file: no syntax errors (local PHP 8.3; code written for PHP 7.4).
 - `php tests/Unit/AccessPolicyTest.php`: 44 of 44 checks passed, exit code 0 (0.3.0; 34 before).
@@ -236,6 +276,15 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Desktop layout fix (0.3.2):
+
+- In the mapped lesson with Tutor's real sidebar open and closed, at a wide desktop and a laptop
+  window: top bar on one row, brand text hidden only when needed, robot not covered, hero and
+  progress stacked when the sidebar makes the panel narrow, no sideways scroll.
+- Hover an Exam / Badges / Teacher tab: tooltip "Opening soon"; a screen reader reads the tab
+  name and "Opening soon".
+- A real phone (390px): two-row top bar, tabs scroll, drawing under the card.
 
 Phase 2 fix (0.3.1):
 
@@ -307,6 +356,15 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Desktop layout fix (0.3.2) known risks:
+
+- Container queries need a 2023 browser (Chrome/Edge 105+, Safari 16+, Firefox 110+). Older
+  browsers get the one-column layout with the full brand text, and the tabs can scroll.
+- The thresholds (1020/1160/1150/900/560/520px) were measured with the test theme's fallback
+  font; a theme with a wider font may make the tabs scroll a little earlier (nothing breaks).
+- A tooltip (`title`) does not appear on touch screens; the lock icon is the only visible sign
+  there (screen readers still hear "Opening soon").
+
 Phase 2 fix (0.3.1) known risks:
 
 - Sticky top bar inside Tutor's learning area: an ancestor with `overflow` set would stop it from
@@ -364,8 +422,9 @@ Phase 1 and earlier:
 
 ## Next action
 
-Update staging to 0.3.1 (Check for Updates, or upload the release zip),
-check `tq_db_version` = 7, run the 0.3.1 NOT RUN list, open the mapped Chapter 1 lesson as an enrolled test learner and as an
+After the 0.3.2 release: update staging (Check for Updates, or upload the release zip) and run
+the 0.3.2 NOT RUN list with Tutor's sidebar open and closed. Before that (0.3.1): check
+`tq_db_version` = 7, run the 0.3.1 NOT RUN list, open the mapped Chapter 1 lesson as an enrolled test learner and as an
 administrator, and run the Phase 2 NOT RUN list (P2.1, P2.2, two tabs, lost connection, ended
 session, second learner, preview, another lesson) with test accounts that use synthetic email
 addresses. Do not start Phase 3 until Phase 2 is approved.

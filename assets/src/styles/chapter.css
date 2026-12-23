@@ -551,19 +551,24 @@ body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages but
  * theme and Tutor styles.
  * ------------------------------------------------------------------ */
 
-/* ---------- Top bar (home and screens) ---------- */
+/* ---------- Top bar (home and screens) ----------
+ * One row: brand left, tabs in the middle, "n / 3 verified" right (V1.5). The row never wraps:
+ * with less room the brand text is hidden first (the ✦ stays; screen readers still read the
+ * name), then the tabs scroll sideways inside the bar. The pill never shrinks or wraps.
+ * Breakpoints are the panel's own width (container queries; on the screens the container is
+ * .tq-work, the window). Only stickiness follows the window (see below).
+ */
 .tq-chapter .tq-topbar,
 .tq-work .tq-topbar {
 	position: sticky;
 	top: 0;
 	z-index: 15;
 	display: flex;
-	flex-wrap: wrap;
+	flex-wrap: nowrap;
 	align-items: center;
-	justify-content: space-between;
-	gap: 10px 12px;
+	gap: 12px;
 	margin: 0 0 22px;
-	padding: 12px 18px;
+	padding: 10px 14px 10px 18px;
 	border-bottom: 2px solid rgba(6, 213, 217, 0.25);
 	border-radius: 18px;
 	background: #132241;
@@ -588,6 +593,16 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	}
 }
 
+/* Stickiness follows the WINDOW (approved exception): on a small screen the bar scrolls away. */
+@media (max-width: 760px) {
+	.tq-chapter .tq-topbar,
+	.tq-work .tq-topbar,
+	body.tq-chapter-lesson .tq-chapter .tq-topbar {
+		position: relative;
+		top: auto;
+	}
+}
+
 .tq-work .tq-topbar {
 	margin: 0;
 	border-radius: 0;
@@ -595,12 +610,14 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 
 .tq-chapter.tq-chapter p.tq-topbar__brand,
 .tq-work.tq-work p.tq-topbar__brand {
+	flex: 0 0 auto;
 	margin: 0;
 	color: #ffffff;
 	font-size: 17px;
 	font-weight: 900;
 	line-height: 1.3;
 	letter-spacing: 0.03em;
+	white-space: nowrap;
 }
 
 .tq-chapter .tq-topbar__brand-accent,
@@ -608,25 +625,45 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	color: #06d5d9;
 }
 
+/* The tab row: takes the room between brand and pill, centred while it fits, scrolls when not.
+ * Auto margins centre without cutting off the first tab when it scrolls. The padding keeps the
+ * focus outline inside the scroll area. */
 .tq-chapter.tq-chapter ul.tq-topbar__tabs,
 .tq-work.tq-work ul.tq-topbar__tabs {
 	display: flex;
-	flex-wrap: wrap;
+	flex: 1 1 auto;
+	flex-wrap: nowrap;
 	align-items: center;
 	gap: 7px;
-	margin: 0;
-	padding: 0;
+	min-width: 0;
+	margin: -6px 0;
+	padding: 6px;
+	overflow-x: auto;
+	overflow-y: hidden;
 	list-style: none;
+	scrollbar-width: thin;
 }
 
 .tq-chapter.tq-chapter ul.tq-topbar__tabs > li,
 .tq-work.tq-work ul.tq-topbar__tabs > li {
+	flex: 0 0 auto;
 	margin: 0;
 	padding: 0;
 }
 
+.tq-chapter.tq-chapter ul.tq-topbar__tabs > li:first-child,
+.tq-work.tq-work ul.tq-topbar__tabs > li:first-child {
+	margin-left: auto;
+}
+
+.tq-chapter.tq-chapter ul.tq-topbar__tabs > li:last-child,
+.tq-work.tq-work ul.tq-topbar__tabs > li:last-child {
+	margin-right: auto;
+}
+
 .tq-chapter.tq-chapter .tq-topbar .tq-tab,
 .tq-work.tq-work .tq-topbar .tq-tab {
+	position: relative;
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -673,11 +710,26 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	cursor: not-allowed;
 }
 
-.tq-chapter .tq-tab__soon,
-.tq-work .tq-tab__soon {
+.tq-chapter .tq-tab__lock,
+.tq-work .tq-tab__lock {
+	flex: 0 0 auto;
+	width: 13px;
+	height: 13px;
 	color: #ffe18e;
-	font-size: 12px;
-	font-weight: 700;
+}
+
+/* Visually hidden, read by screen readers ("Opening soon", the hidden brand text). */
+.tq-chapter .tq-tab__sr,
+.tq-work .tq-tab__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
 }
 
 .tq-chapter.tq-chapter .tq-topbar .tq-tab:focus-visible,
@@ -688,6 +740,7 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 
 .tq-chapter.tq-chapter p.tq-topbar__xp,
 .tq-work.tq-work p.tq-topbar__xp {
+	flex: 0 0 auto;
 	margin: 0;
 	padding: 10px 13px;
 	border-radius: 18px;
@@ -699,33 +752,63 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	white-space: nowrap;
 }
 
-/* Phones and narrow windows: the bar scrolls with the page; the tabs scroll inside it. */
-@media (max-width: 760px) {
+/* Not enough room for the name: keep the ✦ only (learner bar: 4 tabs). */
+@container (max-width: 1019px) {
+	.tq-chapter .tq-topbar__brand-text,
+	.tq-work .tq-topbar__brand-text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}
+
+/* The same with the Teacher tab (5 tabs). */
+@container (max-width: 1159px) {
+	.tq-chapter .tq-topbar--teacher .tq-topbar__brand-text,
+	.tq-work .tq-topbar--teacher .tq-topbar__brand-text {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}
+
+/* Phones: two rows (approved): ✦ and the pill on the first, the scrolling tabs on the second. */
+@container (max-width: 559px) {
 	.tq-chapter .tq-topbar,
-	.tq-work .tq-topbar,
-	body.tq-chapter-lesson .tq-chapter .tq-topbar {
-		position: relative;
-		top: auto;
-		padding: 11px 14px;
+	.tq-work .tq-topbar {
+		flex-wrap: wrap;
+		gap: 10px;
+		padding: 10px 12px;
+	}
+
+	.tq-chapter.tq-chapter p.tq-topbar__xp,
+	.tq-work.tq-work p.tq-topbar__xp {
+		margin-left: auto;
+		font-size: 13px;
 	}
 
 	.tq-chapter.tq-chapter ul.tq-topbar__tabs,
 	.tq-work.tq-work ul.tq-topbar__tabs {
-		flex-wrap: nowrap;
-		width: 100%;
-		padding-bottom: 2px;
-		overflow-x: auto;
-		scrollbar-width: thin;
+		order: 3;
+		flex: 1 1 100%;
+	}
+
+	.tq-chapter.tq-chapter ul.tq-topbar__tabs > li:first-child,
+	.tq-work.tq-work ul.tq-topbar__tabs > li:first-child {
+		margin-left: 0;
 	}
 
 	.tq-chapter.tq-chapter .tq-topbar .tq-tab,
 	.tq-work.tq-work .tq-topbar .tq-tab {
 		font-size: 14px;
-	}
-
-	.tq-chapter.tq-chapter p.tq-topbar__xp,
-	.tq-work.tq-work p.tq-topbar__xp {
-		font-size: 13px;
 	}
 }
 
@@ -924,11 +1007,21 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	line-height: 1.65;
 }
 
-/* ---------- Hero and progress ---------- */
+/* ---------- Hero and progress ----------
+ * Side by side only when the panel is wide enough for the progress labels to stay within two
+ * lines; otherwise stacked. The hero card takes at most 60% of the hero; the drawing (route and
+ * robot) fills the rest. On a panel under 900px the drawing is a short strip under the card.
+ */
 .tq-chapter .tq-intro {
 	display: grid;
-	grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+	grid-template-columns: minmax(0, 1fr);
 	gap: 20px;
+}
+
+@container (min-width: 1150px) {
+	.tq-chapter .tq-intro {
+		grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+	}
 }
 
 .tq-chapter .tq-intro .tq-panel {
@@ -937,6 +1030,8 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 
 .tq-chapter .tq-start {
 	position: relative;
+	display: flex;
+	align-items: center;
 	min-height: 320px;
 	overflow: hidden;
 	border-radius: 30px;
@@ -946,15 +1041,18 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 
 .tq-chapter .tq-start__map {
 	position: absolute;
-	inset: 0;
-	width: 100%;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	width: 40%;
 	height: 100%;
 }
 
 .tq-chapter .tq-start__copy {
 	position: relative;
 	z-index: 1;
-	max-width: 455px;
+	flex: 0 0 auto;
+	width: calc(60% - 44px);
 	margin: 28px;
 	padding: 28px;
 	border-radius: 24px;
@@ -965,7 +1063,7 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 .tq-chapter.tq-chapter .tq-start h3.tq-start__title {
 	margin: 5px 0 10px;
 	color: #132241;
-	font-size: clamp(26px, 4cqi, 41px);
+	font-size: clamp(26px, 3.3cqi, 40px);
 	font-weight: 800;
 	line-height: 1.1;
 }
@@ -981,6 +1079,27 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	margin: 0;
 }
 
+@container (max-width: 899px) {
+	.tq-chapter .tq-start {
+		flex-direction: column;
+		align-items: stretch;
+		min-height: 0;
+	}
+
+	.tq-chapter .tq-start__copy {
+		width: auto;
+		margin: 14px 14px 0;
+		padding: 20px;
+	}
+
+	.tq-chapter .tq-start__map {
+		position: relative;
+		order: 2;
+		width: 100%;
+		height: 140px;
+	}
+}
+
 .tq-chapter.tq-chapter ul.tq-metrics {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -992,7 +1111,7 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 
 .tq-chapter.tq-chapter li.tq-metric {
 	margin: 0;
-	padding: 14px;
+	padding: 12px;
 	border: 1px solid #deebf1;
 	border-radius: 17px;
 	background: #f4fafc;
@@ -1011,6 +1130,30 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	color: #5e7284;
 	font-size: 13px;
 	line-height: 1.35;
+}
+
+/* Narrow panel: one box per row (number, then the label on the same line). */
+@container (max-width: 519px) {
+	.tq-chapter.tq-chapter ul.tq-metrics {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+
+	.tq-chapter.tq-chapter li.tq-metric {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+		padding: 10px 14px;
+	}
+
+	.tq-chapter.tq-chapter li.tq-metric strong {
+		flex: 0 0 auto;
+		font-size: 22px;
+	}
+
+	.tq-chapter.tq-chapter li.tq-metric > span {
+		font-size: 14px;
+	}
 }
 
 /* ---------- Badge strip ---------- */
@@ -1161,12 +1304,8 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	gap: 8px;
 }
 
-/* ---------- One column (V1.5: 760px; here the panel's own width) ---------- */
+/* ---------- Narrow panel (container queries: the panel's own width) ---------- */
 @container (max-width: 760px) {
-	.tq-chapter .tq-intro {
-		grid-template-columns: minmax(0, 1fr);
-	}
-
 	.tq-chapter.tq-chapter li.tq-row {
 		flex-wrap: wrap;
 		align-items: flex-start;
@@ -1189,20 +1328,6 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 }
 
 @container (max-width: 650px) {
-	.tq-chapter .tq-start {
-		min-height: 340px;
-	}
-
-	.tq-chapter .tq-start__map {
-		opacity: 0.6;
-	}
-
-	.tq-chapter .tq-start__copy {
-		max-width: none;
-		margin: 14px;
-		padding: 18px;
-	}
-
 	.tq-chapter .tq-panel {
 		padding: 16px;
 	}
@@ -1212,18 +1337,6 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar {
 	}
 
 	.tq-chapter.tq-chapter .tq-sectionhead h3.tq-sectionhead__title {
-		font-size: 22px;
-	}
-
-	.tq-chapter.tq-chapter ul.tq-metrics {
-		gap: 8px;
-	}
-
-	.tq-chapter.tq-chapter li.tq-metric {
-		padding: 10px;
-	}
-
-	.tq-chapter.tq-chapter li.tq-metric strong {
 		font-size: 22px;
 	}
 }

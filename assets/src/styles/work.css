@@ -18,6 +18,7 @@
 	overflow-y: auto;
 	-webkit-overflow-scrolling: touch;
 	overscroll-behavior: contain;
+	container-type: inline-size; /* 0.3.2: the top bar's breakpoints use this width (the window). */
 	box-sizing: border-box;
 	margin: 0;
 	padding: 0;
