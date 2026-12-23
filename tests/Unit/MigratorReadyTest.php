@@ -1,0 +1,134 @@
+<?php
+/**
+ * Plain PHP unit test for the 0.3.1 schema guard (Migrator::work_ready) and the programme
+ * rename (Migration007). WordPress is replaced by two tiny stand-ins: get_option() and a
+ * $wpdb that records queries. No database needed.
+ *
+ * Run: php tests/Unit/MigratorReadyTest.php
+ * Exits with code 1 when any check fails.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
+
+$tq_options = array();
+
+/**
+ * @param string $name    Option name.
+ * @param mixed  $default Default.
+ * @return mixed
+ */
+function get_option( $name, $default = false ) {
+	global $tq_options;
+	return array_key_exists( $name, $tq_options ) ? $tq_options[ $name ] : $default;
+}
+
+/** Records the prepared queries; query() returns the next queued result. */
+final class TQ_Fake_Wpdb {
+	public $prefix  = 'wp_';
+	public $queries = array();
+	public $result  = 1;
+
+	public function prepare( $sql, ...$args ) {
+		foreach ( $args as $arg ) {
+			$sql = preg_replace( '/%[sd]/', is_int( $arg ) ? (string) $arg : "'" . addslashes( (string) $arg ) . "'", $sql, 1 );
+		}
+		return $sql;
+	}
+
+	public function query( $sql ) {
+		$this->queries[] = $sql;
+		return $this->result;
+	}
+}
+
+$wpdb = new TQ_Fake_Wpdb();
+
+$root = dirname( __DIR__, 2 );
+require $root . '/src/Data/Tables.php';
+require $root . '/src/Install/Migrations/Migration.php';
+require $root . '/src/Install/Migrations/Migration002Seed.php';
+require $root . '/src/Install/Migrations/Migration007ProgrammeTitle.php';
+require $root . '/src/Install/Migrator.php';
+
+use Tangnest\ThinkingQuest\Install\Migrator;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration007ProgrammeTitle;
+
+$failures = 0;
+$checks   = 0;
+
+/**
+ * @param string $name     Check name.
+ * @param mixed  $expected Expected value.
+ * @param mixed  $actual   Actual value.
+ */
+function tq_check( $name, $expected, $actual ) {
+	global $failures, $checks;
+	$checks++;
+	if ( $expected === $actual ) {
+		echo 'PASS  ' . $name . PHP_EOL;
+		return;
+	}
+	$failures++;
+	echo 'FAIL  ' . $name . ' (expected ' . var_export( $expected, true ) . ', got ' . var_export( $actual, true ) . ')' . PHP_EOL;
+}
+
+echo '--- Migration list' . PHP_EOL;
+tq_check( 'migrations are numbered 1 to 7 without gaps', array( 1, 2, 3, 4, 5, 6, 7 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 7', 7, Migrator::target_version() );
+tq_check( 'migration 7 is the programme rename', Migration007ProgrammeTitle::class, Migrator::migrations()[7] );
+tq_check( 'learner work needs schema 6', 6, Migrator::WORK_SCHEMA );
+
+echo '--- Schema guard' . PHP_EOL;
+$cases = array(
+	'option missing (fresh install before migrations)' => array( null, false ),
+	'schema 0'                                        => array( 0, false ),
+	'schema 3 (0.2.4)'                                => array( 3, false ),
+	'schema 4 (stopped after migration 4)'            => array( 4, false ),
+	'schema 5 (stopped after migration 5)'            => array( 5, false ),
+	'schema 6 (work tables ready)'                    => array( 6, true ),
+	'schema 7 (0.3.1)'                                => array( 7, true ),
+	'stored as the string "6"'                        => array( '6', true ),
+	'stored as the string "5"'                        => array( '5', false ),
+	'junk value'                                      => array( 'abc', false ),
+);
+foreach ( $cases as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': work_ready', $case[1], Migrator::work_ready() );
+}
+
+echo '--- Migration 7' . PHP_EOL;
+$wpdb->queries = array();
+( new Migration007ProgrammeTitle() )->up();
+$sql = isset( $wpdb->queries[0] ) ? $wpdb->queries[0] : '';
+tq_check( 'one query', 1, count( $wpdb->queries ) );
+tq_check(
+	'renames only the seeded programme while it has the default title',
+	"UPDATE wp_tq_programmes SET title = 'Foundation Programme 2027' WHERE slug = 'beginner-programme' AND title = 'Beginner Programme'",
+	$sql
+);
+tq_check( 'slug is not changed', false, (bool) preg_match( '/SET[^W]*slug/', $sql ) );
+
+$wpdb->result = 0; // Already renamed, or renamed by an administrator: nothing to change.
+$threw        = false;
+try {
+	( new Migration007ProgrammeTitle() )->up();
+} catch ( \RuntimeException $e ) {
+	$threw = true;
+}
+tq_check( 'running again (0 rows changed) is fine', false, $threw );
+
+$wpdb->result = false; // Database error.
+$threw        = false;
+try {
+	( new Migration007ProgrammeTitle() )->up();
+} catch ( \RuntimeException $e ) {
+	$threw = true;
+}
+tq_check( 'a database error stops the migration (retried on the next load)', true, $threw );
+
+echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
+exit( $failures > 0 ? 1 : 0 );

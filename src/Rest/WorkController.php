@@ -24,6 +24,7 @@ use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\ResponseValidator;
 use Tangnest\ThinkingQuest\Domain\WorkService;
+use Tangnest\ThinkingQuest\Install\Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -128,6 +129,9 @@ final class WorkController {
 		if ( ! is_user_logged_in() ) {
 			return $this->unauthorised();
 		}
+		if ( ! Migrator::work_ready() ) {
+			return $this->not_ready();
+		}
 		$chapter = $this->chapters->find( (int) $request['id'] );
 		if ( ! $chapter || ! $this->access->can_view_chapter( $chapter ) ) {
 			return $this->not_found();
@@ -144,6 +148,9 @@ final class WorkController {
 	public function item_permission( $request ) {
 		if ( ! is_user_logged_in() ) {
 			return $this->unauthorised();
+		}
+		if ( ! Migrator::work_ready() ) {
+			return $this->not_ready(); // The items table may not exist yet.
 		}
 		$id   = (int) $request['id'];
 		$item = $this->items->find( $id );
@@ -448,5 +455,14 @@ final class WorkController {
 	 */
 	private function not_found() {
 		return new \WP_Error( 'tq_not_found', __( 'Not found.', 'tangnest-thinking-quest' ), array( 'status' => 404 ) );
+	}
+
+	/**
+	 * 0.3.1: migrations 1-6 have not finished.
+	 *
+	 * @return \WP_Error
+	 */
+	private function not_ready() {
+		return new \WP_Error( 'tq_not_ready', __( 'The chapter is being updated. Please try again in a few minutes.', 'tangnest-thinking-quest' ), array( 'status' => 503 ) );
 	}
 }

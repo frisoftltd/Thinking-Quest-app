@@ -860,12 +860,60 @@
 			inner = this.renderActivity(key);
 		}
 		this.screen.textContent = '';
+		var bar = this.topbar(key);
+		if (bar) {
+			this.screen.appendChild(bar);
+		}
 		this.screen.appendChild(inner);
 		this.screen.scrollTop = 0;
 		var target = (focus && this.refs[focus]) || this.refs.title;
 		if (target) {
 			target.focus();
 		}
+	};
+
+	/** 0.3.1: the same navy top bar as on the chapter home (Chapter 1 closes the screen). */
+	App.prototype.topbar = function (key) {
+		var b = this.cfg.topbar;
+		if (!b) {
+			return null;
+		}
+		var self = this;
+		function soonTab(icon, label) {
+			return el('li', null, el('button', { type: 'button', className: 'tq-tab', 'aria-disabled': 'true' }, [
+				el('span', { 'aria-hidden': 'true', text: icon + ' ' }), label, ' ', el('span', { className: 'tq-tab__soon', text: b.soon })
+			]));
+		}
+		var vaultTab = key === 'vault'
+			? el('button', { type: 'button', className: 'tq-tab tq-tab--current', 'aria-current': 'page' }, [el('span', { 'aria-hidden': 'true', text: '🎒 ' }), b.vault])
+			: el('button', { type: 'button', className: 'tq-tab', onclick: function () { self.goTo('vault'); } }, [el('span', { 'aria-hidden': 'true', text: '🎒 ' }), b.vault]);
+		var parts = String(b.verified).split(/(%1\$s|%2\$s)/);
+		var xp = el('p', { className: 'tq-topbar__xp' }, parts.map(function (part) {
+			if (part === '%1$s') {
+				return el('span', { 'data-tq-count': 'verified', text: String(self.countVerified()) });
+			}
+			return part === '%2$s' ? String(b.total) : part;
+		}));
+		return el('nav', { className: 'tq-topbar', 'aria-label': b.label }, [
+			el('p', { className: 'tq-topbar__brand' }, [
+				el('span', { 'aria-hidden': 'true', text: '✦ ' }), 'TANGNEST ', el('span', { className: 'tq-topbar__brand-accent', text: 'THINKING QUEST' })
+			]),
+			el('ul', { className: 'tq-topbar__tabs' }, [
+				el('li', null, el('button', { type: 'button', className: 'tq-tab', onclick: function () { self.close(false); } }, [el('span', { 'aria-hidden': 'true', text: '🏠 ' }), b.chapter])),
+				el('li', null, vaultTab),
+				soonTab('📝', b.exam),
+				soonTab('🏅', b.badges),
+				b.showTeacher ? soonTab('👩‍🏫', b.teacher) : null
+			]),
+			xp
+		]);
+	};
+
+	App.prototype.countVerified = function () {
+		var items = this.items;
+		return Object.keys(items).filter(function (key) {
+			return items[key].status === 'verified';
+		}).length;
 	};
 
 	App.prototype.renderMessage = function (text) {
@@ -1431,13 +1479,18 @@
 			}
 		});
 		var s = this.root.querySelector('[data-tq-count="submitted"]');
-		var v = this.root.querySelector('[data-tq-count="verified"]');
 		if (s) {
 			s.textContent = String(submitted);
 		}
-		if (v) {
-			v.textContent = String(verified);
-		}
+		// Top bar and progress box on the home, and the top bar on an open screen.
+		[this.root, this.screen].forEach(function (scope) {
+			if (!scope) {
+				return;
+			}
+			Array.prototype.forEach.call(scope.querySelectorAll('[data-tq-count="verified"]'), function (node) {
+				node.textContent = String(verified);
+			});
+		});
 	};
 
 	/* ---------------- Start ---------------- */

@@ -17,6 +17,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration003Capabilities;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration004ContentVersions;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration005ImportChapterContent;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration006LearnerWork;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration007ProgrammeTitle;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,6 +28,9 @@ final class Migrator {
 	const OPTION   = 'tq_db_version';
 	const LOCK     = 'tq_migration_lock';
 	const LOCK_TTL = 300;
+
+	/** Learner work needs migrations 1-6 (content, items, submissions). */
+	const WORK_SCHEMA = 6;
 
 	/**
 	 * Numbered migrations, in order.
@@ -41,6 +45,7 @@ final class Migrator {
 			4 => Migration004ContentVersions::class,
 			5 => Migration005ImportChapterContent::class,
 			6 => Migration006LearnerWork::class,
+			7 => Migration007ProgrammeTitle::class,
 		);
 	}
 
@@ -49,6 +54,16 @@ final class Migrator {
 	 */
 	public static function target_version() {
 		return (int) max( array_keys( self::migrations() ) );
+	}
+
+	/**
+	 * True when the stored schema has the learner-work tables (0.3.1 guard: if a migration
+	 * stopped before 6, the activities stay hidden instead of failing on missing tables).
+	 *
+	 * @return bool
+	 */
+	public static function work_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::WORK_SCHEMA;
 	}
 
 	/**

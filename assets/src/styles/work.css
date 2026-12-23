@@ -63,6 +63,11 @@
 	list-style: none;
 }
 
+/* 0.3.1: a theme margin on list items (for example the step chips) no longer shows through. */
+.tq-work.tq-work li {
+	margin: 0;
+}
+
 .tq-work .tq-work__sr {
 	position: absolute;
 	width: 1px;
@@ -280,7 +285,11 @@
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px;
+	padding: 0;
+	border-radius: 0;
+	background: none; /* 0.3.1: a theme link background no longer shows through. */
 	color: var(--tq-teal);
+	font-family: inherit;
 	font-weight: 700;
 	text-decoration: underline;
 	text-underline-offset: 3px;

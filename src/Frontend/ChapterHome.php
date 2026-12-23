@@ -1,15 +1,15 @@
 <?php
 /**
- * Chapter home (0.3.0): progress, the three phases, the activity cards and the Tool Vault
- * card, rendered on the server from the published content and the learner's own items.
- * assets/src/learner/work.js opens the screens and keeps the labels and counts up to date.
+ * Chapter home (0.3.1, V1.5 layout): top bar, page header, hero and "My Chapter Progress",
+ * the badge strip, Phase 1 activity rows and the Phase 2 / Phase 3 cards. Rendered on the
+ * server from the published content and the learner's own items; assets/src/learner/work.js
+ * opens the screens and keeps the status pills and the verified counts up to date.
  *
  * @package Tangnest\ThinkingQuest
  */
 
 namespace Tangnest\ThinkingQuest\Frontend;
 
-use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 
@@ -43,117 +43,336 @@ final class ChapterHome {
 	}
 
 	/**
-	 * "Explore Activity 1 →" for the hero, or nothing when the chapter has no activities.
+	 * The five Thinking Badges (display only in this version).
 	 *
-	 * @param array|null $content Published content.
+	 * @return array<int, array{icon: string, name: string}>
 	 */
-	public function hero_button( $content ) {
-		if ( empty( $content['activities'][0]['key'] ) ) {
-			return;
-		}
+	public static function badges() {
+		return array(
+			array( 'icon' => "\u{1F5FA}\u{FE0F}", 'name' => __( 'Strategic Planner', 'tangnest-thinking-quest' ) ),
+			array( 'icon' => "\u{1F9E9}", 'name' => __( 'Algorithm Architect', 'tangnest-thinking-quest' ) ),
+			array( 'icon' => "\u{1F50E}", 'name' => __( 'Evidence Detective', 'tangnest-thinking-quest' ) ),
+			array( 'icon' => "\u{1F501}", 'name' => __( 'Problem Solver', 'tangnest-thinking-quest' ) ),
+			array( 'icon' => "\u{1F4A1}", 'name' => __( 'Reflective Thinker', 'tangnest-thinking-quest' ) ),
+		);
+	}
+
+	/**
+	 * Top-bar text and options, shared by the home (PHP) and the screens (work.js).
+	 *
+	 * @param array $chapter      Chapter.
+	 * @param bool  $show_teacher Course instructor or administrator.
+	 * @param int   $total        Number of activities.
+	 * @param bool  $has_content  Tool Vault available.
+	 * @return array<string, mixed>
+	 */
+	public static function topbar_config( $chapter, $show_teacher, $total, $has_content ) {
+		return array(
+			'label'       => __( 'Thinking Quest sections', 'tangnest-thinking-quest' ),
+			'chapter'     => (int) $chapter['position'] > 0
+				/* translators: %d: chapter number. */
+				? sprintf( __( 'Chapter %d', 'tangnest-thinking-quest' ), (int) $chapter['position'] )
+				: __( 'Chapter', 'tangnest-thinking-quest' ),
+			'vault'       => __( 'Tool Vault', 'tangnest-thinking-quest' ),
+			'exam'        => __( 'Exam', 'tangnest-thinking-quest' ),
+			'badges'      => __( 'Badges', 'tangnest-thinking-quest' ),
+			'teacher'     => __( 'Teacher', 'tangnest-thinking-quest' ),
+			'soon'        => __( 'Opening soon', 'tangnest-thinking-quest' ),
+			/* translators: 1: number verified, 2: number of activities. */
+			'verified'    => __( '%1$s / %2$s verified', 'tangnest-thinking-quest' ),
+			'showTeacher' => (bool) $show_teacher,
+			'hasVault'    => (bool) $has_content,
+			'total'       => (int) $total,
+		);
+	}
+
+	/**
+	 * The navy top bar on the home. work.js draws the same bar on the screens.
+	 *
+	 * @param array<string, mixed> $bar      topbar_config().
+	 * @param int                  $verified Activities verified.
+	 */
+	public function topbar( $bar, $verified ) {
+		$soon = '<span class="tq-tab__soon">' . esc_html( $bar['soon'] ) . '</span>';
 		?>
-		<p class="tq-hero__actions"><a class="tq-btn tq-btn--primary" href="<?php echo esc_attr( self::hash_for( $content['activities'][0]['key'] ) ); ?>"><?php esc_html_e( 'Explore Activity 1 →', 'tangnest-thinking-quest' ); ?></a></p>
+		<nav class="tq-topbar" aria-label="<?php echo esc_attr( $bar['label'] ); ?>">
+			<p class="tq-topbar__brand"><span aria-hidden="true">✦ </span>TANGNEST <span class="tq-topbar__brand-accent">THINKING QUEST</span></p>
+			<ul class="tq-topbar__tabs">
+				<li><span class="tq-tab tq-tab--current" aria-current="page"><span aria-hidden="true">🏠 </span><?php echo esc_html( $bar['chapter'] ); ?></span></li>
+				<li>
+					<?php if ( $bar['hasVault'] ) : ?>
+						<a class="tq-tab" href="<?php echo esc_attr( self::hash_for( 'vault' ) ); ?>"><span aria-hidden="true">🎒 </span><?php echo esc_html( $bar['vault'] ); ?></a>
+					<?php else : ?>
+						<button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">🎒 </span><?php echo esc_html( $bar['vault'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button>
+					<?php endif; ?>
+				</li>
+				<li><button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">📝 </span><?php echo esc_html( $bar['exam'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button></li>
+				<li><button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">🏅 </span><?php echo esc_html( $bar['badges'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button></li>
+				<?php if ( $bar['showTeacher'] ) : ?>
+					<li><button type="button" class="tq-tab" aria-disabled="true"><span aria-hidden="true">👩‍🏫 </span><?php echo esc_html( $bar['teacher'] ); ?> <?php echo $soon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></button></li>
+				<?php endif; ?>
+			</ul>
+			<p class="tq-topbar__xp"><?php printf( esc_html( $bar['verified'] ), '<span data-tq-count="verified">' . (int) $verified . '</span>', (int) $bar['total'] ); ?></p>
+		</nav>
 		<?php
 	}
 
 	/**
-	 * @param array                $chapter Chapter.
-	 * @param array                $content Published content.
-	 * @param array<string, array> $items   The learner's items (empty in preview).
-	 * @param bool                 $preview Preview for an unenrolled instructor or administrator.
+	 * Everything between the top bar and "Signed in as".
+	 *
+	 * @param array $v {
+	 *     @type array      $chapter   Chapter.
+	 *     @type string     $programme Programme title.
+	 *     @type array      $outline   ChapterOutline::for_slug().
+	 *     @type array|null $content   Published content, or null (none, or database not ready).
+	 *     @type array      $items     The learner's items (empty in preview).
+	 *     @type bool       $preview   Preview for an unenrolled instructor or administrator.
+	 *     @type string     $name      Learner's first name ('' in preview).
+	 *     @type array      $bar       topbar_config().
+	 * }
 	 */
-	public function render( $chapter, $content, $items, $preview ) {
-		$activities = isset( $content['activities'] ) && is_array( $content['activities'] ) ? $content['activities'] : array();
-		$total      = count( $activities );
+	public function render( $v ) {
+		$chapter    = $v['chapter'];
+		$outline    = $v['outline'];
+		$content    = $v['content'];
+		$items      = $v['items'];
+		$preview    = $v['preview'];
+		$activities = ( $content && isset( $content['activities'] ) && is_array( $content['activities'] ) ) ? $content['activities'] : array();
+		$total      = $activities ? count( $activities ) : count( $outline['activities'] );
 		$counts     = WorkService::counts( $items, $total );
-		$labels     = self::state_labels();
-		$outline    = ChapterOutline::for_slug( $chapter['slug'] );
-		$later      = array();
-		foreach ( $outline['stops'] as $stop ) {
-			if ( ChapterOutline::TYPE_ACTIVITY !== $stop['type'] ) {
-				$later[ $stop['type'] ] = $stop;
-			}
-		}
+		$id         = (string) $chapter['id'];
+
+		$this->topbar( $v['bar'], $counts['verified'] );
 
 		if ( $preview ) :
 			?>
 			<p class="tq-preview" role="note"><?php esc_html_e( 'Preview. Nothing you type is saved.', 'tangnest-thinking-quest' ); ?></p>
 		<?php endif; ?>
 
-		<?php if ( $total > 0 ) : ?>
-			<section class="tq-progress" aria-labelledby="tq-progress-title-<?php echo esc_attr( (string) $chapter['id'] ); ?>">
-				<h3 class="tq-progress__title" id="tq-progress-title-<?php echo esc_attr( (string) $chapter['id'] ); ?>"><?php esc_html_e( 'My Chapter Progress', 'tangnest-thinking-quest' ); ?></h3>
-				<div class="tq-progress__stats">
-					<p class="tq-progress__stat tq-progress__stat--verified">
-						<?php
-						printf(
-							/* translators: 1: number verified, 2: number of activities. */
-							esc_html__( '%1$s/%2$s Activities verified', 'tangnest-thinking-quest' ),
-							'<strong data-tq-count="verified">' . (int) $counts['verified'] . '</strong>',
-							(int) $total
-						);
-						?>
-					</p>
-					<p class="tq-progress__stat tq-progress__stat--submitted">
-						<?php
-						printf(
-							/* translators: 1: number submitted, 2: number of activities. */
-							esc_html__( '%1$s/%2$s Activities submitted', 'tangnest-thinking-quest' ),
-							'<strong data-tq-count="submitted">' . (int) $counts['submitted'] . '</strong>',
-							(int) $total
-						);
-						?>
-					</p>
-				</div>
-			</section>
+		<header class="tq-pagehead">
+			<div class="tq-pagehead__text">
+				<p class="tq-eyebrow"><?php echo esc_html( $this->eyebrow( $v['programme'], $chapter ) ); ?></p>
+				<h2 class="tq-chapter__title"><?php echo esc_html( $chapter['title'] ); ?></h2>
+				<?php if ( '' !== $outline['tagline'] ) : ?>
+					<p class="tq-pagehead__line"><?php echo esc_html( $outline['tagline'] ); ?></p>
+				<?php endif; ?>
+			</div>
+			<?php if ( '' !== $outline['ages'] ) : ?>
+				<span class="tq-pill tq-pill--purple"><?php echo esc_html( $outline['ages'] ); ?></span>
+			<?php endif; ?>
+		</header>
 
-			<section class="tq-vault-card">
-				<span class="tq-stop__icon" aria-hidden="true">🧰</span>
-				<h3 class="tq-vault-card__title"><a class="tq-stop__link" href="<?php echo esc_attr( self::hash_for( 'vault' ) ); ?>"><?php esc_html_e( 'Tool Vault', 'tangnest-thinking-quest' ); ?></a></h3>
-				<p class="tq-vault-card__text"><?php esc_html_e( 'Explore the coding blocks you will use in this chapter.', 'tangnest-thinking-quest' ); ?></p>
-			</section>
-
-			<section class="tq-quest tq-phase tq-phase--learn">
-				<h3 class="tq-quest__title tq-phase__title"><?php esc_html_e( 'Phase 1 · Learn & Practice', 'tangnest-thinking-quest' ); ?></h3>
-				<ol class="tq-quest__list">
-					<?php
-					foreach ( $activities as $activity ) :
-						$key   = (string) $activity['key'];
-						$item  = isset( $items[ $key ] ) ? $items[ $key ] : null;
-						$state = $item ? ItemRules::display_state( $item['status'], null !== $item['draft'] ) : ItemRules::STATE_NOT_STARTED;
-						?>
-						<li class="tq-stop tq-stop--activity tq-stop--link">
-							<span class="tq-stop__icon" aria-hidden="true"><?php echo esc_html( (string) $activity['icon'] ); ?></span>
-							<h4 class="tq-stop__title"><a class="tq-stop__link" href="<?php echo esc_attr( self::hash_for( $key ) ); ?>"><?php echo esc_html( (string) $activity['title'] ); ?></a></h4>
-							<p class="tq-stop__text"><?php echo esc_html( (string) $activity['goal'] ); ?></p>
-							<?php if ( ! $preview ) : ?>
-								<p class="tq-stop__status"><span class="tq-status tq-status--<?php echo esc_attr( $state ); ?>" data-tq-status="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $labels[ $state ] ); ?></span></p>
+		<?php if ( $outline['start'] || $outline['progress'] ) : ?>
+			<div class="tq-intro">
+				<?php if ( $outline['start'] ) : ?>
+					<section class="tq-start">
+						<?php $this->grid_map( $id ); ?>
+						<div class="tq-start__copy">
+							<p class="tq-eyebrow"><?php echo esc_html( $outline['start']['eyebrow'] ); ?></p>
+							<h3 class="tq-start__title"><?php echo implode( '<br>', array_map( 'esc_html', $outline['start']['lines'] ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- each line escaped. ?></h3>
+							<p class="tq-start__text"><?php echo esc_html( $outline['start']['text'] ); ?></p>
+							<?php if ( ! empty( $activities[0]['key'] ) ) : ?>
+								<p class="tq-start__actions"><a class="tq-btn tq-btn--cyan" href="<?php echo esc_attr( self::hash_for( $activities[0]['key'] ) ); ?>"><?php esc_html_e( 'Explore Activity 1 →', 'tangnest-thinking-quest' ); ?></a></p>
 							<?php endif; ?>
-						</li>
-					<?php endforeach; ?>
+						</div>
+					</section>
+				<?php endif; ?>
+				<?php if ( $outline['progress'] ) : ?>
+					<section class="tq-panel tq-progress" aria-labelledby="tq-progress-title-<?php echo esc_attr( $id ); ?>">
+						<h3 class="tq-panel__title" id="tq-progress-title-<?php echo esc_attr( $id ); ?>"><?php esc_html_e( 'My Chapter Progress', 'tangnest-thinking-quest' ); ?></h3>
+						<ul class="tq-metrics">
+							<li class="tq-metric"><strong><span data-tq-count="verified"><?php echo (int) $counts['verified']; ?></span>/<?php echo (int) $total; ?></strong><span><?php esc_html_e( 'Activities verified', 'tangnest-thinking-quest' ); ?></span></li>
+							<li class="tq-metric"><strong>–</strong><span><?php esc_html_e( 'Exam submitted', 'tangnest-thinking-quest' ); ?></span></li>
+							<li class="tq-metric"><strong>0/7</strong><span><?php esc_html_e( 'Project stages verified', 'tangnest-thinking-quest' ); ?></span></li>
+						</ul>
+						<p class="tq-small"><?php echo esc_html( $outline['progress']['text'] ); ?></p>
+						<p class="tq-soft-note"><?php echo esc_html( $outline['progress']['note'] ); ?></p>
+					</section>
+				<?php endif; ?>
+			</div>
+
+			<?php $this->badge_strip( $v['name'], $preview ); ?>
+		<?php endif; ?>
+
+		<?php if ( $activities || $outline['activities'] ) : ?>
+			<section class="tq-phase tq-phase--learn">
+				<div class="tq-sectionhead">
+					<h3 class="tq-sectionhead__title"><?php esc_html_e( 'Phase 1 · Learn & Practice', 'tangnest-thinking-quest' ); ?></h3>
+					<span class="tq-pill">
+						<?php
+						/* translators: %d: number of activities. */
+						echo esc_html( sprintf( _n( '%d activity', '%d activities', $total, 'tangnest-thinking-quest' ), $total ) );
+						?>
+					</span>
+				</div>
+				<ol class="tq-rows">
+					<?php
+					if ( $activities ) {
+						foreach ( $activities as $i => $activity ) {
+							$this->activity_row( $i + 1, $activity, $items, $preview );
+						}
+					} else {
+						foreach ( $outline['activities'] as $i => $stop ) {
+							$this->soon_row( $i + 1, $stop );
+						}
+					}
+					?>
 				</ol>
 			</section>
+		<?php endif; ?>
 
+		<?php if ( $outline['project'] ) : ?>
+			<section class="tq-phase tq-phase--project">
+				<div class="tq-sectionhead">
+					<h3 class="tq-sectionhead__title"><?php esc_html_e( 'Phase 2 · My Final Project', 'tangnest-thinking-quest' ); ?></h3>
+					<span class="tq-pill tq-pill--purple"><?php echo esc_html( $outline['project']['pill'] ); ?></span>
+				</div>
+				<div class="tq-panel">
+					<h4 class="tq-panel__title"><span aria-hidden="true"><?php echo esc_html( $outline['project']['icon'] ); ?> </span><?php echo esc_html( $outline['project']['title'] ); ?></h4>
+					<p><?php echo esc_html( $outline['project']['text'] ); ?></p>
+					<p class="tq-soft-note"><?php echo esc_html( $outline['project']['note'] ); ?></p>
+					<p class="tq-panel__actions"><button type="button" class="tq-btn tq-btn--cyan" disabled><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></button></p>
+				</div>
+			</section>
+		<?php endif; ?>
+
+		<?php if ( $outline['exam'] ) : ?>
+			<section class="tq-phase tq-phase--exam">
+				<div class="tq-sectionhead">
+					<h3 class="tq-sectionhead__title"><?php esc_html_e( 'Phase 3 · Chapter Examination', 'tangnest-thinking-quest' ); ?></h3>
+					<span class="tq-pill"><?php echo esc_html( $outline['exam']['pill'] ); ?></span>
+				</div>
+				<div class="tq-panel">
+					<p><?php echo esc_html( $outline['exam']['text'] ); ?></p>
+					<p class="tq-panel__actions"><button type="button" class="tq-btn tq-btn--cyan" disabled><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></button></p>
+				</div>
+			</section>
 			<?php
-			$phases = array(
-				ChapterOutline::TYPE_PROJECT => __( 'Phase 2 · My Final Project', 'tangnest-thinking-quest' ),
-				ChapterOutline::TYPE_EXAM    => __( 'Phase 3 · Chapter Examination', 'tangnest-thinking-quest' ),
-			);
-			foreach ( $phases as $type => $heading ) :
-				if ( empty( $later[ $type ] ) ) {
-					continue;
-				}
-				$stop = $later[ $type ];
-				?>
-				<section class="tq-quest tq-phase tq-phase--<?php echo esc_attr( $type ); ?>">
-					<div class="tq-quest__head"><h3 class="tq-quest__title tq-phase__title"><?php echo esc_html( $heading ); ?></h3><span class="tq-pill"><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></span></div>
-					<ol class="tq-quest__list">
-						<li class="tq-stop tq-stop--<?php echo esc_attr( $type ); ?>"><span class="tq-stop__icon" aria-hidden="true"><?php echo esc_html( $stop['icon'] ); ?></span><h4 class="tq-stop__title"><?php echo esc_html( $stop['title'] ); ?></h4><p class="tq-stop__text"><?php echo esc_html( $stop['text'] ); ?></p></li>
-					</ol>
-				</section>
-				<?php
-			endforeach;
 		endif;
+	}
+
+	/**
+	 * "Foundation Programme 2027 · Chapter 01" (shown in capitals by the CSS).
+	 *
+	 * @param string $programme Programme title.
+	 * @param array  $chapter   Chapter.
+	 * @return string
+	 */
+	private function eyebrow( $programme, $chapter ) {
+		$position = (int) $chapter['position'];
+		/* translators: %s: two-digit chapter number such as 01. */
+		$number = $position > 0 ? sprintf( __( 'Chapter %s', 'tangnest-thinking-quest' ), str_pad( (string) $position, 2, '0', STR_PAD_LEFT ) ) : '';
+		return trim( implode( ' · ', array_filter( array( trim( (string) $programme ), $number ) ) ) );
+	}
+
+	/**
+	 * Decorative grid map behind the hero card (inline SVG, hidden from screen readers).
+	 *
+	 * @param string $id Chapter id, for a unique pattern id.
+	 */
+	private function grid_map( $id ) {
+		$pattern = 'tq-grid-' . $id;
+		?>
+		<svg class="tq-start__map" viewBox="0 0 650 315" aria-hidden="true" focusable="false">
+			<defs><pattern id="<?php echo esc_attr( $pattern ); ?>" width="38" height="38" patternUnits="userSpaceOnUse"><path d="M38 0H0V38" stroke="#55c5cc" stroke-width="1" fill="none" opacity=".5"/></pattern></defs>
+			<rect x="320" width="330" height="315" fill="url(#<?php echo esc_attr( $pattern ); ?>)"/>
+			<path d="M360 250V160H460V88H560" stroke="#046772" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+			<rect x="535" y="60" width="48" height="48" rx="13" fill="#132241"/>
+			<circle cx="547" cy="83" r="4" fill="#06d5d9"/><circle cx="572" cy="83" r="4" fill="#06d5d9"/>
+		</svg>
+		<?php
+	}
+
+	/**
+	 * Navy "My Thinking Badges · 0/5" strip; five grey icons, display only.
+	 *
+	 * @param string $name    Learner's first name ('' in preview).
+	 * @param bool   $preview Preview.
+	 */
+	private function badge_strip( $name, $preview ) {
+		$level = __( 'Level 1 of 6', 'tangnest-thinking-quest' );
+		$badges = self::badges();
+		?>
+		<section class="tq-badges">
+			<div class="tq-badges__text">
+				<p class="tq-eyebrow"><?php echo esc_html( ( ! $preview && '' !== $name ) ? $name . ' · ' . $level : $level ); ?></p>
+				<h3 class="tq-badges__title">
+					<?php
+					/* translators: 1: badges earned, 2: number of badges. */
+					echo esc_html( sprintf( __( 'My Thinking Badges · %1$d/%2$d', 'tangnest-thinking-quest' ), 0, count( $badges ) ) );
+					?>
+				</h3>
+			</div>
+			<ul class="tq-badges__list">
+				<?php foreach ( $badges as $badge ) : ?>
+					<li class="tq-medal" title="<?php echo esc_attr( $badge['name'] ); ?>">
+						<span aria-hidden="true"><?php echo esc_html( $badge['icon'] ); ?></span>
+						<span class="tq-sr">
+							<?php
+							/* translators: %s: badge name. */
+							echo esc_html( sprintf( __( '%s (not earned yet)', 'tangnest-thinking-quest' ), $badge['name'] ) );
+							?>
+						</span>
+					</li>
+				<?php endforeach; ?>
+			</ul>
+		</section>
+		<?php
+	}
+
+	/**
+	 * One Phase 1 row from the published content.
+	 *
+	 * @param int                  $number   1, 2, 3.
+	 * @param array                $activity Activity content.
+	 * @param array<string, array> $items    The learner's items.
+	 * @param bool                 $preview  Preview (no status pill).
+	 */
+	private function activity_row( $number, $activity, $items, $preview ) {
+		$labels    = self::state_labels();
+		$key       = (string) $activity['key'];
+		$item      = isset( $items[ $key ] ) ? $items[ $key ] : null;
+		$state     = $item ? ItemRules::display_state( $item['status'], null !== $item['draft'] ) : ItemRules::STATE_NOT_STARTED;
+		$type      = (string) $activity['type'];
+		$challenge = 'Thinking Challenge' === $type;
+		?>
+		<li class="tq-row">
+			<span class="tq-row__num" aria-hidden="true"><?php echo (int) $number; ?></span>
+			<span class="tq-row__icon" aria-hidden="true"><?php echo esc_html( (string) $activity['icon'] ); ?></span>
+			<div class="tq-row__desc">
+				<h4 class="tq-row__title"><?php echo esc_html( (string) $activity['title'] ); ?></h4>
+				<p class="tq-row__goal"><?php echo esc_html( (string) $activity['goal'] ); ?></p>
+				<span class="tq-tag<?php echo $challenge ? ' tq-tag--challenge' : ''; ?>"><?php echo esc_html( $type ); ?></span>
+			</div>
+			<div class="tq-row__right">
+				<?php if ( ! $preview ) : ?>
+					<span class="tq-status tq-status--<?php echo esc_attr( $state ); ?>" data-tq-status="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $labels[ $state ] ); ?></span>
+				<?php endif; ?>
+				<a class="tq-btn tq-btn--cyan tq-btn--sm" href="<?php echo esc_attr( self::hash_for( $key ) ); ?>"><?php esc_html_e( 'Open →', 'tangnest-thinking-quest' ); ?><span class="tq-sr"> <?php echo esc_html( (string) $activity['title'] ); ?></span></a>
+			</div>
+		</li>
+		<?php
+	}
+
+	/**
+	 * A Phase 1 row without content (nothing published, or the database update has not
+	 * finished): plain text with "Opening soon".
+	 *
+	 * @param int   $number 1, 2, 3.
+	 * @param array $stop   Outline activity.
+	 */
+	private function soon_row( $number, $stop ) {
+		?>
+		<li class="tq-row">
+			<span class="tq-row__num" aria-hidden="true"><?php echo (int) $number; ?></span>
+			<span class="tq-row__icon" aria-hidden="true"><?php echo esc_html( $stop['icon'] ); ?></span>
+			<div class="tq-row__desc">
+				<h4 class="tq-row__title"><?php echo esc_html( $stop['title'] ); ?></h4>
+				<p class="tq-row__goal"><?php echo esc_html( $stop['text'] ); ?></p>
+			</div>
+			<div class="tq-row__right"><span class="tq-pill"><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></span></div>
+		</li>
+		<?php
 	}
 
 	/**

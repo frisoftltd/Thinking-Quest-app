@@ -71,26 +71,26 @@
 }
 
 /* Test panel */
-.tq-test-panel {
+.tq-chapter .tq-test-panel {
 	margin-top: 1.25em;
 	padding: 1em;
 	border: 1px dashed var(--tq-turquoise);
 	border-radius: 10px;
 }
 
-.tq-test-panel h3 {
+.tq-chapter .tq-test-panel h3 {
 	margin: 0 0 0.25em;
 	color: var(--tq-turquoise);
 	font-size: 1.1em;
 }
 
-.tq-test-panel__hint,
-.tq-test-panel__muted {
+.tq-chapter .tq-test-panel__hint,
+.tq-chapter .tq-test-panel__muted {
 	opacity: 0.75;
 	font-size: 0.85em;
 }
 
-.tq-test-panel__row {
+.tq-chapter .tq-test-panel__row {
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.5em;
@@ -98,7 +98,7 @@
 	margin: 0.5em 0;
 }
 
-.tq-test-panel button {
+.tq-chapter .tq-test-panel button {
 	padding: 0.45em 0.9em;
 	border: 0;
 	border-radius: 8px;
@@ -108,34 +108,34 @@
 	cursor: pointer;
 }
 
-.tq-test-panel button:disabled {
+.tq-chapter .tq-test-panel button:disabled {
 	opacity: 0.45;
 	cursor: not-allowed;
 }
 
-.tq-test-panel input[type="number"] {
+.tq-chapter .tq-test-panel input[type="number"] {
 	width: 7em;
 	margin-left: 0.4em;
 	padding: 0.3em;
 	border-radius: 6px;
 }
 
-.tq-test-panel__output {
+.tq-chapter .tq-test-panel__output {
 	margin: 0.75em 0 0;
 	padding-left: 1.25em;
 	font-family: monospace;
 	font-size: 0.9em;
 }
 
-.tq-test-panel__output li {
+.tq-chapter .tq-test-panel__output li {
 	margin: 0.25em 0;
 }
 
-.tq-test-panel__output .tq-ok {
+.tq-chapter .tq-test-panel__output .tq-ok {
 	color: var(--tq-turquoise);
 }
 
-.tq-test-panel__output .tq-bad {
+.tq-chapter .tq-test-panel__output .tq-bad {
 	color: #ffb4b4;
 }
 
@@ -294,141 +294,6 @@ body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
 	border-radius: 0;
 }
 
-.tq-chapter .tq-hero {
-	position: relative;
-	display: grid;
-	overflow: hidden;
-	border: 4px solid #ffffff;
-	border-radius: 28px;
-	background:
-		linear-gradient(rgba(79, 191, 198, 0.32) 1.5px, transparent 1.5px) 0 0 / 44px 44px,
-		linear-gradient(90deg, rgba(79, 191, 198, 0.32) 1.5px, transparent 1.5px) 0 0 / 44px 44px,
-		linear-gradient(120deg, #a8e8ef, #d8f4c3);
-}
-
-.tq-chapter .tq-hero__scene {
-	display: block;
-	width: 100%;
-	height: 200px;
-}
-
-.tq-chapter .tq-hero__copy {
-	margin: 0 14px 14px;
-	padding: 20px;
-	border-radius: 20px;
-	background: #ffffff;
-}
-
-.tq-chapter.tq-chapter .tq-hero p.tq-hero__eyebrow {
-	margin: 0 0 6px;
-	color: var(--tq-teal);
-	font-size: 14px;
-	font-weight: 700;
-	line-height: 1.4;
-}
-
-.tq-chapter.tq-chapter .tq-hero h2.tq-chapter__title {
-	margin: 0 0 10px;
-	color: var(--tq-navy);
-	font-size: 32px;
-	font-weight: 700;
-	line-height: 1.12;
-	letter-spacing: -0.01em;
-	text-wrap: balance;
-}
-
-.tq-chapter.tq-chapter .tq-hero p.tq-hero__lead {
-	margin: 0;
-	color: var(--tq-ink);
-	font-size: 17px;
-	line-height: 1.55;
-}
-
-.tq-chapter .tq-quest {
-	margin-top: 28px;
-}
-
-.tq-chapter .tq-quest__head {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 8px 14px;
-	margin-bottom: 14px;
-}
-
-.tq-chapter.tq-chapter .tq-quest__head h3.tq-quest__title {
-	margin: 0;
-	color: var(--tq-navy);
-	font-size: 24px;
-	font-weight: 700;
-	line-height: 1.25;
-}
-
-.tq-chapter .tq-pill {
-	padding: 5px 12px;
-	border-radius: 999px;
-	background: #fff0c8;
-	color: #6b4c00;
-	font-size: 14px;
-	font-weight: 700;
-	line-height: 1.4;
-}
-
-.tq-chapter.tq-chapter .tq-quest ol.tq-quest__list {
-	display: grid;
-	gap: 14px;
-	margin: 0;
-	padding: 0;
-	list-style: none;
-}
-
-.tq-chapter .tq-stop {
-	display: grid;
-	grid-template-columns: 52px minmax(0, 1fr);
-	gap: 4px 14px;
-	align-content: start;
-	margin: 0;
-	padding: 18px;
-	border: 2px solid var(--tq-line);
-	border-radius: 20px;
-	background: #ffffff;
-}
-
-.tq-chapter .tq-stop__icon {
-	display: grid;
-	grid-row: span 2;
-	place-items: center;
-	width: 52px;
-	height: 52px;
-	border-radius: 16px;
-	background: #dcf8f5;
-	font-size: 26px;
-	line-height: 1;
-}
-
-.tq-chapter .tq-stop--project .tq-stop__icon {
-	background: #ffefc4;
-}
-
-.tq-chapter .tq-stop--exam .tq-stop__icon {
-	background: #ebe5fb;
-}
-
-.tq-chapter.tq-chapter .tq-stop h4.tq-stop__title {
-	margin: 0;
-	color: var(--tq-navy);
-	font-size: 18px;
-	font-weight: 700;
-	line-height: 1.3;
-}
-
-.tq-chapter.tq-chapter .tq-stop p.tq-stop__text {
-	margin: 0;
-	color: var(--tq-muted);
-	font-size: 16px;
-	line-height: 1.5;
-}
-
 .tq-chapter .tq-details {
 	margin-top: 22px;
 }
@@ -458,63 +323,6 @@ body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
 
 .tq-chapter.tq-chapter .tq-test-panel h3 {
 	color: var(--tq-turquoise);
-}
-
-@container (min-width: 640px) {
-	.tq-chapter .tq-hero {
-		grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
-		align-items: center;
-		min-height: 340px;
-	}
-
-	.tq-chapter .tq-hero__scene {
-		order: 2;
-		height: 330px;
-	}
-
-	.tq-chapter .tq-hero__copy {
-		margin: 26px;
-		padding: 28px 30px;
-	}
-
-	.tq-chapter.tq-chapter .tq-hero h2.tq-chapter__title {
-		font-size: clamp(34px, 4.6cqi, 52px);
-	}
-
-	.tq-chapter.tq-chapter .tq-hero p.tq-hero__lead {
-		font-size: 18px;
-	}
-
-	.tq-chapter.tq-chapter .tq-quest ol.tq-quest__list {
-		grid-template-columns: repeat(6, minmax(0, 1fr));
-	}
-
-	.tq-chapter .tq-stop {
-		grid-column: span 3;
-	}
-
-	.tq-chapter .tq-stop--activity:nth-child(3) {
-		grid-column: span 6;
-	}
-}
-
-@container (min-width: 960px) {
-	.tq-chapter .tq-stop.tq-stop--activity {
-		grid-column: span 2;
-	}
-}
-
-/* The route draws itself once, when the page opens. */
-@media (prefers-reduced-motion: no-preference) {
-	.tq-chapter .tq-scene__route {
-		stroke-dasharray: 100;
-		animation: tq-route 1.4s ease-out both;
-	}
-}
-
-@keyframes tq-route {
-	from { stroke-dashoffset: 100; }
-	to { stroke-dashoffset: 0; }
 }
 
 /* ---------- Part B: Tutor's learning area, mapped lesson only ---------- */
@@ -736,40 +544,306 @@ body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages but
 }
 
 /* ------------------------------------------------------------------
- * 0.3.0 — chapter home: progress, phases, activity cards with a status (words + colour),
- * Tool Vault card, preview banner. Our panel only (the screens are in work.css).
+ * 0.3.1 — chapter home in the V1.5 layout: top bar, page header, hero + "My Chapter
+ * Progress", badge strip, Phase 1 rows, Phase 2 / Phase 3 cards. Our panel only.
+ * The top bar rules are shared with the activity and Tool Vault screens (.tq-work), which
+ * always load together with this file. Text elements use a doubled class to win over
+ * theme and Tutor styles.
  * ------------------------------------------------------------------ */
-.tq-chapter.tq-chapter .tq-hero p.tq-hero__actions {
-	margin: 16px 0 0;
+
+/* ---------- Top bar (home and screens) ---------- */
+.tq-chapter .tq-topbar,
+.tq-work .tq-topbar {
+	position: sticky;
+	top: 0;
+	z-index: 15;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 12px;
+	margin: 0 0 22px;
+	padding: 12px 18px;
+	border-bottom: 2px solid rgba(6, 213, 217, 0.25);
+	border-radius: 18px;
+	background: #132241;
+	box-shadow: 0 4px 24px rgba(14, 39, 71, 0.16);
+	color: #ffffff;
 }
 
-.tq-chapter.tq-chapter a.tq-btn {
-	display: inline-flex;
-	align-items: center;
-	min-height: 48px;
-	padding: 10px 22px;
-	border-radius: 999px;
-	background: var(--tq-navy);
+/* Below the WordPress admin bar and, in the mapped lesson, below Tutor's fixed top bar. */
+@media (min-width: 783px) {
+	body.admin-bar .tq-chapter .tq-topbar {
+		top: 32px;
+	}
+}
+
+body.tq-chapter-lesson .tq-chapter .tq-topbar {
+	top: var(--tutor-learning-header-height, 64px);
+}
+
+@media (min-width: 783px) {
+	body.tq-chapter-lesson.admin-bar .tq-chapter .tq-topbar {
+		top: calc(var(--tutor-learning-header-height, 64px) + 32px);
+	}
+}
+
+.tq-work .tq-topbar {
+	margin: 0;
+	border-radius: 0;
+}
+
+.tq-chapter.tq-chapter p.tq-topbar__brand,
+.tq-work.tq-work p.tq-topbar__brand {
+	margin: 0;
 	color: #ffffff;
 	font-size: 17px;
-	font-weight: 700;
-	line-height: 1.2;
-	text-decoration: none;
+	font-weight: 900;
+	line-height: 1.3;
+	letter-spacing: 0.03em;
 }
 
-.tq-chapter.tq-chapter a.tq-btn:hover {
-	background: #24466b;
+.tq-chapter .tq-topbar__brand-accent,
+.tq-work .tq-topbar__brand-accent {
+	color: #06d5d9;
+}
+
+.tq-chapter.tq-chapter ul.tq-topbar__tabs,
+.tq-work.tq-work ul.tq-topbar__tabs {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 7px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-chapter.tq-chapter ul.tq-topbar__tabs > li,
+.tq-work.tq-work ul.tq-topbar__tabs > li {
+	margin: 0;
+	padding: 0;
+}
+
+.tq-chapter.tq-chapter .tq-topbar .tq-tab,
+.tq-work.tq-work .tq-topbar .tq-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1px solid #456480;
+	border-radius: 12px;
+	background: #26405f;
+	box-shadow: none;
 	color: #ffffff;
+	font: inherit;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.2;
+	text-decoration: none;
+	text-transform: none;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.tq-chapter.tq-chapter .tq-topbar a.tq-tab:hover,
+.tq-chapter.tq-chapter .tq-topbar button.tq-tab:not([aria-disabled="true"]):hover,
+.tq-work.tq-work .tq-topbar button.tq-tab:not([aria-disabled="true"]):hover {
+	background: #345374;
+	color: #ffffff;
+}
+
+.tq-chapter.tq-chapter .tq-topbar .tq-tab--current,
+.tq-work.tq-work .tq-topbar .tq-tab--current,
+.tq-work.tq-work .tq-topbar .tq-tab--current:hover {
+	border-color: #06d5d9;
+	background: #06d5d9;
+	color: #132241;
+	font-weight: 800;
+	cursor: default;
+}
+
+.tq-chapter.tq-chapter .tq-topbar .tq-tab[aria-disabled="true"],
+.tq-work.tq-work .tq-topbar .tq-tab[aria-disabled="true"] {
+	border-color: #3b5674;
+	background: #1d3352;
+	color: #c9d6e4;
+	cursor: not-allowed;
+}
+
+.tq-chapter .tq-tab__soon,
+.tq-work .tq-tab__soon {
+	color: #ffe18e;
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.tq-chapter.tq-chapter .tq-topbar .tq-tab:focus-visible,
+.tq-work.tq-work .tq-topbar .tq-tab:focus-visible {
+	outline: 3px solid #ffd166;
+	outline-offset: 2px;
+}
+
+.tq-chapter.tq-chapter p.tq-topbar__xp,
+.tq-work.tq-work p.tq-topbar__xp {
+	margin: 0;
+	padding: 10px 13px;
+	border-radius: 18px;
+	background: #293e5b;
+	color: #ffe18e;
+	font-size: 15px;
+	font-weight: 900;
+	line-height: 1.2;
+	white-space: nowrap;
+}
+
+/* Phones and narrow windows: the bar scrolls with the page; the tabs scroll inside it. */
+@media (max-width: 760px) {
+	.tq-chapter .tq-topbar,
+	.tq-work .tq-topbar,
+	body.tq-chapter-lesson .tq-chapter .tq-topbar {
+		position: relative;
+		top: auto;
+		padding: 11px 14px;
+	}
+
+	.tq-chapter.tq-chapter ul.tq-topbar__tabs,
+	.tq-work.tq-work ul.tq-topbar__tabs {
+		flex-wrap: nowrap;
+		width: 100%;
+		padding-bottom: 2px;
+		overflow-x: auto;
+		scrollbar-width: thin;
+	}
+
+	.tq-chapter.tq-chapter .tq-topbar .tq-tab,
+	.tq-work.tq-work .tq-topbar .tq-tab {
+		font-size: 14px;
+	}
+
+	.tq-chapter.tq-chapter p.tq-topbar__xp,
+	.tq-work.tq-work p.tq-topbar__xp {
+		font-size: 13px;
+	}
+}
+
+/* ---------- Shared pieces ---------- */
+/* Some themes put headings in capitals; V1.5 does not. */
+.tq-chapter.tq-chapter .tq-pagehead h2,
+.tq-chapter.tq-chapter .tq-start h3,
+.tq-chapter.tq-chapter .tq-panel h3,
+.tq-chapter.tq-chapter .tq-panel h4,
+.tq-chapter.tq-chapter .tq-badges h3,
+.tq-chapter.tq-chapter .tq-sectionhead h3,
+.tq-chapter.tq-chapter .tq-row h4 {
+	font-family: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.tq-chapter .tq-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.tq-chapter.tq-chapter p.tq-eyebrow {
+	margin: 0 0 4px;
+	color: #0c7988;
+	font-size: 12px;
+	font-weight: 900;
+	line-height: 1.4;
+	letter-spacing: 0.11em;
+	text-transform: uppercase;
+}
+
+.tq-chapter .tq-pill,
+.tq-chapter .tq-status {
+	display: inline-block;
+	padding: 7px 12px;
+	border-radius: 999px;
+	background: #e9f7fb;
+	color: #186779;
+	font-size: 13px;
+	font-weight: 800;
+	line-height: 1.3;
+	white-space: nowrap;
+}
+
+.tq-chapter .tq-pill--purple { background: #f0eafa; color: #6145ab; }
+.tq-chapter .tq-status--not_started { background: #f1f5f8; color: #4a5f74; }
+.tq-chapter .tq-status--draft { background: #e9f7fb; color: #186779; }
+.tq-chapter .tq-status--submitted { background: #fff0c8; color: #825e05; }
+.tq-chapter .tq-status--revision { background: #f0eafa; color: #6145ab; }
+.tq-chapter .tq-status--verified { background: #e2f8e8; color: #14764e; }
+
+.tq-chapter.tq-chapter a.tq-btn,
+.tq-chapter.tq-chapter button.tq-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	margin: 0;
+	padding: 12px 18px;
+	border: 0;
+	border-radius: 12px;
+	background: #132241;
+	box-shadow: 0 3px 0 #0b1a2a;
+	color: #ffffff;
+	font: inherit;
+	font-size: 16px;
+	font-weight: 800;
+	line-height: 1.2;
+	text-decoration: none;
+	text-transform: none;
+	cursor: pointer;
+}
+
+.tq-chapter.tq-chapter a.tq-btn--cyan,
+.tq-chapter.tq-chapter button.tq-btn--cyan {
+	background: #04c5ca;
+	box-shadow: 0 3px 0 #07858a;
+	color: #102b38;
+}
+
+.tq-chapter.tq-chapter a.tq-btn--sm {
+	padding: 9px 14px;
+	box-shadow: none;
+	font-size: 15px;
+}
+
+.tq-chapter.tq-chapter button.tq-btn:disabled {
+	box-shadow: none;
+	opacity: 0.55;
+	cursor: not-allowed;
 }
 
 .tq-chapter.tq-chapter a.tq-btn:focus-visible,
-.tq-chapter.tq-chapter a.tq-stop__link:focus-visible {
-	outline: 3px solid var(--tq-teal);
+.tq-chapter.tq-chapter button.tq-btn:focus-visible {
+	outline: 3px solid #0f8e9a;
 	outline-offset: 3px;
 }
 
+@media (prefers-reduced-motion: no-preference) {
+	.tq-chapter.tq-chapter a.tq-btn {
+		transition: transform 0.12s;
+	}
+
+	.tq-chapter.tq-chapter a.tq-btn:hover {
+		transform: translateY(-1px);
+	}
+}
+
 .tq-chapter.tq-chapter p.tq-preview {
-	margin: 20px 0 0;
+	margin: 0 0 18px;
 	padding: 12px 16px;
 	border-radius: 14px;
 	background: #fff0c8;
@@ -777,128 +851,379 @@ body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages but
 	font-weight: 700;
 }
 
-.tq-chapter .tq-progress {
-	margin-top: 28px;
-	padding: 20px 22px;
-	border-radius: 20px;
-	background: var(--tq-navy);
-	color: #ffffff;
+.tq-chapter .tq-panel {
+	margin: 0 0 18px;
+	padding: 24px;
+	border: 1px solid #e0e9f0;
+	border-radius: 22px;
+	background: #ffffff;
+	box-shadow: 0 5px 22px rgba(30, 57, 85, 0.045);
+	overflow-wrap: anywhere;
 }
 
-.tq-chapter.tq-chapter h3.tq-progress__title {
-	margin: 0 0 10px;
-	color: #ffffff;
-	font-size: 20px;
-	font-weight: 700;
+.tq-chapter.tq-chapter .tq-panel h3.tq-panel__title,
+.tq-chapter.tq-chapter .tq-panel h4.tq-panel__title {
+	margin: 0 0 12px;
+	color: #132241;
+	font-size: 21px;
+	font-weight: 800;
 	line-height: 1.3;
 }
 
-.tq-chapter .tq-progress__stats {
+.tq-chapter.tq-chapter .tq-panel p {
+	margin: 0 0 12px;
+	color: var(--tq-ink);
+	font-size: 16px;
+	line-height: 1.6;
+}
+
+.tq-chapter.tq-chapter .tq-panel p.tq-panel__actions {
+	margin: 15px 0 0;
+}
+
+.tq-chapter.tq-chapter p.tq-small {
+	margin: 18px 0 12px;
+	color: #576e83;
+	font-size: 14px;
+	line-height: 1.65;
+}
+
+.tq-chapter.tq-chapter p.tq-soft-note {
+	margin: 0;
+	padding: 12px 15px;
+	border-radius: 13px;
+	background: #eef7ff;
+	color: #31516b;
+	font-size: 14px;
+	line-height: 1.6;
+}
+
+/* ---------- Page header ---------- */
+.tq-chapter .tq-pagehead {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 10px 28px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 0 0 18px;
 }
 
-.tq-chapter.tq-chapter p.tq-progress__stat {
+.tq-chapter.tq-chapter .tq-pagehead h2.tq-chapter__title {
+	margin: 0 0 6px;
+	color: #132241;
+	font-size: 30px;
+	font-weight: 800;
+	line-height: 1.15;
+	letter-spacing: -0.01em;
+}
+
+.tq-chapter.tq-chapter p.tq-pagehead__line {
 	margin: 0;
-	color: #d3e0ee;
-	font-size: 16px;
+	color: #576e83;
+	font-size: 14px;
+	line-height: 1.65;
 }
 
-.tq-chapter.tq-chapter p.tq-progress__stat strong {
-	color: var(--tq-yellow);
-	font-size: 28px;
-	font-weight: 700;
-}
-
-.tq-chapter .tq-vault-card {
-	position: relative;
+/* ---------- Hero and progress ---------- */
+.tq-chapter .tq-intro {
 	display: grid;
-	grid-template-columns: 52px minmax(0, 1fr);
-	gap: 4px 14px;
-	margin-top: 18px;
-	padding: 18px;
-	border: 2px solid var(--tq-line);
-	border-radius: 20px;
-	background: #ffffff;
+	grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+	gap: 20px;
 }
 
-.tq-chapter .tq-vault-card .tq-stop__icon {
-	background: #fff0c8;
-}
-
-.tq-chapter.tq-chapter h3.tq-vault-card__title {
+.tq-chapter .tq-intro .tq-panel {
 	margin: 0;
-	color: var(--tq-navy);
-	font-size: 18px;
-	font-weight: 700;
+}
+
+.tq-chapter .tq-start {
+	position: relative;
+	min-height: 320px;
+	overflow: hidden;
+	border-radius: 30px;
+	background: linear-gradient(120deg, #a8e8ef, #d8f4c3);
+	box-shadow: 0 16px 42px rgba(23, 64, 88, 0.12);
+}
+
+.tq-chapter .tq-start__map {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+
+.tq-chapter .tq-start__copy {
+	position: relative;
+	z-index: 1;
+	max-width: 455px;
+	margin: 28px;
+	padding: 28px;
+	border-radius: 24px;
+	background: rgba(255, 255, 255, 0.95);
+	box-shadow: 0 12px 36px rgba(21, 55, 81, 0.09);
+}
+
+.tq-chapter.tq-chapter .tq-start h3.tq-start__title {
+	margin: 5px 0 10px;
+	color: #132241;
+	font-size: clamp(26px, 4cqi, 41px);
+	font-weight: 800;
+	line-height: 1.1;
+}
+
+.tq-chapter.tq-chapter .tq-start p.tq-start__text {
+	margin: 0 0 16px;
+	color: var(--tq-ink);
+	font-size: 16px;
+	line-height: 1.55;
+}
+
+.tq-chapter.tq-chapter .tq-start p.tq-start__actions {
+	margin: 0;
+}
+
+.tq-chapter.tq-chapter ul.tq-metrics {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-chapter.tq-chapter li.tq-metric {
+	margin: 0;
+	padding: 14px;
+	border: 1px solid #deebf1;
+	border-radius: 17px;
+	background: #f4fafc;
+}
+
+.tq-chapter.tq-chapter li.tq-metric strong {
+	display: block;
+	color: #132241;
+	font-size: 26px;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.tq-chapter.tq-chapter li.tq-metric > span {
+	display: block;
+	color: #5e7284;
+	font-size: 13px;
+	line-height: 1.35;
+}
+
+/* ---------- Badge strip ---------- */
+.tq-chapter .tq-badges {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 18px 0;
+	padding: 18px 24px;
+	border-radius: 20px;
+	background: linear-gradient(120deg, #142746, #214665);
+	color: #ffffff;
+}
+
+.tq-chapter.tq-chapter .tq-badges p.tq-eyebrow {
+	color: #7ffafa;
+}
+
+.tq-chapter.tq-chapter .tq-badges h3.tq-badges__title {
+	margin: 3px 0 0;
+	color: #ffffff;
+	font-size: 19px;
+	font-weight: 800;
 	line-height: 1.3;
 }
 
-.tq-chapter.tq-chapter p.tq-vault-card__text {
+.tq-chapter.tq-chapter ul.tq-badges__list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
 	margin: 0;
-	color: var(--tq-muted);
-	font-size: 16px;
+	padding: 0;
+	list-style: none;
 }
 
-/* Whole card is clickable; the link text is the card title. */
-.tq-chapter .tq-stop--link,
-.tq-chapter .tq-vault-card {
-	position: relative;
-}
-
-.tq-chapter.tq-chapter a.tq-stop__link {
-	color: inherit;
-	text-decoration: none;
-}
-
-.tq-chapter.tq-chapter a.tq-stop__link::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	border-radius: 20px;
-}
-
-.tq-chapter .tq-stop--link:hover,
-.tq-chapter .tq-vault-card:hover {
-	border-color: var(--tq-teal);
-}
-
-.tq-chapter.tq-chapter p.tq-stop__status {
-	grid-column: 2;
-	margin: 6px 0 0;
-}
-
-.tq-chapter .tq-status {
-	display: inline-block;
-	padding: 3px 12px;
-	border: 2px solid transparent;
-	border-radius: 999px;
-	font-size: 14px;
-	font-weight: 700;
-	line-height: 1.4;
-}
-
-.tq-chapter .tq-status--not_started { background: #eef2f6; border-color: #c7d3de; color: #3d5166; }
-.tq-chapter .tq-status--draft { background: #fff0c8; color: #6b4c00; }
-.tq-chapter .tq-status--submitted { background: #dcf8f5; color: #0b5560; }
-.tq-chapter .tq-status--revision { background: #ffe3d6; color: #8a3a12; }
-.tq-chapter .tq-status--verified { background: #dff5e3; color: #1d6b34; }
-
-/* Phase headings and the single project / exam cards. */
-.tq-chapter .tq-phase .tq-quest__head {
-	margin-bottom: 14px;
-}
-
-.tq-chapter.tq-chapter .tq-phase > h3.tq-phase__title {
-	margin: 0 0 14px;
-	color: var(--tq-navy);
+.tq-chapter.tq-chapter li.tq-medal {
+	display: grid;
+	place-items: center;
+	width: 48px;
+	height: 48px;
+	margin: 0;
+	border: 1px solid #bad1de;
+	border-radius: 50%;
+	background: #ffffff;
 	font-size: 24px;
-	font-weight: 700;
+	line-height: 1;
+	filter: grayscale(1);
+	opacity: 0.68;
+}
+
+/* ---------- Phases ---------- */
+.tq-chapter .tq-sectionhead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 28px 0 14px;
+}
+
+.tq-chapter.tq-chapter .tq-sectionhead h3.tq-sectionhead__title {
+	margin: 0;
+	color: #132241;
+	font-size: 27px;
+	font-weight: 800;
 	line-height: 1.25;
 }
 
-.tq-chapter .tq-phase--project .tq-stop,
-.tq-chapter .tq-phase--exam .tq-stop {
-	grid-column: 1 / -1;
+.tq-chapter.tq-chapter ol.tq-rows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-chapter.tq-chapter li.tq-row {
+	display: flex;
+	align-items: center;
+	gap: 15px;
+	margin: 10px 0;
+	padding: 18px;
+	border: 1.5px solid #ddeaf0;
+	border-radius: 19px;
+	background: #ffffff;
+}
+
+.tq-chapter .tq-row__num {
+	display: grid;
+	flex-shrink: 0;
+	place-items: center;
+	width: 44px;
+	height: 44px;
+	border-radius: 15px;
+	background: #e1f8f7;
+	color: #115e6a;
+	font-size: 20px;
+	font-weight: 900;
+}
+
+.tq-chapter .tq-row__icon {
+	flex-shrink: 0;
+	font-size: 30px;
+	line-height: 1;
+}
+
+.tq-chapter .tq-row__desc {
+	flex: 1;
+	min-width: 0;
+}
+
+.tq-chapter.tq-chapter .tq-row h4.tq-row__title {
+	margin: 0;
+	color: #132241;
+	font-size: 17px;
+	font-weight: 800;
+	line-height: 1.3;
+}
+
+.tq-chapter.tq-chapter .tq-row p.tq-row__goal {
+	margin: 5px 0;
+	color: #60748a;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+.tq-chapter .tq-tag {
+	display: inline-flex;
+	padding: 6px 10px;
+	border-radius: 999px;
+	background: #eff5ff;
+	color: #365a7f;
+	font-size: 12px;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.tq-chapter .tq-tag--challenge {
+	background: #fff3da;
+	color: #7a5418;
+}
+
+.tq-chapter .tq-row__right {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+/* ---------- One column (V1.5: 760px; here the panel's own width) ---------- */
+@container (max-width: 760px) {
+	.tq-chapter .tq-intro {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.tq-chapter.tq-chapter li.tq-row {
+		flex-wrap: wrap;
+		align-items: flex-start;
+	}
+
+	.tq-chapter .tq-row__right {
+		justify-content: flex-start;
+		width: 100%;
+	}
+
+	.tq-chapter .tq-badges {
+		padding: 14px;
+	}
+
+	.tq-chapter.tq-chapter li.tq-medal {
+		width: 40px;
+		height: 40px;
+		font-size: 20px;
+	}
+}
+
+@container (max-width: 650px) {
+	.tq-chapter .tq-start {
+		min-height: 340px;
+	}
+
+	.tq-chapter .tq-start__map {
+		opacity: 0.6;
+	}
+
+	.tq-chapter .tq-start__copy {
+		max-width: none;
+		margin: 14px;
+		padding: 18px;
+	}
+
+	.tq-chapter .tq-panel {
+		padding: 16px;
+	}
+
+	.tq-chapter.tq-chapter .tq-pagehead h2.tq-chapter__title {
+		font-size: 26px;
+	}
+
+	.tq-chapter.tq-chapter .tq-sectionhead h3.tq-sectionhead__title {
+		font-size: 22px;
+	}
+
+	.tq-chapter.tq-chapter ul.tq-metrics {
+		gap: 8px;
+	}
+
+	.tq-chapter.tq-chapter li.tq-metric {
+		padding: 10px;
+	}
+
+	.tq-chapter.tq-chapter li.tq-metric strong {
+		font-size: 22px;
+	}
 }

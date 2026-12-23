@@ -2,10 +2,12 @@
 
 ## Version
 
-- Released: 0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions).
-- Previous: 0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
+- Released: 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title).
+- Previous: 0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
+  0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4 (option `tq_db_version`).
+- Database schema: 7 with 0.3.1 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+  (option `tq_db_version`).
 
 ## Approved phases
 
@@ -155,10 +157,60 @@
   by number" sends `lock_version` 999999, so it never changes real work: 404 = not yours,
   409 = yours (out of date).
 
+### Phase 2 fix (0.3.1)
+
+- The chapter home follows the approved V1.5 Chapter 1 home (layout, CSS values and wording read
+  from the V1.5 file; the file itself is never in the repository):
+  - Top bar: "✦ TANGNEST THINKING QUEST", tabs Chapter 1 / Tool Vault / Exam / Badges / Teacher,
+    "n / 3 verified" (live). Exam, Badges and Teacher are `aria-disabled` with "Opening soon" and
+    stay keyboard-reachable. Teacher only for the course instructor or an administrator. Sticky
+    on wide windows (below the admin bar and, in the mapped lesson, below Tutor's fixed top bar:
+    `--tutor-learning-header-height`, 64px); not sticky at 760px or less, where the tabs scroll
+    inside the bar. work.js draws the same bar at the top of the activity and Tool Vault screens
+    (Chapter 1 closes the screen; Tool Vault opens `#tq-vault`).
+  - Page header: eyebrow "<programme title> · Chapter 01" (capitals by CSS), title, the "Think
+    clearly → …" line, "Ages 11–14".
+  - Two columns (one when the panel is 760px or narrower, a container query): hero "Start here ·
+    Grid Map" with an inline grid drawing and "Explore Activity 1 →"; "My Chapter Progress" with
+    activities verified n/3 (live), exam "–" and project stages 0/7 (both fixed until those
+    phases exist), plus the two V1.5 texts.
+  - Navy "My Thinking Badges · 0/5" strip: "<first name> · Level 1 of 6" (preview: "Level 1 of
+    6"), five grey icons, display only. First name = the profile "First name", else the display
+    name.
+  - Phase 1 rows: number, icon, title, goal, Guided Practice / Thinking Challenge tag, status pill
+    (Not started / Draft plain, Awaiting teacher gold, Needs revision purple, Verified green),
+    "Open →". Phase 2 and Phase 3 cards with the V1.5 text (project note: first sentence only) and
+    one disabled "Opening soon" button each.
+  - Removed: the 0.2.4 robot hero, "Hi <name>", the Tool Vault card, and the home's "n/3
+    Activities submitted" line (V1.5 shows only the verified count). Kept: preview banner,
+    "Signed in as", record number, test panel.
+- The V1.5 home wording lives in `src/Content/ChapterOutline.php` (translatable). Activity text
+  still comes from the published content.
+- Schema guard: `Migrator::work_ready()` (stored `tq_db_version` ≥ 6, `Migrator::WORK_SCHEMA`).
+  Until then `WorkService` returns no content and creates no items, the home shows the rows with
+  "Opening soon" (no Open buttons, Tool Vault tab disabled), the REST work routes answer 503
+  `tq_not_ready`, and administrators see "Database update not finished (schema n/7)".
+- Migration 7 renames the seeded programme to "Foundation Programme 2027" only while its title is
+  still "Beginner Programme"; the slug `beginner-programme` does not change.
+- Setting renamed to "Show test panel".
+- CSS: every chapter.css selector starts with `.tq-chapter`, `.tq-work` or the existing
+  mapped-lesson prefixes (the Phase 1 test-panel rules were prefixed with `.tq-chapter`). The top
+  bar rules are shared by `.tq-chapter` and `.tq-work`. The 0.2.4 Tutor sidebar and top-bar rules
+  (Part B) are unchanged. Two theme leaks in work.css (0.3.0) fixed: a theme link background on
+  the VEX links, a theme list-item margin on the step chips.
+
 ## Tests run
 
 - `php -l` on every PHP file: no syntax errors (local PHP 8.3; code written for PHP 7.4).
 - `php tests/Unit/AccessPolicyTest.php`: 44 of 44 checks passed, exit code 0 (0.3.0; 34 before).
+- 0.3.1: `php tests/Unit/MigratorReadyTest.php` 19 of 19 (migrations 1-7 without gaps, target 7,
+  `work_ready()` false for schema 0-5 / missing / junk and true for 6 and 7, migration 7's exact
+  UPDATE, rerun with 0 rows is fine, a database error stops it); exit code 0.
+- 0.3.1, outside the repo: the real home and work.js in headless Microsoft Edge with a fake API
+  and a hostile test theme (capital headings, serif fonts, yellow links, list margins): learner
+  90 of 90, preview 10 of 10, schema-not-ready 4 of 4. At 390 px (in an iframe): no sideways
+  scroll on the home, activity and Tool Vault screens; every visible control at least 44 px; one
+  column; top bar not sticky. Tutor LMS, a real theme and the real REST API were NOT part of this.
 - 0.3.0: `php tests/Unit/ResponseValidatorTest.php` 40 of 40, `php tests/Unit/ItemRulesTest.php`
   39 of 39, `php tests/Unit/ContentFileTest.php` 38 of 38 (3 activities, 6 questions, 9 ideas,
   3 tools, every field filled), `node tests/Unit/route-math.test.js` 20 of 20; all exit code 0.
@@ -184,6 +236,20 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Phase 2 fix (0.3.1):
+
+- Update from 0.3.0: Environment shows "database schema 7/7"; the eyebrow reads "FOUNDATION
+  PROGRAMME 2027 · CHAPTER 01"; a programme title changed by hand is left alone.
+- The home matches V1.5 on a computer and at 390 px: top bar, header, two columns (one on a
+  phone), badge strip with the learner's first name, rows, Phase 2 / 3 cards with disabled
+  "Opening soon" buttons; no robot hero, no "Hi <name>", no Tool Vault card.
+- Top bar sticky below Tutor's top bar (and the admin bar) while scrolling the mapped lesson; not
+  sticky on a phone; tabs scroll sideways inside the bar on a phone.
+- Teacher tab: shown to the course instructor and an administrator, not to a learner.
+- Top bar on the activity and Tool Vault screens: Chapter 1 closes, Tool Vault opens, the verified
+  count matches the home.
+- Another Tutor lesson and the course sidebar look unchanged.
 
 Phase 2 (0.3.0):
 
@@ -241,6 +307,15 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Phase 2 fix (0.3.1) known risks:
+
+- Sticky top bar inside Tutor's learning area: an ancestor with `overflow` set would stop it from
+  sticking, and the 64px offset assumes Tutor's top bar height. NOT VERIFIED.
+- The mapped lesson shows two navy bars (Tutor's top bar, then ours).
+- Fonts: V1.5 uses Inter; the panel uses the theme's font (no web font is loaded).
+- The brand "✦ TANGNEST THINKING QUEST" is not translatable (a name).
+- On Windows desktop browsers the phone-width tab row shows a classic scrollbar.
+
 Phase 2 (0.3.0) known risks:
 
 - Submit and withdraw use transactions; on a MyISAM table they are not atomic (WordPress creates
@@ -289,8 +364,8 @@ Phase 1 and earlier:
 
 ## Next action
 
-Update staging to 0.3.0 (Check for Updates, or upload the release zip),
-check `tq_db_version` = 6, open the mapped Chapter 1 lesson as an enrolled test learner and as an
+Update staging to 0.3.1 (Check for Updates, or upload the release zip),
+check `tq_db_version` = 7, run the 0.3.1 NOT RUN list, open the mapped Chapter 1 lesson as an enrolled test learner and as an
 administrator, and run the Phase 2 NOT RUN list (P2.1, P2.2, two tabs, lost connection, ended
 session, second learner, preview, another lesson) with test accounts that use synthetic email
 addresses. Do not start Phase 3 until Phase 2 is approved.

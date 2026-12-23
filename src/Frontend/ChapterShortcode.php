@@ -15,6 +15,7 @@ use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Domain\WorkService;
+use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Rest\RestController;
@@ -253,40 +254,33 @@ final class ChapterShortcode {
 		$context = $this->work->context( $chapter, $subject );
 		$content = $context['version'] ? $context['version']['content'] : null;
 		$preview = WorkService::MODE_PREVIEW === $context['mode'];
+		$total   = ( $content && ! empty( $content['activities'] ) ) ? count( $content['activities'] ) : count( $outline['activities'] );
+		$bar     = ChapterHome::topbar_config( $chapter, $subject->is_instructor || $subject->is_admin, $total, (bool) $content );
 
 		ob_start();
 		?>
-		<div class="tq-chapter<?php echo $this->in_mapped_lesson( $chapter ) ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
-			<section class="tq-hero">
-				<?php $this->hero_scene(); ?>
-				<div class="tq-hero__copy">
-					<p class="tq-hero__eyebrow">
-						<?php
-						if ( (int) $chapter['position'] > 0 ) {
-							/* translators: %d: chapter number. */
-							printf( esc_html__( 'Thinking Quest, Chapter %d', 'tangnest-thinking-quest' ), (int) $chapter['position'] );
-						} else {
-							esc_html_e( 'Thinking Quest', 'tangnest-thinking-quest' );
-						}
-						?>
-					</p>
-					<h2 class="tq-chapter__title"><?php echo esc_html( $chapter['title'] ); ?></h2>
-					<p class="tq-hero__lead"><?php echo esc_html( $this->greeting( $user, $outline['lead'] ) ); ?></p>
-					<?php $this->home->hero_button( $content ); ?>
-				</div>
-			</section>
-			<?php if ( $content ) : ?>
-				<?php $this->home->render( $chapter, $content, $context['items'], $preview ); ?>
-			<?php elseif ( ! empty( $outline['stops'] ) ) : ?>
-				<?php // No published content (import failed): the 0.2.4 plain-text quest. ?>
-				<section class="tq-quest">
-					<div class="tq-quest__head"><h3 class="tq-quest__title"><?php esc_html_e( 'Your quest', 'tangnest-thinking-quest' ); ?></h3><span class="tq-pill"><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></span></div>
-					<ol class="tq-quest__list">
-						<?php foreach ( $outline['stops'] as $stop ) : ?>
-							<li class="tq-stop tq-stop--<?php echo esc_attr( $stop['type'] ); ?>"><span class="tq-stop__icon" aria-hidden="true"><?php echo esc_html( $stop['icon'] ); ?></span><h4 class="tq-stop__title"><?php echo esc_html( $stop['title'] ); ?></h4><p class="tq-stop__text"><?php echo esc_html( $stop['text'] ); ?></p></li>
-						<?php endforeach; ?>
-					</ol>
-				</section>
+		<div class="tq-chapter<?php echo $this->in_mapped_lesson( $chapter ) ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
+			<?php
+			$this->home->render(
+				array(
+					'chapter'   => $chapter,
+					'programme' => $this->chapters->programme_title( (int) $chapter['programme_id'] ),
+					'outline'   => $outline,
+					'content'   => $content,
+					'items'     => $context['items'],
+					'preview'   => $preview,
+					'name'      => $preview ? '' : $this->first_name( $user ),
+					'bar'       => $bar,
+				)
+			);
+			?>
+			<?php if ( $subject->is_admin && ! Migrator::work_ready() ) : ?>
+				<p class="tq-chapter__note">
+					<?php
+					/* translators: 1: stored database schema, 2: schema this version needs. */
+					printf( esc_html__( 'Database update not finished (schema %1$d/%2$d). The activities stay hidden until it is. Reload this page; if this stays, check the PHP error log.', 'tangnest-thinking-quest' ), (int) get_option( Migrator::OPTION, 0 ), (int) Migrator::target_version() );
+					?>
+				</p>
 			<?php endif; ?>
 			<div class="tq-details">
 				<p class="tq-chapter__who">
@@ -323,42 +317,14 @@ final class ChapterShortcode {
 	}
 
 	/**
-	 * "Hi Alex! <lead>" — the lead is left out when the chapter has no outline.
+	 * The learner's first name (profile "First name"), or the display name when it is empty.
 	 *
 	 * @param \WP_User $user Current user.
-	 * @param string   $lead Second part of the sentence, or ''.
 	 * @return string Plain text (escape on output).
 	 */
-	private function greeting( $user, $lead ) {
-		$name  = trim( (string) $user->display_name );
-		$hello = '' !== $name
-			/* translators: %s: the signed-in user's display name. */
-			? sprintf( __( 'Hi %s!', 'tangnest-thinking-quest' ), $name )
-			: __( 'Hi!', 'tangnest-thinking-quest' );
-		return '' !== $lead ? $hello . ' ' . $lead : $hello;
-	}
-
-	/**
-	 * Decorative scene for the hero (inline SVG, static markup, hidden from screen readers).
-	 */
-	private function hero_scene() {
-		?>
-		<svg class="tq-hero__scene" viewBox="560 40 440 350" aria-hidden="true" focusable="false">
-			<g fill="#ffcf28" stroke="#c98f00" stroke-width="3" stroke-linejoin="round">
-				<path d="M845 110V62h14v12h12V62h14v12h12V62h14v48z"/><path d="M590 160v-40h12v10h10v-10h12v10h10v-10h12v40z"/>
-			</g>
-			<path d="M871 110V94a7 7 0 0 1 14 0v16zM613 160v-13a5 5 0 0 1 10 0v13z" fill="#132241"/>
-			<path class="tq-scene__route" pathLength="100" d="M600 350V250H750V150H900V210" fill="none" stroke="#0b6f7c" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-			<circle cx="600" cy="350" r="15" fill="#fff" stroke="#0b6f7c" stroke-width="7"/>
-			<g transform="translate(900 268)">
-				<path d="M0-56v-20" stroke="#132241" stroke-width="7" stroke-linecap="round"/><circle cy="-82" r="9" fill="#ffd166" stroke="#132241" stroke-width="5"/>
-				<rect x="-68" y="-22" width="18" height="60" rx="8" fill="#0b6f7c"/><rect x="50" y="-22" width="18" height="60" rx="8" fill="#0b6f7c"/>
-				<rect x="-56" y="-56" width="112" height="104" rx="30" fill="#132241"/><rect x="-42" y="-38" width="84" height="52" rx="20" fill="#24466b"/>
-				<circle cx="-19" cy="-14" r="9" fill="#06d5d9"/><circle cx="19" cy="-14" r="9" fill="#06d5d9"/>
-				<path d="M-13 28q13 10 26 0" fill="none" stroke="#06d5d9" stroke-width="6" stroke-linecap="round"/>
-			</g>
-		</svg>
-		<?php
+	private function first_name( $user ) {
+		$first = trim( (string) get_user_meta( (int) $user->ID, 'first_name', true ) );
+		return '' !== $first ? $first : trim( (string) $user->display_name );
 	}
 
 	/**
@@ -424,9 +390,10 @@ final class ChapterShortcode {
 	 * @param array      $chapter Chapter.
 	 * @param array|null $content Published content.
 	 * @param bool       $preview Preview mode (nothing is saved).
+	 * @param array      $bar     Top bar (ChapterHome::topbar_config()).
 	 * @return string
 	 */
-	private function work_attr( $chapter, $content, $preview ) {
+	private function work_attr( $chapter, $content, $preview, $bar ) {
 		if ( ! $content ) {
 			return '';
 		}
@@ -437,6 +404,7 @@ final class ChapterShortcode {
 			'chapterId' => $chapter['id'],
 			'userId'    => (int) get_current_user_id(),
 			'preview'   => (bool) $preview,
+			'topbar'    => $bar,
 			'i18n'      => ChapterHome::strings(),
 		);
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';

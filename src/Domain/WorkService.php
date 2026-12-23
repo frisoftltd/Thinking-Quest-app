@@ -14,6 +14,7 @@ use Tangnest\ThinkingQuest\Access\Subject;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Install\Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -47,7 +48,8 @@ final class WorkService {
 	 * @return array{mode: string, version: array|null, items: array<string, array>}
 	 */
 	public function context( $chapter, Subject $subject ) {
-		$version = $this->content->published_for( $chapter );
+		// 0.3.1: no content and no items until migrations 1-6 have finished.
+		$version = Migrator::work_ready() ? $this->content->published_for( $chapter ) : null;
 		$mapped  = ChapterRepository::is_mapped( $chapter );
 
 		// Only the enrolled learner gets items, and only their own. Everyone else previews.

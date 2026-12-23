@@ -123,6 +123,16 @@ final class ChapterRepository {
 	}
 
 	/**
+	 * @param int $programme_id Programme id.
+	 * @return string Empty when not found.
+	 */
+	public function programme_title( $programme_id ) {
+		global $wpdb;
+		$table = Tables::programmes();
+		return (string) $wpdb->get_var( $wpdb->prepare( "SELECT title FROM {$table} WHERE id = %d", (int) $programme_id ) );
+	}
+
+	/**
 	 * @param array $row Database row.
 	 * @return array
 	 */

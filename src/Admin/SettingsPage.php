@@ -217,7 +217,7 @@ final class SettingsPage {
 			<p class="description"><?php esc_html_e( 'Adds the chapter at the end of the mapped lesson\'s content. It is never added twice: a lesson that already contains the Thinking Quest shortcode is left as it is.', 'tangnest-thinking-quest' ); ?></p>
 			<label>
 				<input type="checkbox" name="show_test_panel" value="1" <?php checked( Settings::show_test_panel() ); ?>>
-				<?php esc_html_e( 'Show Phase 1 test panel', 'tangnest-thinking-quest' ); ?>
+				<?php esc_html_e( 'Show test panel', 'tangnest-thinking-quest' ); ?>
 			</label>
 			<p class="description"><?php esc_html_e( 'Shown on the chapter page to users who are allowed in. Keep it off on a live site.', 'tangnest-thinking-quest' ); ?></p>
 			<?php submit_button( __( 'Save', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
