@@ -2,8 +2,8 @@
 
 ## Version
 
-- Released: 0.2.3 (panel spacing). Previous: 0.2.2 (mapped-lesson layout), 0.2.1 (Phase 1
-  fix), 0.2.0 (Phase 1), 0.1.1 (updater).
+- Released: 0.2.4 (learner look). Previous: 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
+  0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
 - Database schema: 3 (option `tq_db_version`).
 
 ## Approved phases
@@ -74,6 +74,18 @@
   no card frame, full width (container max-width removed), panel min-height = viewport minus
   about 180px (212px with the admin bar, 220px on phones). Other lessons are not matched.
   Tutor's legacy learning mode is not changed.
+- 0.2.4 learner look (visual only, not Phase 2): the panel is a hero (inline SVG scene,
+  "Thinking Quest, Chapter <position>", title, "Hi <display name>!" plus the chapter's lead),
+  "Your quest" cards with an "Opening soon" pill (plain text, no links, no progress), then
+  "Signed in as" and the record number in `.tq-details`, then the not-mapped note and the
+  test panel. The outline text lives in `src/Content/ChapterOutline.php`; only chapter-01 has
+  one, other chapters show the hero with "Hi <name>!" only. Part A of the 0.2.4 CSS styles our
+  panel wherever the shortcode is used; Part B restyles Tutor's top bar, footer and left course
+  sidebar, every rule starting with `body.tq-chapter-lesson` (mapped lesson only).
+- IMPORTANT: the 0.2.4 sidebar and top-bar styling depends on Tutor LMS 4.2.5 class names
+  (`tutor-learning-sidebar-curriculum`, `tutor-learning-nav-item`, `tutor-learning-progress`,
+  `tutor-learning-sidebar-pages`, `tutor-learning-header-inner`, ...). Check the mapped lesson
+  after EVERY Tutor LMS update; a renamed class silently falls back to Tutor's own look.
 - 0.2.2 title colour: Tutor's `.tutor-lesson-content .tutor-lesson-wrapper h2` (0,2,1) made the
   title dark; ours is now `.tq-chapter.tq-chapter h2.tq-chapter__title` (0,3,1), turquoise.
 - 0.2.2 editor button: placement starts from the visible "save lesson" button and uses the
@@ -118,6 +130,10 @@
   `dashboard/create-course` builder (lesson modal only, not in quiz/assignment/course
   description editors), Visual and Text tabs, inserted text is saved with the lesson, button
   hidden for users without tq_manage.
+- 0.2.4: mapped lesson on a computer and a phone, course menu open and closed; "More" opens
+  and is readable; the collapse button hides and shows the sidebar; a lesson that is not
+  mapped looks as before; signed in as a learner, the greeting shows the learner's own name;
+  keyboard focus visible in the sidebar; the sidebar drawing appears only on tall windows.
 - 0.2.2: mapped lesson as a learner: no tab bar, no card frame, no "Mark as Complete",
   Previous/Next kept, panel full width and about viewport height, turquoise title; another
   lesson of the same course and another course look unchanged; phone width.
@@ -157,6 +173,6 @@
 
 ## Next action
 
-Update staging to 0.2.3 (Check for Updates, or upload the release zip), copy the Environment box from the
+Update staging to 0.2.4 (Check for Updates, or upload the release zip), copy the Environment box from the
 Thinking Quest screen, map Chapter 1, switch on the test panel, and run the NOT RUN list with
 test accounts that use synthetic email addresses.

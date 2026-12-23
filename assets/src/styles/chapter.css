@@ -258,3 +258,479 @@ body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
 		padding: 20px;
 	}
 }
+
+/* ------------------------------------------------------------------
+ * 0.2.4 — learner look for the chapter (ages 11-14), colours from the approved V1.5.
+ * Part A styles our own panel. Part B styles Tutor's learning area on the MAPPED lesson only.
+ * ------------------------------------------------------------------ */
+
+/* ---------- Part A: our panel ---------- */
+.tq-chapter {
+	--tq-ink: #20364f;
+	--tq-muted: #52677d;
+	--tq-teal: #0b6f7c;
+	--tq-yellow: #ffd166;
+	--tq-line: #d5e4eb;
+	container-type: inline-size;
+	padding: 0;
+	border-radius: 0;
+	background: transparent;
+	color: var(--tq-ink);
+	font-size: 17px;
+	line-height: 1.55;
+}
+
+.tq-chapter.tq-chapter--denied {
+	padding: 1.5em;
+	border-radius: 16px;
+	background: #ffffff;
+}
+
+/* 0.2.2/0.2.3 made the panel one tall padded box; the cards inside now carry the space. */
+body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
+.tutor-learning-area:has(.tq-chapter--fill) .tq-chapter.tq-chapter--fill {
+	min-height: 0;
+	padding: 0;
+	border-radius: 0;
+}
+
+.tq-chapter .tq-hero {
+	position: relative;
+	display: grid;
+	overflow: hidden;
+	border: 4px solid #ffffff;
+	border-radius: 28px;
+	background:
+		linear-gradient(rgba(79, 191, 198, 0.32) 1.5px, transparent 1.5px) 0 0 / 44px 44px,
+		linear-gradient(90deg, rgba(79, 191, 198, 0.32) 1.5px, transparent 1.5px) 0 0 / 44px 44px,
+		linear-gradient(120deg, #a8e8ef, #d8f4c3);
+}
+
+.tq-chapter .tq-hero__scene {
+	display: block;
+	width: 100%;
+	height: 200px;
+}
+
+.tq-chapter .tq-hero__copy {
+	margin: 0 14px 14px;
+	padding: 20px;
+	border-radius: 20px;
+	background: #ffffff;
+}
+
+.tq-chapter.tq-chapter .tq-hero p.tq-hero__eyebrow {
+	margin: 0 0 6px;
+	color: var(--tq-teal);
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.tq-chapter.tq-chapter .tq-hero h2.tq-chapter__title {
+	margin: 0 0 10px;
+	color: var(--tq-navy);
+	font-size: 32px;
+	font-weight: 700;
+	line-height: 1.12;
+	letter-spacing: -0.01em;
+	text-wrap: balance;
+}
+
+.tq-chapter.tq-chapter .tq-hero p.tq-hero__lead {
+	margin: 0;
+	color: var(--tq-ink);
+	font-size: 17px;
+	line-height: 1.55;
+}
+
+.tq-chapter .tq-quest {
+	margin-top: 28px;
+}
+
+.tq-chapter .tq-quest__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin-bottom: 14px;
+}
+
+.tq-chapter.tq-chapter .tq-quest__head h3.tq-quest__title {
+	margin: 0;
+	color: var(--tq-navy);
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+.tq-chapter .tq-pill {
+	padding: 5px 12px;
+	border-radius: 999px;
+	background: #fff0c8;
+	color: #6b4c00;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.tq-chapter.tq-chapter .tq-quest ol.tq-quest__list {
+	display: grid;
+	gap: 14px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-chapter .tq-stop {
+	display: grid;
+	grid-template-columns: 52px minmax(0, 1fr);
+	gap: 4px 14px;
+	align-content: start;
+	margin: 0;
+	padding: 18px;
+	border: 2px solid var(--tq-line);
+	border-radius: 20px;
+	background: #ffffff;
+}
+
+.tq-chapter .tq-stop__icon {
+	display: grid;
+	grid-row: span 2;
+	place-items: center;
+	width: 52px;
+	height: 52px;
+	border-radius: 16px;
+	background: #dcf8f5;
+	font-size: 26px;
+	line-height: 1;
+}
+
+.tq-chapter .tq-stop--project .tq-stop__icon {
+	background: #ffefc4;
+}
+
+.tq-chapter .tq-stop--exam .tq-stop__icon {
+	background: #ebe5fb;
+}
+
+.tq-chapter.tq-chapter .tq-stop h4.tq-stop__title {
+	margin: 0;
+	color: var(--tq-navy);
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.tq-chapter.tq-chapter .tq-stop p.tq-stop__text {
+	margin: 0;
+	color: var(--tq-muted);
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+.tq-chapter .tq-details {
+	margin-top: 22px;
+}
+
+.tq-chapter.tq-chapter .tq-details p {
+	margin: 0 0 4px;
+	color: var(--tq-muted);
+	font-size: 14px;
+}
+
+.tq-chapter .tq-chapter__note {
+	background: #fff4cf;
+	color: var(--tq-ink);
+}
+
+/* Test panel stays navy so its existing colours keep working. */
+.tq-chapter .tq-test-panel {
+	border-radius: 16px;
+	background: var(--tq-navy);
+	color: #ffffff;
+}
+
+.tq-chapter.tq-chapter .tq-test-panel p,
+.tq-chapter.tq-chapter .tq-test-panel label {
+	color: #ffffff;
+}
+
+.tq-chapter.tq-chapter .tq-test-panel h3 {
+	color: var(--tq-turquoise);
+}
+
+@container (min-width: 640px) {
+	.tq-chapter .tq-hero {
+		grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+		align-items: center;
+		min-height: 340px;
+	}
+
+	.tq-chapter .tq-hero__scene {
+		order: 2;
+		height: 330px;
+	}
+
+	.tq-chapter .tq-hero__copy {
+		margin: 26px;
+		padding: 28px 30px;
+	}
+
+	.tq-chapter.tq-chapter .tq-hero h2.tq-chapter__title {
+		font-size: clamp(34px, 4.6cqi, 52px);
+	}
+
+	.tq-chapter.tq-chapter .tq-hero p.tq-hero__lead {
+		font-size: 18px;
+	}
+
+	.tq-chapter.tq-chapter .tq-quest ol.tq-quest__list {
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+	}
+
+	.tq-chapter .tq-stop {
+		grid-column: span 3;
+	}
+
+	.tq-chapter .tq-stop--activity:nth-child(3) {
+		grid-column: span 6;
+	}
+}
+
+@container (min-width: 960px) {
+	.tq-chapter .tq-stop.tq-stop--activity {
+		grid-column: span 2;
+	}
+}
+
+/* The route draws itself once, when the page opens. */
+@media (prefers-reduced-motion: no-preference) {
+	.tq-chapter .tq-scene__route {
+		stroke-dasharray: 100;
+		animation: tq-route 1.4s ease-out both;
+	}
+}
+
+@keyframes tq-route {
+	from { stroke-dashoffset: 100; }
+	to { stroke-dashoffset: 0; }
+}
+
+/* ---------- Part B: Tutor's learning area, mapped lesson only ---------- */
+body.tq-chapter-lesson .tutor-learning-area,
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-header,
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-footer[data-lesson] {
+	background-color: #eef6fb;
+}
+
+body.tq-chapter-lesson .tutor-learning-header .tutor-learning-header-inner {
+	border-radius: 16px;
+	background-color: #ffffff;
+}
+
+body.tq-chapter-lesson .tutor-learning-header .tutor-learning-header-title,
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-header .tutor-learning-header-back .tutor-btn svg,
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-header .tutor-learning-header-toggle-mobile .tutor-btn svg {
+	color: #132241;
+}
+
+/* No previous and no next lesson: Tutor leaves an empty bar (it covers text on phones). */
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-footer[data-lesson]:not(:has(a:not([style*="hidden"]))) {
+	display: none;
+}
+
+/* Phones: Tutor's sidebar is a full-screen drawer with its own background. */
+@media (max-width: 991px) {
+	body.tq-chapter-lesson .tutor-learning-area .tutor-learning-sidebar {
+		background-color: #eef6fb;
+	}
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum {
+	border-radius: 24px;
+	background: linear-gradient(165deg, #132241 0%, #1d3f63 100%);
+}
+
+/* Progress */
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-progress {
+	gap: 10px;
+	padding: 22px 22px 18px;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-progress-text {
+	padding: 0;
+	color: #d3e0ee;
+	font-size: 16px;
+	line-height: 1.2;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-progress-text span {
+	margin-inline-end: 4px;
+	color: #ffffff;
+	font-size: 34px;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-progress-content .tutor-btn svg {
+	color: #d3e0ee;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-progress .tutor-progress-bar {
+	height: 14px;
+	background-color: #3b5878;
+	box-shadow: none;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-progress .tutor-progress-bar .tutor-progress-bar-fill {
+	background-color: #ffd166;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-progress .tutor-progress-bar .tutor-progress-bar-fill::before,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-progress .tutor-progress-bar .tutor-progress-bar-fill::after {
+	display: none;
+}
+
+/* Topics */
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav {
+	gap: 8px;
+	padding: 10px 12px 16px;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-topic .tutor-learning-nav-header {
+	min-height: 48px;
+	border-radius: 14px;
+	color: #ffffff;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-topic .tutor-learning-nav-header .tutor-learning-nav-header-title,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-topic.active:not(.expanded) .tutor-learning-nav-header .tutor-learning-nav-header-title {
+	color: #ffffff;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.35;
+	white-space: normal;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-topic .tutor-learning-nav-header:hover,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-topic .tutor-learning-nav-header:focus,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-topic.active:not(.expanded) {
+	border-radius: 14px;
+	background-color: #2c4b6e;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-header-actions,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-header-actions svg {
+	color: #d3e0ee;
+}
+
+/* The small topic circle is drawn by Tutor from these two variables. */
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-nav-header-progress {
+	--tutor-actions-gray-empty: #3b5878;
+	--tutor-border-hover: #d3e0ee;
+}
+
+/* Lessons */
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-body::before {
+	width: 3px;
+	border-radius: 3px;
+	background-color: #3b5878;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item {
+	align-items: center;
+	gap: 12px;
+	min-height: 56px;
+	margin-bottom: 6px;
+	padding: 10px 14px;
+	border-radius: 16px;
+	color: #ffffff;
+	font-size: 16px;
+	font-weight: 600;
+	line-height: 1.35;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item svg {
+	margin-top: 0;
+	color: #d3e0ee;
+}
+
+/* "Reading" is 10px in Tutor. */
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item .tutor-tiny-2 {
+	color: #d3e0ee;
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 1.35;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item:hover,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item:focus {
+	background-color: #2c4b6e;
+	color: #ffffff;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item.active,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item.active:hover,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item.active:focus {
+	background-color: #06d5d9;
+	color: #132241;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item.active svg,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item.active .tutor-tiny-2 {
+	color: #132241;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item.active::before {
+	display: none;
+}
+
+/* Decoration for the empty space; it leaves when the window is short or the course has 5+ lessons in a topic or 4+ topics. */
+@media (min-height: 720px) {
+	body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum:not(:has(.tutor-learning-nav-item:nth-of-type(5), .tutor-learning-nav-topic:nth-child(4)))::after {
+		content: "";
+		flex: 0 0 150px;
+		background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 288 150'%3E%3Cg fill='none' stroke='%233b5878' stroke-width='1.5'%3E%3Cpath d='M0 30H288M0 60H288M0 90H288M0 120H288M24 0V150M54 0V150M84 0V150M114 0V150M144 0V150M174 0V150M204 0V150M234 0V150M264 0V150'/%3E%3C/g%3E%3Cpath d='M54 150V90H144V60H190' fill='none' stroke='%2306d5d9' stroke-width='7' stroke-linecap='round' stroke-linejoin='round' stroke-dasharray='1 14'/%3E%3Cg transform='translate(222 72)'%3E%3Cpath d='M0-30v-12' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3Ccircle cy='-45' r='5' fill='%23ffd166'/%3E%3Crect x='-38' y='-12' width='10' height='34' rx='5' fill='%23ffd166'/%3E%3Crect x='28' y='-12' width='10' height='34' rx='5' fill='%23ffd166'/%3E%3Crect x='-32' y='-31' width='64' height='60' rx='17' fill='%23fff'/%3E%3Crect x='-23' y='-21' width='46' height='29' rx='11' fill='%23132241'/%3E%3Ccircle cx='-10' cy='-7' r='5' fill='%2306d5d9'/%3E%3Ccircle cx='10' cy='-7' r='5' fill='%2306d5d9'/%3E%3Cpath d='M-8 17q8 6 16 0' fill='none' stroke='%23132241' stroke-width='3.5' stroke-linecap='round'/%3E%3C/g%3E%3C/svg%3E") center bottom / 100% 150px no-repeat;
+		pointer-events: none;
+	}
+}
+
+/* "More" and the collapse button */
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages {
+	border-radius: 18px;
+	background-color: #ffffff;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages button.tutor-learning-pages-item {
+	min-height: 44px;
+	border-radius: 12px;
+	color: #132241;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages button.tutor-learning-pages-item svg {
+	color: #0b6f7c;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages button.tutor-learning-pages-item:hover,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages button.tutor-learning-pages-item:focus {
+	background-color: #dcf8f5;
+}
+
+/* Keyboard focus is always visible: yellow on navy, dark teal on light. */
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item:focus-visible,
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav-topic .tutor-learning-nav-header:focus-visible {
+	outline: 3px solid #ffd166;
+	outline-offset: -3px;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-curriculum .tutor-learning-nav .tutor-learning-nav-item.active:focus-visible {
+	outline-color: #132241;
+}
+
+body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages button.tutor-learning-pages-item:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: -3px;
+}

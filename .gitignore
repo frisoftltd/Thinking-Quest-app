@@ -5,3 +5,6 @@
 *.zip
 .env
 /reference/
+
+# Working briefs (never published)
+/briefs/
