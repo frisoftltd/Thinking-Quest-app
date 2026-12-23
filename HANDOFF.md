@@ -2,7 +2,8 @@
 
 ## Version
 
-- Released: 0.2.1 (Phase 1 fix). Previous: 0.2.0 (Phase 1), 0.1.1 (updater).
+- Released: 0.2.2 (mapped-lesson layout). Previous: 0.2.1 (Phase 1 fix), 0.2.0 (Phase 1),
+  0.1.1 (updater).
 - Database schema: 3 (option `tq_db_version`).
 
 ## Approved phases
@@ -64,13 +65,30 @@
   mapped lesson's content on the front end. Never added when the lesson already contains our
   shortcode. Keeps Tutor's Overview tab visible for an otherwise empty lesson
   (`tutor_has_lesson_content`).
+- 0.2.2 mapped-lesson layout (`src/Frontend/LessonLayout.php`, Tutor 4.x learning area only):
+  body class `tq-chapter-lesson` (WordPress `body_class`); Tutor filter
+  `tutor_lesson_single_nav_items` keeps only "overview" so the tab bar (Overview, Comments,
+  Notes, Take Note) is not printed; Tutor filter `tutor_learning_area_lesson_mark_as_complete`
+  hides "Mark as Complete". Previous/Next, the course sidebar and the top bar stay. CSS in
+  `chapter.css` is scoped to `body.tq-chapter-lesson` (fallback `:has(.tq-chapter--fill)`):
+  no card frame, full width (container max-width removed), panel min-height = viewport minus
+  about 180px (212px with the admin bar, 220px on phones). Other lessons are not matched.
+  Tutor's legacy learning mode is not changed.
+- 0.2.2 title colour: Tutor's `.tutor-lesson-content .tutor-lesson-wrapper h2` (0,2,1) made the
+  title dark; ours is now `.tq-chapter.tq-chapter h2.tq-chapter__title` (0,3,1), turquoise.
+- 0.2.2 editor button: placement starts from the visible "save lesson" button and uses the
+  visible editor closest to it (never a hidden editor, a stale button is removed); second
+  entry point `tutor_frontend_course_builder` (priority 5), loaded once per request.
+  Diagnostics: `<html data-tq-editor-button="loaded|no-config|no-modal|no-editor|placed">`;
+  `?tq_debug=1` on the builder URL logs each step to the console (nothing is sent anywhere).
 
 ## Tests run
 
 - `php -l` on every PHP file: no syntax errors (local PHP 8.3; code written for PHP 7.4).
 - `php tests/Unit/AccessPolicyTest.php`: 34 of 34 checks passed, exit code 0.
-- `php tests/Unit/ShortcodeNormalizerTest.php`: 29 of 29 checks passed, exit code 0 (0.2.1).
-- Class load check (all 24 classes and interfaces load without WordPress; migrations implement
+- `php tests/Unit/ShortcodeNormalizerTest.php`: 29 of 29 checks passed, exit code 0 (0.2.1, 0.2.2).
+- 0.2.2: `node --check` on both JS files: OK.
+- Class load check (all 25 classes and interfaces load without WordPress; migrations implement
   the interface).
 - 0.2.1, outside the repo: WordPress 6.8 core `shortcodes.php` + `formatting.php` run with the
   normaliser in the the_content order (repair 9, wptexturize/wpautop 10, do_shortcode 11):
@@ -100,6 +118,11 @@
   `dashboard/create-course` builder (lesson modal only, not in quiz/assignment/course
   description editors), Visual and Text tabs, inserted text is saved with the lesson, button
   hidden for users without tq_manage.
+- 0.2.2: mapped lesson as a learner: no tab bar, no card frame, no "Mark as Complete",
+  Previous/Next kept, panel full width and about viewport height, turquoise title; another
+  lesson of the same course and another course look unchanged; phone width.
+- 0.2.2: front-end builder (dashboard/create-course) as administrator: button appears in the
+  lesson modal; `data-tq-editor-button` value and `?tq_debug=1` console lines if it does not.
 - 0.2.1: auto-show setting off by default; on: chapter appears in the mapped lesson only, not
   twice when the shortcode is also present, Overview tab shown for an empty lesson.
 
@@ -122,9 +145,13 @@
   that Tutor renders inside an iframe (inline TinyMCE mode). NOT VERIFIED on staging.
 - If the H5P button is drawn before "Add Media", our button can stay next to the H5P button's
   first position (cosmetic).
+- 0.2.1 front-end builder: the button did not appear for an administrator. The cause was NOT
+  confirmed from the source (hook, marker and main-page modal were ruled out); 0.2.2 ships a
+  placement fix plus diagnostics. Read `data-tq-editor-button` on staging to close this.
+- 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
 
-Update staging to 0.2.1 (Check for Updates, or upload the release zip), copy the Environment box from the
+Update staging to 0.2.2 (Check for Updates, or upload the release zip), copy the Environment box from the
 Thinking Quest screen, map Chapter 1, switch on the test panel, and run the NOT RUN list with
 test accounts that use synthetic email addresses.

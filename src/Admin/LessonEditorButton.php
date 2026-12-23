@@ -38,13 +38,19 @@ final class LessonEditorButton {
 		$this->shortcode = $shortcode;
 	}
 
+	/** @var bool Enqueued in this request. */
+	private $done = false;
+
 	public function register() {
 		// Fired by Tutor right before it prints either course builder (after its own enqueue at 10).
 		add_action( 'tutor_before_course_builder_load', array( $this, 'enqueue' ), 20 );
+		// Second entry point: Tutor's front-end dashboard create-course template
+		// (templates/dashboard/create-course.php:25), in case a builder is served from there.
+		add_action( 'tutor_frontend_course_builder', array( $this, 'enqueue' ), 5 );
 	}
 
 	public function enqueue() {
-		if ( ! current_user_can( Capabilities::MANAGE ) ) {
+		if ( $this->done || ! current_user_can( Capabilities::MANAGE ) ) {
 			return;
 		}
 
@@ -69,6 +75,7 @@ final class LessonEditorButton {
 			),
 		);
 
+		$this->done = true;
 		wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		wp_add_inline_script( self::HANDLE, 'window.tqLessonEditor = ' . wp_json_encode( $config ) . ';', 'before' );
 	}

@@ -230,7 +230,7 @@ final class ChapterShortcode {
 
 		ob_start();
 		?>
-		<div class="tq-chapter" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?>>
+		<div class="tq-chapter<?php echo $this->in_mapped_lesson( $chapter ) ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?>>
 			<div class="tq-chapter__badge"><?php esc_html_e( 'Thinking Quest', 'tangnest-thinking-quest' ); ?></div>
 			<h2 class="tq-chapter__title"><?php echo esc_html( $chapter['title'] ); ?></h2>
 			<p class="tq-chapter__who">
@@ -264,6 +264,23 @@ final class ChapterShortcode {
 		<?php
 		$html = (string) ob_get_clean();
 		return $this->inline_css() . $html . $this->inline_js();
+	}
+
+	/**
+	 * Is the panel rendering inside its own mapped lesson? (Full-area layout.)
+	 *
+	 * @param array $chapter Chapter.
+	 * @return bool
+	 */
+	private function in_mapped_lesson( $chapter ) {
+		if ( ! ChapterRepository::is_mapped( $chapter ) ) {
+			return false;
+		}
+		$id = (int) get_the_ID();
+		if ( $id <= 0 ) {
+			$id = (int) get_queried_object_id();
+		}
+		return $id === (int) $chapter['tutor_lesson_id'];
 	}
 
 	/**

@@ -16,6 +16,7 @@ use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Domain\MappingService;
 use Tangnest\ThinkingQuest\Frontend\ChapterShortcode;
+use Tangnest\ThinkingQuest\Frontend\LessonLayout;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\CompletionGuard;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -62,6 +63,7 @@ final class Plugin {
 
 		( new CompletionGuard( $adapter, $chapters, $audit ) )->register();
 		$shortcode->register();
+		( new LessonLayout( $chapters ) )->register();
 		( new RestController( $adapter, $chapters, $progress, $access, $mapping ) )->register();
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();

@@ -138,3 +138,84 @@
 .tq-test-panel__output .tq-bad {
 	color: #ffb4b4;
 }
+
+/* ------------------------------------------------------------------
+ * 0.2.2 — readable text inside Tutor's lesson content.
+ * Tutor sets .tutor-lesson-content .tutor-lesson-wrapper h2 { color: var(--tutor-text-primary) }
+ * (specificity 0,2,1). The doubled class gives 0,3,1 without !important.
+ * ------------------------------------------------------------------ */
+.tq-chapter.tq-chapter h2.tq-chapter__title {
+	color: var(--tq-turquoise);
+}
+
+.tq-chapter.tq-chapter p,
+.tq-chapter.tq-chapter strong,
+.tq-chapter.tq-chapter label {
+	color: inherit;
+}
+
+.tq-chapter.tq-chapter p:not(:last-child) {
+	margin-bottom: 0.4em;
+}
+
+.tq-chapter.tq-chapter--denied p {
+	color: var(--tq-navy);
+}
+
+/* ------------------------------------------------------------------
+ * 0.2.2 — the chapter fills the content area of its MAPPED lesson only.
+ * body.tq-chapter-lesson is added by LessonLayout (body_class). The :has() rules are a fallback
+ * for a theme that does not print body_class(). Other lessons are not matched.
+ * ------------------------------------------------------------------ */
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-container,
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-learning-area-container {
+	max-width: none;
+}
+
+body.tq-chapter-lesson .tutor-lesson-content .tutor-lesson-content-tab,
+body.tq-chapter-lesson .tutor-lesson-content .tutor-lesson-content-tab .tutor-tabs-content,
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-lesson-content .tutor-lesson-content-tab,
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-lesson-content .tutor-lesson-content-tab .tutor-tabs-content {
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	box-shadow: none;
+}
+
+body.tq-chapter-lesson .tutor-lesson-content .tutor-tabs-nav,
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-lesson-content .tutor-tabs-nav {
+	display: none;
+}
+
+body.tq-chapter-lesson .tutor-lesson-content .tutor-tab-panel,
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-lesson-content .tutor-tab-panel {
+	padding: 0;
+}
+
+/* Backup for the mark-as-complete filter; Previous/Next stay. */
+body.tq-chapter-lesson .tutor-learning-area-footer form:has(.tutor-mark-as-complete-button),
+.tutor-learning-area:has(.tq-chapter--fill) .tutor-learning-area-footer form:has(.tutor-mark-as-complete-button) {
+	display: none;
+}
+
+/* Full width, and the viewport height minus the top bar and the footer. */
+.tq-chapter.tq-chapter--fill {
+	--tq-fill-offset: 180px;
+	width: 100%;
+	margin: 0;
+	border-radius: 12px;
+	min-height: calc(100vh - var(--tq-fill-offset));
+	min-height: calc(100dvh - var(--tq-fill-offset));
+}
+
+body.admin-bar .tq-chapter.tq-chapter--fill {
+	--tq-fill-offset: 212px;
+}
+
+@media (max-width: 576px) {
+	/* Tutor's footer is fixed at the bottom on phones. */
+	.tq-chapter.tq-chapter--fill {
+		--tq-fill-offset: 220px;
+	}
+}

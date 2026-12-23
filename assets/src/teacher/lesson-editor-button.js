@@ -1,47 +1,81 @@
 /*
  * Tangnest Thinking Quest — "Add Thinking Quest Chapter" button in Tutor LMS's course builder.
  * Plain JS, no build step. Tutor has no public slot for editor buttons, so this watches the
- * page and adds the button inside the lesson modal only (the modal with Tutor's "save lesson"
- * button), next to "Add H5P Content" or "Add Media". If Tutor's markup changes, nothing appears.
+ * page and adds the button to the lesson modal's own editor only (the modal holding Tutor's
+ * data-testid="save-lesson" button), after "Add H5P Content" or "Add Media".
+ *
+ * Diagnostics (0.2.2): <html data-tq-editor-button="loaded|no-modal|no-editor|placed"> shows the
+ * last state. Add ?tq_debug=1 to the builder URL to log each step to the browser console.
+ * Nothing is sent anywhere.
  */
 (function () {
 	'use strict';
 
+	var root = document.documentElement;
+	var DEBUG = /[?&]tq_debug=1(?:&|$)/.test(window.location.search);
+	var lastLogged = '';
+
+	function state(value, detail) {
+		root.setAttribute('data-tq-editor-button', value);
+		if (DEBUG && window.console) {
+			var line = value + (detail ? ' — ' + detail : '');
+			if (line !== lastLogged) {
+				lastLogged = line;
+				window.console.info('[Thinking Quest] editor button: ' + line);
+			}
+		}
+	}
+
 	var cfg = window.tqLessonEditor;
 	if (!cfg || !cfg.chapters || !cfg.chapters.length) {
+		state('no-config', 'window.tqLessonEditor missing or no chapters');
 		return;
 	}
+	state('loaded', cfg.chapters.length + ' chapter(s)');
 
 	var BUTTON_CLASS = 'tq-add-chapter-button';
 	var LESSON_MODAL_MARKER = '[data-testid="save-lesson"]';
 
-	function lessonModalOf(el) {
-		var node = el;
+	function isVisible(el) {
+		return !!(el && el.getClientRects && el.getClientRects().length);
+	}
+
+	/** Number of ancestors shared by two nodes (higher = closer together). */
+	function sharedDepth(a, b) {
+		var chain = [];
+		for (var n = a; n; n = n.parentNode) {
+			chain.push(n);
+		}
+		for (var m = b; m; m = m.parentNode) {
+			var index = chain.indexOf(m);
+			if (index !== -1) {
+				return chain.length - index;
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * The lesson modal's editor for one "save lesson" button: walk up until a container holds
+	 * a visible editor, then take the visible editor closest to the save button.
+	 */
+	function lessonEditorFor(marker) {
+		var node = marker.parentElement;
 		for (var depth = 0; node && depth < 40; depth++) {
-			if (node.querySelector && node.querySelector(LESSON_MODAL_MARKER)) {
-				return node;
+			var wraps = Array.prototype.filter.call(node.querySelectorAll('.wp-editor-wrap'), isVisible);
+			if (wraps.length) {
+				wraps.sort(function (x, y) {
+					return sharedDepth(marker, y) - sharedDepth(marker, x);
+				});
+				return { modal: node, wrap: wraps[0] };
 			}
 			node = node.parentElement;
 		}
 		return null;
 	}
 
-	function editorTarget(button) {
-		var wrap = button.closest('.wp-editor-wrap');
-		if (!wrap) {
-			var modal = lessonModalOf(button);
-			wrap = modal ? modal.querySelector('.wp-editor-wrap') : null;
-		}
-		if (!wrap) {
-			return null;
-		}
-		var textarea = wrap.querySelector('textarea.wp-editor-area') || wrap.querySelector('textarea');
-		if (!textarea) {
-			return null;
-		}
-		var editor = window.tinymce && textarea.id ? window.tinymce.get(textarea.id) : null;
-		var visual = wrap.classList.contains('tmce-active') && editor && !editor.isHidden();
-		return { textarea: textarea, editor: visual ? editor : null };
+	function textareaOf(wrap) {
+		return wrap.querySelector('textarea.wp-editor-area') || wrap.querySelector('textarea');
 	}
 
 	function insertIntoTextarea(textarea, text) {
@@ -57,20 +91,27 @@
 	}
 
 	function insert(button, shortcode) {
-		var target = editorTarget(button);
-		if (!target) {
+		var wrap = button.tqWrap && button.tqWrap.isConnected ? button.tqWrap : button.closest('.wp-editor-wrap');
+		var textarea = wrap ? textareaOf(wrap) : null;
+		if (!textarea) {
+			state('no-editor', 'editor gone at click time');
 			window.alert(cfg.i18n.noEditor);
 			return;
 		}
-		if (target.editor) {
+		var editor = window.tinymce && textarea.id ? window.tinymce.get(textarea.id) : null;
+		var visual = wrap.classList.contains('tmce-active') && editor && !editor.isHidden();
+		if (visual) {
 			// Own paragraph, straight quotes and plain spaces.
-			target.editor.focus();
-			target.editor.insertContent('<p>' + shortcode + '</p>');
-			target.editor.fire('change'); // Tutor saves the editor content on change/keyup/paste.
+			editor.focus();
+			editor.insertContent('<p>' + shortcode + '</p>');
+			editor.fire('change'); // Tutor saves the editor content on change/keyup/paste.
 		} else {
-			insertIntoTextarea(target.textarea, shortcode);
+			insertIntoTextarea(textarea, shortcode);
 		}
 		button.setAttribute('title', cfg.i18n.inserted);
+		if (DEBUG && window.console) {
+			window.console.info('[Thinking Quest] inserted into #' + textarea.id + (visual ? ' (visual)' : ' (text)'));
+		}
 	}
 
 	function closeMenus() {
@@ -107,12 +148,13 @@
 		button.insertAdjacentElement('afterend', menu);
 	}
 
-	function makeButton() {
+	function makeButton(wrap) {
 		var button = document.createElement('button');
 		button.type = 'button';
 		button.className = 'button ' + BUTTON_CLASS;
 		button.textContent = cfg.i18n.button;
 		button.style.marginLeft = '6px';
+		button.tqWrap = wrap;
 		button.addEventListener('click', function (event) {
 			event.preventDefault();
 			event.stopPropagation();
@@ -125,33 +167,51 @@
 		return button;
 	}
 
-	function placeIn(modal) {
-		if (modal.querySelector('.' + BUTTON_CLASS)) {
-			return; // One button per lesson modal.
+	/** Place one button for this lesson editor; returns true when a button is there. */
+	function placeFor(found) {
+		var wrap = found.wrap;
+		var existing = found.modal.querySelectorAll('.' + BUTTON_CLASS);
+		for (var i = 0; i < existing.length; i++) {
+			if (existing[i].tqWrap === wrap && existing[i].isConnected) {
+				return true; // Already placed for this editor.
+			}
+			// Left over from an editor Tutor re-created: remove it.
+			existing[i].parentNode.removeChild(existing[i]);
 		}
-		var media = modal.querySelector('.button.insert-media.add_media');
-		var h5p = modal.querySelector('.add-h5p-content-button');
+
+		var media = wrap.querySelector('.button.insert-media.add_media');
+		var h5p = found.modal.querySelector('.add-h5p-content-button');
+		var anchor = null;
 		if (media) {
-			// Tutor moves "Add H5P Content" right after "Add Media"; put ours after both.
-			var anchor = h5p && h5p.parentElement === media.parentElement ? h5p : media;
-			anchor.insertAdjacentElement('afterend', makeButton());
-		} else if (h5p) {
-			h5p.insertAdjacentElement('afterend', makeButton());
+			// Tutor moves "Add H5P Content" right after "Add Media"; go after both.
+			anchor = h5p && h5p.parentElement === media.parentElement ? h5p : media;
+		} else if (h5p && isVisible(h5p)) {
+			anchor = h5p;
 		}
+		if (!anchor) {
+			state('no-editor', 'lesson editor has no "Add Media" or "Add H5P Content" button yet');
+			return false;
+		}
+		anchor.insertAdjacentElement('afterend', makeButton(wrap));
+		state('placed', 'next to ' + (anchor === media ? '"Add Media"' : '"Add H5P Content"') + ' of #' + (textareaOf(wrap) || {}).id);
+		return true;
 	}
 
 	function place() {
-		var markers = document.querySelectorAll(LESSON_MODAL_MARKER);
-		for (var i = 0; i < markers.length; i++) {
-			// Smallest ancestor of the save button that also holds an editor.
-			var node = markers[i].parentElement;
-			for (var depth = 0; node && depth < 40; depth++) {
-				if (node.querySelector('.wp-editor-wrap, .add-h5p-content-button')) {
-					placeIn(node);
-					break;
-				}
-				node = node.parentElement;
+		var markers = Array.prototype.filter.call(document.querySelectorAll(LESSON_MODAL_MARKER), isVisible);
+		if (!markers.length) {
+			if (root.getAttribute('data-tq-editor-button') !== 'loaded') {
+				state('no-modal', 'no open lesson modal');
 			}
+			return;
+		}
+		for (var i = 0; i < markers.length; i++) {
+			var found = lessonEditorFor(markers[i]);
+			if (!found) {
+				state('no-editor', 'lesson modal open, editor not found yet');
+				continue;
+			}
+			placeFor(found);
 		}
 	}
 
@@ -173,6 +233,6 @@
 		}
 	});
 
-	new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+	new MutationObserver(schedule).observe(root, { childList: true, subtree: true });
 	schedule();
 }());
