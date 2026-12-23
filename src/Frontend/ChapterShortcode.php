@@ -14,6 +14,7 @@ use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
+use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Rest\RestController;
@@ -30,6 +31,13 @@ final class ChapterShortcode {
 	const CSS    = 'assets/src/styles/chapter.css';
 	const JS     = 'assets/src/learner/chapter.js';
 
+	// 0.3.0 learner screens.
+	const WORK_HANDLE  = 'tq-work';
+	const WORK_CSS     = 'assets/src/styles/work.css';
+	const WORK_JS      = 'assets/src/learner/work.js';
+	const ROUTE_HANDLE = 'tq-route-math';
+	const ROUTE_JS     = 'assets/src/shared/route-math.js';
+
 	/** @var TutorAdapter */
 	private $adapter;
 
@@ -41,6 +49,12 @@ final class ChapterShortcode {
 
 	/** @var AccessService */
 	private $access;
+
+	/** @var WorkService */
+	private $work;
+
+	/** @var ChapterHome */
+	private $home;
 
 	/** @var bool Inline CSS already printed in this request. */
 	private $inline_css_printed = false;
@@ -54,11 +68,13 @@ final class ChapterShortcode {
 	/** @var array<int, array|null> Auto-insert chapter per lesson id (request cache). */
 	private $auto_cache = array();
 
-	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access ) {
+	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work ) {
 		$this->adapter    = $adapter;
 		$this->chapters   = $chapters;
 		$this->progress   = $progress;
 		$this->access     = $access;
+		$this->work       = $work;
+		$this->home       = new ChapterHome();
 		$this->normalizer = new ShortcodeNormalizer( self::TAG );
 	}
 
@@ -183,6 +199,9 @@ final class ChapterShortcode {
 
 	public function enqueue() {
 		wp_enqueue_style( self::HANDLE, TQ_PLUGIN_URL . self::CSS, array(), TQ_VERSION );
+		wp_enqueue_style( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_CSS, array(), TQ_VERSION );
+		wp_enqueue_script( self::ROUTE_HANDLE, TQ_PLUGIN_URL . self::ROUTE_JS, array(), TQ_VERSION, true );
+		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE ), TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
@@ -230,9 +249,14 @@ final class ChapterShortcode {
 			$record = $this->progress->create_if_missing( $chapter['tutor_course_id'], $subject->user_id, $chapter['id'] );
 		}
 
+		// 0.3.0: published content and, for the enrolled learner only, their own items.
+		$context = $this->work->context( $chapter, $subject );
+		$content = $context['version'] ? $context['version']['content'] : null;
+		$preview = WorkService::MODE_PREVIEW === $context['mode'];
+
 		ob_start();
 		?>
-		<div class="tq-chapter<?php echo $this->in_mapped_lesson( $chapter ) ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?>>
+		<div class="tq-chapter<?php echo $this->in_mapped_lesson( $chapter ) ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
 			<section class="tq-hero">
 				<?php $this->hero_scene(); ?>
 				<div class="tq-hero__copy">
@@ -248,9 +272,13 @@ final class ChapterShortcode {
 					</p>
 					<h2 class="tq-chapter__title"><?php echo esc_html( $chapter['title'] ); ?></h2>
 					<p class="tq-hero__lead"><?php echo esc_html( $this->greeting( $user, $outline['lead'] ) ); ?></p>
+					<?php $this->home->hero_button( $content ); ?>
 				</div>
 			</section>
-			<?php if ( ! empty( $outline['stops'] ) ) : ?>
+			<?php if ( $content ) : ?>
+				<?php $this->home->render( $chapter, $content, $context['items'], $preview ); ?>
+			<?php elseif ( ! empty( $outline['stops'] ) ) : ?>
+				<?php // No published content (import failed): the 0.2.4 plain-text quest. ?>
 				<section class="tq-quest">
 					<div class="tq-quest__head"><h3 class="tq-quest__title"><?php esc_html_e( 'Your quest', 'tangnest-thinking-quest' ); ?></h3><span class="tq-pill"><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></span></div>
 					<ol class="tq-quest__list">
@@ -285,7 +313,7 @@ final class ChapterShortcode {
 			<?php endif; ?>
 			<?php
 			if ( Settings::show_test_panel() ) {
-				$this->test_panel( $chapter, $subject, $record );
+				$this->test_panel( $chapter, $subject, $record, $context['items'] );
 			}
 			?>
 		</div>
@@ -365,9 +393,10 @@ final class ChapterShortcode {
 	 * @param array                              $chapter Chapter.
 	 * @param \Tangnest\ThinkingQuest\Access\Subject $subject Subject.
 	 * @param array|null                         $record  Own record.
+	 * @param array<string, array>               $items   Own activity items (0.3.0).
 	 * @return string
 	 */
-	private function config_attr( $chapter, $subject, $record ) {
+	private function config_attr( $chapter, $subject, $record, $items = array() ) {
 		if ( ! Settings::show_test_panel() ) {
 			return '';
 		}
@@ -377,6 +406,7 @@ final class ChapterShortcode {
 			'restNonce' => wp_create_nonce( 'wp_rest' ),
 			'chapterId' => $chapter['id'],
 			'recordId'  => $record ? $record['id'] : 0,
+			'itemIds'   => array_values( wp_list_pluck( $items, 'id' ) ),
 			'courseId'  => $chapter['tutor_course_id'],
 			'lessonId'  => $mapped ? $chapter['tutor_lesson_id'] : 0, // Only ever the mapped lesson.
 			'isAdmin'   => $subject->is_admin,
@@ -388,15 +418,41 @@ final class ChapterShortcode {
 	}
 
 	/**
+	 * data-tq-work attribute (JSON), read by work.js: what the activity screens need to load
+	 * and save. Only when the chapter has published content.
+	 *
+	 * @param array      $chapter Chapter.
+	 * @param array|null $content Published content.
+	 * @param bool       $preview Preview mode (nothing is saved).
+	 * @return string
+	 */
+	private function work_attr( $chapter, $content, $preview ) {
+		if ( ! $content ) {
+			return '';
+		}
+		$config = array(
+			'restUrl'   => esc_url_raw( rest_url( RestController::NAMESPACE_V1 . '/' ) ),
+			'restNonce' => wp_create_nonce( 'wp_rest' ),
+			'nonceUrl'  => esc_url_raw( add_query_arg( 'action', 'rest-nonce', admin_url( 'admin-ajax.php' ) ) ),
+			'chapterId' => $chapter['id'],
+			'userId'    => (int) get_current_user_id(),
+			'preview'   => (bool) $preview,
+			'i18n'      => ChapterHome::strings(),
+		);
+		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
+	}
+
+	/**
 	 * @param array                              $chapter Chapter.
 	 * @param \Tangnest\ThinkingQuest\Access\Subject $subject Subject.
 	 * @param array|null                         $record  Own record.
+	 * @param array<string, array>               $items   Own activity items.
 	 */
-	private function test_panel( $chapter, $subject, $record ) {
+	private function test_panel( $chapter, $subject, $record, $items = array() ) {
 		$mapped = ChapterRepository::is_mapped( $chapter );
 		?>
 		<div class="tq-test-panel">
-			<h3><?php esc_html_e( 'Phase 1 test panel', 'tangnest-thinking-quest' ); ?></h3>
+			<h3><?php esc_html_e( 'Test panel', 'tangnest-thinking-quest' ); ?></h3>
 			<p class="tq-test-panel__hint"><?php esc_html_e( 'Each button sends one real request and shows the HTTP status.', 'tangnest-thinking-quest' ); ?></p>
 			<div class="tq-test-panel__row">
 				<button type="button" data-tq-test="read-chapter"><?php esc_html_e( 'Read this chapter', 'tangnest-thinking-quest' ); ?></button>
@@ -415,6 +471,30 @@ final class ChapterShortcode {
 				<?php elseif ( ! $mapped ) : ?>
 					<span class="tq-test-panel__muted"><?php esc_html_e( 'Needs a mapped chapter.', 'tangnest-thinking-quest' ); ?></span>
 				<?php endif; ?>
+			</div>
+			<div class="tq-test-panel__row">
+				<span>
+					<?php
+					if ( $items ) {
+						$numbers = array();
+						foreach ( $items as $key => $item ) {
+							$numbers[] = $key . ' = ' . (int) $item['id'];
+						}
+						/* translators: %s: list such as "activity-1 = 15, activity-2 = 16". */
+						printf( esc_html__( 'Your activity numbers: %s', 'tangnest-thinking-quest' ), esc_html( implode( ', ', $numbers ) ) );
+					} else {
+						esc_html_e( 'You have no activity numbers (only an enrolled learner has them).', 'tangnest-thinking-quest' );
+					}
+					?>
+				</span>
+			</div>
+			<div class="tq-test-panel__row">
+				<label>
+					<?php esc_html_e( 'Activity number', 'tangnest-thinking-quest' ); ?>
+					<input type="number" min="1" step="1" data-tq-item-input value="<?php echo esc_attr( $items ? (string) reset( $items )['id'] : '' ); ?>">
+				</label>
+				<button type="button" data-tq-test="change-item"><?php esc_html_e( 'Try to change an activity by number', 'tangnest-thinking-quest' ); ?></button>
+				<span class="tq-test-panel__muted"><?php esc_html_e( 'Sends a draft with lock_version 999999, so nothing can change.', 'tangnest-thinking-quest' ); ?></span>
 			</div>
 			<div class="tq-test-panel__row">
 				<button type="button" data-tq-test="no-nonce"><?php esc_html_e( 'Send a request without a nonce', 'tangnest-thinking-quest' ); ?></button>
@@ -439,7 +519,7 @@ final class ChapterShortcode {
 			return '';
 		}
 		$this->inline_css_printed = true;
-		$css                      = $this->read_asset( self::CSS );
+		$css                      = $this->read_asset( self::CSS ) . "\n" . $this->read_asset( self::WORK_CSS );
 		return '' !== $css ? '<style id="tq-chapter-inline-css">' . $css . '</style>' : '';
 	}
 
@@ -450,12 +530,22 @@ final class ChapterShortcode {
 	 * @return string
 	 */
 	private function inline_js() {
-		if ( $this->inline_js_printed || ! Settings::show_test_panel() || wp_script_is( self::HANDLE, 'enqueued' ) || wp_script_is( self::HANDLE, 'done' ) ) {
+		if ( $this->inline_js_printed ) {
 			return '';
 		}
 		$this->inline_js_printed = true;
-		$js                      = $this->read_asset( self::JS );
-		return '' !== $js ? '<script id="tq-chapter-inline-js">' . $js . '</script>' : '';
+		$out                     = '';
+		if ( ! wp_script_is( self::WORK_HANDLE, 'enqueued' ) && ! wp_script_is( self::WORK_HANDLE, 'done' ) ) {
+			$js   = $this->read_asset( self::ROUTE_JS ) . "\n" . $this->read_asset( self::WORK_JS );
+			$out .= '<script id="tq-work-inline-js">' . $js . '</script>';
+		}
+		if ( Settings::show_test_panel() && ! wp_script_is( self::HANDLE, 'enqueued' ) && ! wp_script_is( self::HANDLE, 'done' ) ) {
+			$js = $this->read_asset( self::JS );
+			if ( '' !== $js ) {
+				$out .= '<script id="tq-chapter-inline-js">' . $js . '</script>';
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -496,6 +586,10 @@ final class ChapterShortcode {
 			'lessonCompleted'    => __( 'Real completion state after reload: COMPLETED. The guard did not block it.', 'tangnest-thinking-quest' ),
 			'lessonStateUnknown' => __( 'The completion state could not be reloaded.', 'tangnest-thinking-quest' ),
 			'otherStatus'        => __( 'Unexpected answer.', 'tangnest-thinking-quest' ),
+			'itemMissing'        => __( 'Type an activity number first.', 'tangnest-thinking-quest' ),
+			'itemNotYours'       => __( 'Refused (404): this activity is not yours, or it does not exist (same answer on purpose). Nothing changed.', 'tangnest-thinking-quest' ),
+			'itemOutOfDate'      => __( 'Refused (409): this activity is yours, but the change was out of date, so nothing changed.', 'tangnest-thinking-quest' ),
+			'itemChanged'        => __( 'Unexpected: the change was accepted.', 'tangnest-thinking-quest' ),
 		);
 	}
 }

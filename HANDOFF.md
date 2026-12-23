@@ -2,16 +2,21 @@
 
 ## Version
 
+- Built, NOT released: 0.3.0 (Phase 2, branch `phase-2`).
 - Released: 0.2.4 (learner look). Previous: 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 3 (option `tq_db_version`).
+- Database schema: 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4 (option `tq_db_version`).
 
 ## Approved phases
 
 - Phase 0: plugin skeleton, GitHub updater, release workflow — released (0.1.0, 0.1.1).
-- Phase 1: foundation, course mapping, identities and permissions — released (0.2.0), not yet
-  tested on staging.
-- Not started (do not build yet): activities, reviews, chat, uploads, exams, badges.
+- Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
+  approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
+  checked on staging.
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — built (0.3.0),
+  not released, not tested on staging.
+- Not started (do not build yet): file uploads, teacher screens, chat, marking work as verified,
+  final project, exam, badges.
 
 ## Decisions
 
@@ -94,10 +99,82 @@
   Diagnostics: `<html data-tq-editor-button="loaded|no-config|no-modal|no-editor|placed">`;
   `?tq_debug=1` on the builder URL logs each step to the console (nothing is sent anywhere).
 
+### Phase 2 (0.3.0)
+
+- Content: `content/chapter-01/v1.php` (text copied word for word from the Phase 2 brief) is
+  imported once by migration 5 into `tq_content_versions` (version 1, status published, SHA-256
+  checksum) and linked from `tq_chapters.published_version_id`. A version is never edited; a
+  change needs a new file and a new migration. Learners get the content only through
+  `GET /chapters/{id}/work`, never from the file. Content text is English only (not run through
+  the translation functions); the interface text is translatable.
+- Learner work: `tq_items` (one row per course + learner + chapter + item key, keys
+  activity-1..3, created only for the enrolled learner's own account, `INSERT IGNORE`) and
+  `tq_submissions` (one row per submit; `revision_no` counts up; unique `request_id` per item).
+- Statuses (`src/Domain/ItemRules.php`, unit tested): draft and revision can be saved and
+  submitted; submitted can only be withdrawn; verified allows nothing. Phase 2 never sets
+  revision or verified. Display: a draft that was never saved shows "Not started"; then
+  Draft / Awaiting teacher / Needs revision / Verified (words plus colour).
+- "Submitted" for Next and for the count = submitted or verified.
+- Withdraw ("Edit submitted responses", in-page confirm) puts the item back to draft, clears
+  `current_submission_id` (NULL) and stamps the submission's `withdrawn_at`; the submission row
+  stays. The text stays in the draft.
+- Every write checks status and `lock_version` in the same UPDATE; submit and withdraw run in a
+  transaction. Old version: 409 `tq_conflict` with the saved item. Not allowed in this status:
+  409 `tq_locked` with the saved item. Bad input: 422 `tq_invalid` with `data.fields`
+  (for example `response.answers.0`). Guest 401. Missing item and someone else's item: the same
+  404. Submit with a `request_id` already used returns the first result (no second row).
+- Only the enrolled owner may save, submit or withdraw (`AccessPolicy::can_work_on_item`, a new
+  rule; the Phase 1 rules are unchanged). Instructors and administrators who are not enrolled
+  get the content with `preview: true` and no items: fields usable, nothing saved, Next always
+  works, banner "Preview. Nothing you type is saved." on the chapter and "Preview: nothing is
+  saved." on the activity screen.
+- Validation (`src/Domain/ResponseValidator.php`, unit tested): exactly
+  `{answers:[2 texts], evidence, route}`; each text up to 5000 characters, valid UTF-8; route
+  up to 20 blocks, drive forward/reverse 1-2000 mm, turn right/left 1-360°, whole numbers only;
+  unknown fields refused. Submit also needs both answers and the evidence (spaces and
+  invisible characters do not count).
+- Learner text is never written to the audit log or the PHP error log: queries that carry it
+  run with `$wpdb->suppress_errors()` (wpdb would otherwise log the failed query). It is never
+  stored in localStorage or IndexedDB (shared computers).
+- Saving (`assets/src/learner/work.js`): 1.5 s after typing stops, when leaving the screen or
+  the page, and with Save draft; one request at a time. Labels "Saving…", "Saved at HH:MM"
+  (only after the server answered), "Not saved. Try again". No connection: retries (2-30 s)
+  and the browser warns before the page closes. Session ended: "Please sign in again in a new
+  tab, then press Try again."; a fresh nonce comes from `admin-ajax.php?action=rest-nonce` and
+  the work is reloaded first; if a different user is now signed in, nothing is sent. Conflict:
+  "Keep what I wrote here" / "Use the saved version". Submitted elsewhere while this tab had
+  unsaved text: the submitted version is shown locked and this tab's text stays in a
+  read-only box.
+- Activity screen: full screen, added directly under `<body>` (`.tq-work`, z-index 100100, above
+  the admin bar), hash routes `#tq-activity-1..3` and `#tq-vault`, Back closes it, Escape closes
+  a dialog first, focus moves in and returns to the card, Tab stays inside. Every work.css
+  selector starts with `.tq-work`.
+- Route tool: maths in `assets/src/shared/route-math.js` (Node tested); start (0,0) facing
+  north, x east, y north; heading clockwise from north.
+- Test panel renamed "Test panel"; shows the learner's item numbers; "Try to change an activity
+  by number" sends `lock_version` 999999, so it never changes real work: 404 = not yours,
+  409 = yours (out of date).
+
 ## Tests run
 
 - `php -l` on every PHP file: no syntax errors (local PHP 8.3; code written for PHP 7.4).
-- `php tests/Unit/AccessPolicyTest.php`: 34 of 34 checks passed, exit code 0.
+- `php tests/Unit/AccessPolicyTest.php`: 44 of 44 checks passed, exit code 0 (0.3.0; 34 before).
+- 0.3.0: `php tests/Unit/ResponseValidatorTest.php` 40 of 40, `php tests/Unit/ItemRulesTest.php`
+  39 of 39, `php tests/Unit/ContentFileTest.php` 38 of 38 (3 activities, 6 questions, 9 ideas,
+  3 tools, every field filled), `node tests/Unit/route-math.test.js` 20 of 20; all exit code 0.
+- 0.3.0 `node --check` on every JS file: OK.
+- 0.3.0, outside the repo (not committed): the real `WorkController` with stubbed WordPress and an
+  in-memory store, 27 of 27 (401, both 404 cases, conflict with the saved item, 422 field names,
+  `request_id` replay, locked after submit, withdraw, revision 2, the test-panel probe).
+- 0.3.0, outside the repo: the real chapter home and `work.js` in headless Microsoft Edge with a
+  fake API, 70 of 70 (learner and preview: autosave timing, one request at a time, labels,
+  route tool and result text, submit refused when empty, lock, edit/cancel/confirm, Escape
+  order, focus return, conflict both ways, offline retry and close warning, session ended,
+  different user not saved to, submitted elsewhere, Tool Vault, Activity 3 return, nothing in
+  localStorage/IndexedDB, preview saves nothing). At 390 px (in an iframe): no sideways scroll,
+  every visible button and field at least 44 px high. A WordPress theme, Tutor LMS and the real
+  REST API were NOT part of this.
+- 0.3.0 content check: every text in `content/chapter-01/v1.php` is in the brief word for word.
 - `php tests/Unit/ShortcodeNormalizerTest.php`: 29 of 29 checks passed, exit code 0 (0.2.1, 0.2.2).
 - 0.2.2: `node --check` on both JS files: OK.
 - Class load check (all 25 classes and interfaces load without WordPress; migrations implement
@@ -107,6 +184,26 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Phase 2 (0.3.0):
+
+- P2.1: submit only Activity 1. Refresh, then sign in on another device: same state. Cancel an
+  edit once, then confirm an edit and submit again. Both navigation bars work.
+- P2.2: run a route, save, reload: the blocks are still there. Finish Activity 3 and return to
+  the overview. Use only the keyboard. Check a 390 px phone screen.
+- Two tabs on the same activity (conflict choices), a lost connection (retry, warning on close),
+  and a session that ended (sign in in a new tab, Try again).
+- A second learner cannot see or change the first learner's work (test panel: 404).
+- Administrator preview saves nothing (no rows in `tq_items`). Another Tutor lesson looks
+  unchanged.
+- Update from 0.2.4: migrations 4-6 run once, `tq_db_version` = 6, version 1 published and linked;
+  running again changes nothing. The SQL, the transactions and `INSERT IGNORE` were never run on
+  MySQL/MariaDB (no database on the build machine).
+- The activity screen above Tutor's learning area, the admin bar and the real theme (no theme CSS
+  leaking in); assets on the mapped lesson when Tutor loads content by AJAX.
+- Instructor / administrator / guest REST answers for the four new routes; `no-store` header.
+
+Phase 1 and earlier:
 
 - Activation and migrations (tables created, seed rows, `tq_manage` on administrator,
   running twice changes nothing, lock under two parallel requests, update from 0.1.1 via
@@ -144,6 +241,25 @@
 
 ## Known issues
 
+Phase 2 (0.3.0) known risks:
+
+- Submit and withdraw use transactions; on a MyISAM table they are not atomic (WordPress creates
+  InnoDB by default). NOT VERIFIED on the staging database.
+- Without JavaScript the activity cards are only links to `#tq-activity-N`: the screen does not
+  open and nothing can be saved.
+- The full-screen activity screen (z-index 100100, `overflow: hidden` on `<html>` while open)
+  over Tutor's learning area and the admin bar, and theme CSS leaking into it, are NOT VERIFIED.
+- The save when the page closes uses `fetch` with `keepalive`, which browsers limit to about
+  64 KB; a larger draft may not be saved at that moment (it is still saved by the 1.5 s timer and
+  the close warning).
+- The 0.2.4 Tutor class-name caveat still applies (sidebar and top bar look).
+- Content text (activities, Tool Vault) is not translatable; only the interface is.
+- Withdraw keeps the old submission row (with `withdrawn_at`); teacher screens (later phase) must
+  show only the current one.
+- Two tabs: the second save gets a conflict and asks; nothing is merged automatically.
+
+Phase 1 and earlier:
+
 - Learners who completed the mapped lesson before it was mapped keep that mark (left alone on
   purpose). The settings screen shows how many after each save.
 - `sync_video_playback` with `is_ended` also fires Tutor's `tutor_lesson_completed_email_after`,
@@ -173,6 +289,8 @@
 
 ## Next action
 
-Update staging to 0.2.4 (Check for Updates, or upload the release zip), copy the Environment box from the
-Thinking Quest screen, map Chapter 1, switch on the test panel, and run the NOT RUN list with
-test accounts that use synthetic email addresses.
+After "RELEASE 0.3.0": update staging to 0.3.0 (Check for Updates, or upload the release zip),
+check `tq_db_version` = 6, open the mapped Chapter 1 lesson as an enrolled test learner and as an
+administrator, and run the Phase 2 NOT RUN list (P2.1, P2.2, two tabs, lost connection, ended
+session, second learner, preview, another lesson) with test accounts that use synthetic email
+addresses. Do not start Phase 3 until Phase 2 is approved.

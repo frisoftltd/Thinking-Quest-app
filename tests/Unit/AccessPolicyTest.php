@@ -110,5 +110,17 @@ echo '--- Invalid input' . PHP_EOL;
 tq_check( 'record with owner 0', AccessPolicy::DENY, $policy->record_decision( $admin_priv, 0 ) );
 tq_check( 'roles label keys for admin+instructor', array( 'admin', 'instructor' ), $policy->roles( $admin_instr ) );
 
+echo '--- Activity work (0.3.0): only the enrolled owner' . PHP_EOL;
+tq_check( 'work: guest', false, $policy->can_work_on_item( $guest, $other ) );
+tq_check( 'work: enrolled learner, own item', true, $policy->can_work_on_item( $learner, $me ) );
+tq_check( 'work: enrolled learner, other learner item', false, $policy->can_work_on_item( $learner, $other ) );
+tq_check( 'work: not enrolled (any more), own item', false, $policy->can_work_on_item( $not_enrolled, $me ) );
+tq_check( 'work: course instructor, learner item', false, $policy->can_work_on_item( $instructor, $other ) );
+tq_check( 'work: administrator, learner item', false, $policy->can_work_on_item( $admin, $other ) );
+tq_check( 'work: administrator with private cap, learner item', false, $policy->can_work_on_item( $admin_priv, $other ) );
+tq_check( 'work: administrator who is enrolled, own item', true, $policy->can_work_on_item( $admin_learn, $me ) );
+tq_check( 'work: no tutor, own item', false, $policy->can_work_on_item( $no_tutor_l, $me ) );
+tq_check( 'work: owner 0', false, $policy->can_work_on_item( $learner, 0 ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

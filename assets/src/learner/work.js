@@ -1,0 +1,1466 @@
+/*
+ * Tangnest Thinking Quest — learner activity screens (0.3.0). Plain JS, no build step.
+ *
+ * - Reads the published content and the learner's own items from GET /chapters/{id}/work.
+ * - Full-screen activity and Tool Vault screens, added directly under <body>, opened by the
+ *   address hash (#tq-activity-1, #tq-vault) so Back and reload keep the learner's place.
+ * - Saves drafts on the server only (never localStorage or IndexedDB: computers are shared):
+ *   1.5 s after typing stops, when leaving the screen and with "Save draft"; one request at a
+ *   time; the label only says "Saved" after the server confirms.
+ * - Never marks, judges or suggests an answer.
+ * All text is inserted as text (textContent), never as HTML.
+ */
+(function () {
+	'use strict';
+
+	var AUTOSAVE_MS = 1500;
+	var RETRY_MIN_MS = 2000;
+	var RETRY_MAX_MS = 30000;
+	var MAX_TEXT = 5000;
+	var FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+	/* ---------------- Small helpers ---------------- */
+
+	/** "%s" and "%1$s" placeholders, as in WordPress strings. */
+	function fmt(text) {
+		var args = arguments;
+		var next = 0;
+		return String(text).replace(/%(\d+)\$s|%s/g, function (match, n) {
+			if (n) {
+				return String(args[parseInt(n, 10)]);
+			}
+			next++;
+			return String(args[next]);
+		});
+	}
+
+	function el(tag, props, kids) {
+		var node = document.createElement(tag);
+		if (props) {
+			Object.keys(props).forEach(function (key) {
+				var value = props[key];
+				if (value === null || value === undefined || value === false) {
+					return;
+				}
+				if (key === 'className') {
+					node.className = value;
+				} else if (key === 'text') {
+					node.textContent = value;
+				} else if (key.indexOf('on') === 0 && typeof value === 'function') {
+					node.addEventListener(key.slice(2), value);
+				} else {
+					node.setAttribute(key, value === true ? '' : String(value));
+				}
+			});
+		}
+		append(node, kids);
+		return node;
+	}
+
+	function append(node, kids) {
+		if (kids === null || kids === undefined) {
+			return node;
+		}
+		(Array.isArray(kids) ? kids : [kids]).forEach(function (kid) {
+			if (kid === null || kid === undefined || kid === false) {
+				return;
+			}
+			node.appendChild(typeof kid === 'string' ? document.createTextNode(kid) : kid);
+		});
+		return node;
+	}
+
+	function svgEl(tag, attrs) {
+		var node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+		Object.keys(attrs || {}).forEach(function (key) {
+			node.setAttribute(key, String(attrs[key]));
+		});
+		return node;
+	}
+
+	function clone(value) {
+		return JSON.parse(JSON.stringify(value));
+	}
+
+	function emptyResponse() {
+		return { answers: ['', ''], evidence: '', route: [] };
+	}
+
+	/** A draft from the server, made safe to edit. */
+	function normalizeDraft(draft) {
+		var out = emptyResponse();
+		if (draft && typeof draft === 'object') {
+			if (Array.isArray(draft.answers)) {
+				out.answers[0] = typeof draft.answers[0] === 'string' ? draft.answers[0] : '';
+				out.answers[1] = typeof draft.answers[1] === 'string' ? draft.answers[1] : '';
+			}
+			out.evidence = typeof draft.evidence === 'string' ? draft.evidence : '';
+			if (Array.isArray(draft.route)) {
+				out.route = draft.route.filter(function (block) {
+					return window.TQRouteMath && window.TQRouteMath.isValidBlock(block);
+				}).map(function (block) {
+					return { type: block.type, dir: block.dir, value: block.value };
+				});
+			}
+		}
+		return out;
+	}
+
+	function isBlank(text) {
+		return String(text || '').replace(/[\s ​‌‍⁠﻿]+/g, '') === '';
+	}
+
+	function uuid() {
+		if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+			return window.crypto.randomUUID();
+		}
+		var bytes = new Uint8Array(16);
+		if (window.crypto && window.crypto.getRandomValues) {
+			window.crypto.getRandomValues(bytes);
+		} else {
+			for (var i = 0; i < 16; i++) {
+				bytes[i] = Math.floor(Math.random() * 256);
+			}
+		}
+		return Array.prototype.map.call(bytes, function (b) {
+			return ('0' + b.toString(16)).slice(-2);
+		}).join('').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+	}
+
+	function localTime(iso) {
+		var date = new Date(iso);
+		if (isNaN(date.getTime())) {
+			return '';
+		}
+		try {
+			return date.toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+		} catch (e) {
+			return ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
+		}
+	}
+
+	function visible(node) {
+		return !!(node.offsetWidth || node.offsetHeight || node.getClientRects().length);
+	}
+
+	/* ---------------- App ---------------- */
+
+	function App(root, cfg) {
+		this.root = root;
+		this.cfg = cfg;
+		this.t = cfg.i18n || {};
+		this.preview = !!cfg.preview;
+		this.nonce = cfg.restNonce;
+		this.loaded = false;
+		this.loadFailed = false;
+		this.content = null;
+		this.items = {};
+		this.edit = {};
+		this.screen = null;
+		this.current = null;
+		this.refs = {};
+		this.dialog = null;
+		this.pushed = false;
+		this.returnFocus = null;
+		this.prevOverflow = '';
+		this.chain = Promise.resolve();
+		this.authProblem = null; // null | 'signin' | 'other'
+	}
+
+	App.prototype.start = function () {
+		var self = this;
+
+		this.root.addEventListener('click', function (event) {
+			var link = event.target.closest ? event.target.closest('a[href^="#tq-"]') : null;
+			if (link) {
+				self.returnFocus = link;
+				self.pushed = true; // The browser adds a history entry for the hash.
+			}
+		});
+		window.addEventListener('hashchange', function () {
+			self.route();
+		});
+		document.addEventListener('keydown', function (event) {
+			self.onKey(event);
+		});
+		window.addEventListener('beforeunload', function (event) {
+			if (self.hasUnsaved()) {
+				event.preventDefault();
+				event.returnValue = self.t.leaveWarning || '';
+				return self.t.leaveWarning || '';
+			}
+			return undefined;
+		});
+		document.addEventListener('visibilitychange', function () {
+			if (document.visibilityState === 'hidden') {
+				self.saveAll(true);
+			}
+		});
+		window.addEventListener('pagehide', function () {
+			self.saveAll(true);
+		});
+		window.addEventListener('online', function () {
+			self.saveAll(false);
+		});
+
+		this.load().then(function () {
+			self.route();
+		}, function () {
+			self.loadFailed = true;
+			self.route();
+		});
+		if (this.hashKey()) {
+			this.route(); // Show "Loading…" at once after a reload.
+		}
+	};
+
+	/* ---------------- Server ---------------- */
+
+	App.prototype.api = function (method, path, body, keepalive) {
+		var headers = { 'Accept': 'application/json', 'X-WP-Nonce': this.nonce };
+		if (body) {
+			headers['Content-Type'] = 'application/json';
+		}
+		return fetch(this.cfg.restUrl + path, {
+			method: method,
+			credentials: 'same-origin',
+			cache: 'no-store',
+			keepalive: !!keepalive,
+			headers: headers,
+			body: body ? JSON.stringify(body) : undefined
+		}).then(function (response) {
+			return response.json().catch(function () {
+				return null;
+			}).then(function (json) {
+				return { status: response.status, json: json };
+			});
+		});
+	};
+
+	/** One request at a time. */
+	App.prototype.enqueue = function (task) {
+		this.chain = this.chain.then(task, task);
+		return this.chain;
+	};
+
+	App.prototype.load = function () {
+		var self = this;
+		return this.api('GET', 'chapters/' + this.cfg.chapterId + '/work').then(function (r) {
+			if (r.status !== 200 || !r.json || !r.json.content) {
+				throw new Error('load');
+			}
+			self.content = r.json.content;
+			self.preview = self.preview || !!r.json.preview;
+			(r.json.items || []).forEach(function (item) {
+				self.setItem(item, true);
+			});
+			self.loaded = true;
+			self.updateHome();
+		});
+	};
+
+	/** Stores the server's item. When replaceText, the text on screen becomes the server's. */
+	App.prototype.setItem = function (item, replaceText) {
+		this.items[item.key] = item;
+		var e = this.edit[item.key];
+		if (!e) {
+			e = this.edit[item.key] = this.newEdit();
+			replaceText = true;
+		}
+		if (replaceText) {
+			e.values = normalizeDraft(item.draft);
+			e.dirty = false;
+		}
+		return e;
+	};
+
+	App.prototype.newEdit = function () {
+		return {
+			values: emptyResponse(),
+			dirty: false,
+			version: 0,
+			state: 'idle',
+			message: '',
+			conflict: null,
+			unsaved: null,
+			gone: false,
+			requestId: null,
+			timer: null,
+			retryTimer: null,
+			retryDelay: RETRY_MIN_MS,
+			routeResult: null
+		};
+	};
+
+	App.prototype.editFor = function (key) {
+		if (!this.edit[key]) {
+			this.edit[key] = this.newEdit();
+		}
+		return this.edit[key];
+	};
+
+	App.prototype.isEditable = function (item) {
+		return !item || item.status === 'draft' || item.status === 'revision';
+	};
+
+	App.prototype.canSave = function (key) {
+		var item = this.items[key];
+		return !this.preview && !!item && this.isEditable(item);
+	};
+
+	App.prototype.hasUnsaved = function () {
+		var self = this;
+		return Object.keys(this.edit).some(function (key) {
+			return self.canSave(key) && self.edit[key].dirty;
+		});
+	};
+
+	/* ---------------- Saving ---------------- */
+
+	App.prototype.onEdit = function (key) {
+		var e = this.editFor(key);
+		if (!this.canSave(key)) {
+			return; // Preview: nothing is saved.
+		}
+		e.dirty = true;
+		e.version++;
+		if (e.state === 'saved' || e.state === 'idle') {
+			this.setState(key, 'unsaved');
+		}
+		clearTimeout(e.timer);
+		var self = this;
+		e.timer = setTimeout(function () {
+			self.save(key);
+		}, AUTOSAVE_MS);
+	};
+
+	App.prototype.saveAll = function (keepalive) {
+		var self = this;
+		Object.keys(this.edit).forEach(function (key) {
+			if (self.edit[key].dirty) {
+				self.save(key, keepalive);
+			}
+		});
+	};
+
+	App.prototype.save = function (key, keepalive) {
+		var self = this;
+		var e = this.editFor(key);
+		clearTimeout(e.timer);
+		clearTimeout(e.retryTimer);
+		return this.enqueue(function () {
+			return self.doSave(key, keepalive);
+		});
+	};
+
+	App.prototype.doSave = function (key, keepalive) {
+		var self = this;
+		var e = this.editFor(key);
+		var item = this.items[key];
+		if (!this.canSave(key) || !e.dirty || e.gone) {
+			return Promise.resolve();
+		}
+		if (e.conflict) {
+			this.setState(key, 'conflict');
+			return Promise.resolve();
+		}
+		if (this.authProblem) {
+			this.setState(key, this.authProblem === 'other' ? 'other' : 'signin');
+			return Promise.resolve();
+		}
+		var sent = e.version;
+		this.setState(key, 'saving');
+		var body = { response: clone(e.values), lock_version: item.lock_version };
+		return this.api('PUT', 'items/' + item.id + '/draft', body, keepalive).then(function (r) {
+			return self.afterWrite(key, r, sent, 'save');
+		}, function () {
+			self.offline(key);
+		});
+	};
+
+	/** Shared handling of a draft save or a submit answer. */
+	App.prototype.afterWrite = function (key, r, sent, kind) {
+		var e = this.editFor(key);
+		var code = r.json && r.json.code;
+		var data = r.json && r.json.data;
+
+		if (r.status === 200 && r.json && r.json.item) {
+			this.setItem(r.json.item, false);
+			e.retryDelay = RETRY_MIN_MS;
+			if (e.version === sent) {
+				e.dirty = false;
+				this.setState(key, 'saved');
+			} else {
+				this.setState(key, 'unsaved');
+				var self = this;
+				e.timer = setTimeout(function () {
+					self.save(key);
+				}, 300);
+			}
+			this.updateHome();
+			return true;
+		}
+		if (r.status === 401 || (r.status === 403 && code === 'rest_cookie_invalid_nonce')) {
+			this.setState(key, 'signin');
+			return this.checkSession(key, kind === 'save');
+		}
+		if (r.status === 404) {
+			e.gone = true;
+			this.setState(key, 'gone');
+			return false;
+		}
+		if (r.status === 409 && code === 'tq_locked' && data && data.item) {
+			this.lockedElsewhere(key, data.item);
+			return false;
+		}
+		if (r.status === 409 && data && data.item) {
+			e.conflict = data.item;
+			this.setState(key, 'conflict');
+			this.openConflict(key);
+			return false;
+		}
+		if (r.status === 422) {
+			this.setState(key, kind === 'submit' ? 'needAnswers' : 'invalid');
+			return false;
+		}
+		this.offline(key);
+		return false;
+	};
+
+	App.prototype.offline = function (key) {
+		var e = this.editFor(key);
+		var self = this;
+		this.setState(key, 'offline');
+		clearTimeout(e.retryTimer);
+		e.retryTimer = setTimeout(function () {
+			self.save(key);
+		}, e.retryDelay);
+		e.retryDelay = Math.min(RETRY_MAX_MS, e.retryDelay * 2);
+	};
+
+	/**
+	 * The session ended or the nonce expired: get a fresh nonce, then make sure the same
+	 * learner is still signed in before anything is sent again.
+	 */
+	App.prototype.checkSession = function (key, retry) {
+		var self = this;
+		return fetch(this.cfg.nonceUrl, { credentials: 'same-origin', cache: 'no-store' }).then(function (response) {
+			return response.text().then(function (text) {
+				return { ok: response.ok, text: String(text || '').trim() };
+			});
+		}).then(function (answer) {
+			if (!answer.ok || !/^[a-f0-9]{8,32}$/i.test(answer.text)) {
+				self.authProblem = 'signin';
+				self.setState(key, 'signin');
+				return false;
+			}
+			self.nonce = answer.text;
+			return self.api('GET', 'chapters/' + self.cfg.chapterId + '/work').then(function (r) {
+				if (r.status === 200 && r.json && r.json.user_id === self.cfg.userId) {
+					self.authProblem = null;
+					if (retry) {
+						self.setState(key, 'unsaved');
+						var e = self.editFor(key);
+						e.timer = setTimeout(function () {
+							self.save(key);
+						}, 0);
+					} else {
+						self.setState(key, self.editFor(key).dirty ? 'unsaved' : 'idle');
+					}
+					return true;
+				}
+				// Someone else is signed in now: never send this text to their account.
+				self.authProblem = r.status === 200 ? 'other' : 'signin';
+				self.setState(key, self.authProblem === 'other' ? 'other' : 'signin');
+				return false;
+			});
+		}, function () {
+			self.authProblem = 'signin';
+			self.setState(key, 'signin');
+			return false;
+		});
+	};
+
+	App.prototype.tryAgain = function (key) {
+		var e = this.editFor(key);
+		if (e.conflict) {
+			this.openConflict(key);
+			return;
+		}
+		if (this.authProblem) {
+			var self = this;
+			this.authProblem = null;
+			this.checkSession(key, true).then(function (ok) {
+				if (ok === false && !self.authProblem) {
+					self.authProblem = 'signin';
+				}
+			});
+			return;
+		}
+		e.retryDelay = RETRY_MIN_MS;
+		this.save(key);
+	};
+
+	/* ---------------- Submit and withdraw ---------------- */
+
+	App.prototype.submit = function (key) {
+		var self = this;
+		var e = this.editFor(key);
+		if (!this.canSave(key)) {
+			return;
+		}
+		var firstBlank = null;
+		[0, 1].forEach(function (i) {
+			if (!firstBlank && isBlank(e.values.answers[i])) {
+				firstBlank = self.refs['answer' + i];
+			}
+		});
+		if (!firstBlank && isBlank(e.values.evidence)) {
+			firstBlank = this.refs.evidence;
+		}
+		if (firstBlank) {
+			this.setState(key, 'needAnswers');
+			firstBlank.focus();
+			return;
+		}
+		clearTimeout(e.timer);
+		this.setBusy(true);
+		this.enqueue(function () {
+			var item = self.items[key];
+			if (!self.canSave(key)) {
+				return null;
+			}
+			if (self.authProblem) {
+				self.setState(key, self.authProblem === 'other' ? 'other' : 'signin');
+				return null;
+			}
+			e.requestId = e.requestId || uuid(); // Same id when the learner presses Submit again.
+			var sent = e.version;
+			self.setState(key, 'saving');
+			var body = { response: clone(e.values), lock_version: item.lock_version, request_id: e.requestId };
+			return self.api('POST', 'items/' + item.id + '/submit', body).then(function (r) {
+				if (r.status !== 401 && r.status !== 403) {
+					e.requestId = null; // A final answer: a new submit needs a new id.
+				}
+				if (r.status === 200) {
+					e.notice = null;
+				}
+				return self.afterWrite(key, r, sent, 'submit');
+			}, function () {
+				self.offline(key);
+				return null;
+			});
+		}).then(function () {
+			self.setBusy(false);
+			if (self.current === key) {
+				var item = self.items[key];
+				if (item && !self.isEditable(item)) {
+					self.render(key, 'banner');
+				}
+			}
+		});
+	};
+
+	App.prototype.confirmEdit = function (key, opener) {
+		var self = this;
+		var t = this.t;
+		this.openDialog({
+			text: t.editConfirm,
+			opener: opener,
+			buttons: [
+				{ label: t.cancel, action: function () {} },
+				{ label: t.editYes, primary: true, action: function () {
+					self.withdraw(key);
+				} }
+			]
+		});
+	};
+
+	App.prototype.withdraw = function (key) {
+		var self = this;
+		this.setBusy(true);
+		this.enqueue(function () {
+			var item = self.items[key];
+			if (!item || item.status !== 'submitted') {
+				return null;
+			}
+			var body = { submission_id: item.submission_id, lock_version: item.lock_version };
+			return self.api('POST', 'items/' + item.id + '/withdraw', body).then(function (r) {
+				var data = r.json && r.json.data;
+				if (r.status === 200 && r.json && r.json.item) {
+					self.setItem(r.json.item, true);
+					self.setState(key, 'saved');
+				} else if (r.status === 409 && data && data.item) {
+					self.setItem(data.item, true);
+				} else if (r.status === 401 || r.status === 403) {
+					self.setState(key, 'signin');
+					return self.checkSession(key, false);
+				} else if (r.status === 404) {
+					self.editFor(key).gone = true;
+					self.setState(key, 'gone');
+				} else {
+					self.setState(key, 'offline');
+				}
+				return null;
+			}, function () {
+				self.setState(key, 'offline');
+			});
+		}).then(function () {
+			self.setBusy(false);
+			self.updateHome();
+			if (self.current === key) {
+				self.render(key, self.isEditable(self.items[key]) ? 'answer0' : 'banner');
+			}
+		});
+	};
+
+	/** Submitted in another tab: show the submitted version locked, keep this tab's text. */
+	App.prototype.lockedElsewhere = function (key, serverItem) {
+		var e = this.editFor(key);
+		if (e.dirty) {
+			e.unsaved = clone(e.values);
+		}
+		e.notice = 'lockedElsewhere';
+		this.setItem(serverItem, true);
+		this.setState(key, 'idle');
+		this.updateHome();
+		if (this.current === key) {
+			this.render(key, 'banner');
+		}
+	};
+
+	/* ---------------- Conflict and confirmation dialogs ---------------- */
+
+	App.prototype.openConflict = function (key) {
+		var self = this;
+		var t = this.t;
+		var e = this.editFor(key);
+		if (!e.conflict || this.current !== key) {
+			return;
+		}
+		this.openDialog({
+			title: t.conflictTitle,
+			text: t.conflictText,
+			buttons: [
+				{ label: t.keepMine, primary: true, action: function () {
+					var server = e.conflict;
+					e.conflict = null;
+					var item = self.items[key];
+					item.lock_version = server.lock_version;
+					item.status = server.status;
+					e.dirty = true;
+					e.version++;
+					self.save(key);
+				} },
+				{ label: t.useSaved, action: function () {
+					var server = e.conflict;
+					e.conflict = null;
+					self.setItem(server, true);
+					self.setState(key, 'saved');
+					self.render(key, 'answer0');
+				} }
+			]
+		});
+	};
+
+	App.prototype.openDialog = function (opts) {
+		if (!this.screen) {
+			return;
+		}
+		this.closeDialog();
+		var self = this;
+		var id = 'tq-work-dialog-' + Date.now();
+		var box = el('div', { className: 'tq-work__dialog', role: 'alertdialog', 'aria-modal': 'true', 'aria-labelledby': opts.title ? id + '-t' : id + '-d', 'aria-describedby': id + '-d' });
+		if (opts.title) {
+			box.appendChild(el('h2', { className: 'tq-work__dialog-title', id: id + '-t', text: opts.title }));
+		}
+		box.appendChild(el('p', { className: 'tq-work__dialog-text', id: id + '-d', text: opts.text }));
+		var row = el('div', { className: 'tq-work__dialog-actions' });
+		var first = null;
+		opts.buttons.forEach(function (b) {
+			var button = el('button', { type: 'button', className: 'tq-work__btn' + (b.primary ? ' tq-work__btn--primary' : ''), text: b.label, onclick: function () {
+				self.closeDialog();
+				b.action();
+			} });
+			row.appendChild(button);
+			first = first || button;
+		});
+		box.appendChild(row);
+		var backdrop = el('div', { className: 'tq-work__backdrop' }, box);
+		this.screen.appendChild(backdrop);
+		this.dialog = { node: backdrop, opener: opts.opener || document.activeElement };
+		first.focus();
+	};
+
+	App.prototype.closeDialog = function () {
+		if (!this.dialog) {
+			return;
+		}
+		var opener = this.dialog.opener;
+		this.dialog.node.parentNode.removeChild(this.dialog.node);
+		this.dialog = null;
+		if (opener && document.body.contains(opener) && visible(opener)) {
+			opener.focus();
+		}
+	};
+
+	/* ---------------- Routing and the screen ---------------- */
+
+	App.prototype.hashKey = function () {
+		var match = /^#tq-(activity-\d+|vault)$/.exec(window.location.hash || '');
+		return match ? match[1] : null;
+	};
+
+	App.prototype.activity = function (key) {
+		var list = (this.content && this.content.activities) || [];
+		for (var i = 0; i < list.length; i++) {
+			if (list[i].key === key) {
+				return { data: list[i], index: i, total: list.length };
+			}
+		}
+		return null;
+	};
+
+	App.prototype.route = function () {
+		var key = this.hashKey();
+		if (!key) {
+			if (this.current) {
+				this.close(true);
+			}
+			return;
+		}
+		if (this.loaded && key !== 'vault' && !this.activity(key)) {
+			this.clearHash();
+			return;
+		}
+		this.open(key);
+	};
+
+	App.prototype.clearHash = function () {
+		if (window.history && window.history.replaceState) {
+			window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+		} else {
+			window.location.hash = '';
+		}
+	};
+
+	App.prototype.open = function (key) {
+		if (this.current && this.current !== key && this.edit[this.current] && this.edit[this.current].dirty) {
+			this.save(this.current);
+		}
+		if (!this.screen) {
+			this.screen = el('div', { className: 'tq-work', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tq-work-title' });
+			document.body.appendChild(this.screen);
+			this.prevOverflow = document.documentElement.style.overflow;
+			document.documentElement.style.overflow = 'hidden';
+			if (!this.returnFocus) {
+				this.returnFocus = this.root.querySelector('a[href="#tq-' + key + '"]');
+			}
+		}
+		this.current = key;
+		this.render(key, 'title');
+	};
+
+	/** fromHash: the address already changed (Back button); otherwise remove the hash. */
+	App.prototype.close = function (fromHash) {
+		var key = this.current;
+		if (key && this.edit[key] && this.edit[key].dirty) {
+			this.save(key);
+		}
+		this.closeDialog();
+		if (this.screen) {
+			this.screen.parentNode.removeChild(this.screen);
+			this.screen = null;
+			document.documentElement.style.overflow = this.prevOverflow;
+		}
+		this.current = null;
+		this.refs = {};
+		var target = this.returnFocus;
+		if (!target || !document.body.contains(target)) {
+			target = key ? this.root.querySelector('a[href="#tq-' + key + '"]') : null;
+		}
+		this.returnFocus = null;
+		if (!fromHash) {
+			if (this.pushed && window.history.length > 1) {
+				window.history.back();
+			} else {
+				this.clearHash();
+			}
+		}
+		this.pushed = false;
+		if (target) {
+			target.focus();
+		}
+	};
+
+	App.prototype.goTo = function (key) {
+		window.location.replace('#tq-' + key);
+	};
+
+	App.prototype.onKey = function (event) {
+		if (!this.screen) {
+			return;
+		}
+		if (event.key === 'Escape' || event.key === 'Esc') {
+			event.preventDefault();
+			if (this.dialog) {
+				this.closeDialog(); // A confirmation dialog closes first.
+			} else {
+				this.close(false);
+			}
+			return;
+		}
+		if (event.key !== 'Tab') {
+			return;
+		}
+		var scope = this.dialog ? this.dialog.node : this.screen;
+		var nodes = Array.prototype.filter.call(scope.querySelectorAll(FOCUSABLE), visible);
+		if (!nodes.length) {
+			return;
+		}
+		var first = nodes[0];
+		var last = nodes[nodes.length - 1];
+		var active = document.activeElement;
+		if (!scope.contains(active)) {
+			event.preventDefault();
+			first.focus();
+		} else if (event.shiftKey && (active === first || active === scope)) {
+			event.preventDefault();
+			last.focus();
+		} else if (!event.shiftKey && active === last) {
+			event.preventDefault();
+			first.focus();
+		}
+	};
+
+	App.prototype.setBusy = function (busy) {
+		this.busy = busy;
+		['saveBtn', 'submitBtn'].forEach(function (name) {
+			if (this.refs[name]) {
+				this.refs[name].disabled = busy;
+			}
+		}, this);
+	};
+
+	/* ---------------- Rendering ---------------- */
+
+	/** focus: 'title' | 'banner' | 'answer0' */
+	App.prototype.render = function (key, focus) {
+		if (!this.screen) {
+			return;
+		}
+		this.closeDialog();
+		this.refs = {};
+		var inner;
+		if (!this.loaded) {
+			inner = this.renderMessage(this.loadFailed ? this.t.loadFailed : this.t.loading);
+		} else if (key === 'vault') {
+			inner = this.renderVault();
+		} else {
+			inner = this.renderActivity(key);
+		}
+		this.screen.textContent = '';
+		this.screen.appendChild(inner);
+		this.screen.scrollTop = 0;
+		var target = (focus && this.refs[focus]) || this.refs.title;
+		if (target) {
+			target.focus();
+		}
+	};
+
+	App.prototype.renderMessage = function (text) {
+		var self = this;
+		var title = el('h2', { id: 'tq-work-title', className: 'tq-work__title', tabindex: '-1', text: text });
+		this.refs.title = title;
+		return el('div', { className: 'tq-work__inner' }, [
+			el('nav', { className: 'tq-work__nav' }, el('button', { type: 'button', className: 'tq-work__btn', text: this.t.activities, onclick: function () {
+				self.close(false);
+			} })),
+			title
+		]);
+	};
+
+	App.prototype.navBar = function (key, where) {
+		var self = this;
+		var t = this.t;
+		var nav = el('nav', { className: 'tq-work__nav tq-work__nav--' + where });
+		nav.appendChild(el('button', { type: 'button', className: 'tq-work__btn', text: t.activities, onclick: function () {
+			self.close(false);
+		} }));
+		if (key === 'vault') {
+			return nav;
+		}
+		var info = this.activity(key);
+		var item = this.items[key];
+		var open = this.preview || (item && (item.status === 'submitted' || item.status === 'verified'));
+		var isLast = info.index === info.total - 1;
+		var hintId = 'tq-work-next-hint-' + where;
+		var next = el('button', {
+			type: 'button',
+			className: 'tq-work__btn tq-work__btn--primary',
+			text: isLast ? t.overview : t.next,
+			disabled: !open,
+			'aria-describedby': open ? null : hintId,
+			onclick: function () {
+				if (isLast) {
+					self.close(false);
+				} else {
+					self.goTo(self.content.activities[info.index + 1].key);
+				}
+			}
+		});
+		nav.appendChild(next);
+		if (!open) {
+			nav.appendChild(el('p', { className: 'tq-work__hint', id: hintId, text: t.nextLocked }));
+		}
+		return nav;
+	};
+
+	App.prototype.renderActivity = function (key) {
+		var self = this;
+		var t = this.t;
+		var info = this.activity(key);
+		var a = info.data;
+		var item = this.items[key];
+		var e = this.editFor(key);
+		var locked = !this.preview && !!item && !this.isEditable(item);
+		var inner = el('div', { className: 'tq-work__inner' });
+
+		inner.appendChild(this.navBar(key, 'top'));
+		if (this.preview) {
+			inner.appendChild(el('p', { className: 'tq-work__preview', role: 'note', text: t.preview }));
+		}
+
+		// Header.
+		var title = el('h2', { id: 'tq-work-title', className: 'tq-work__title', tabindex: '-1' }, [
+			el('span', { className: 'tq-work__icon', 'aria-hidden': 'true', text: a.icon }),
+			' ',
+			a.title
+		]);
+		this.refs.title = title;
+		inner.appendChild(el('header', { className: 'tq-work__head' }, [
+			el('p', { className: 'tq-work__kicker', text: fmt(t.kicker, info.index + 1, info.total, a.type) }),
+			title,
+			el('p', { className: 'tq-work__goal', text: a.goal }),
+			el('ol', { className: 'tq-work__steps', 'aria-label': t.steps }, (a.steps || []).map(function (step) {
+				return el('li', { className: 'tq-work__chip', text: step });
+			}))
+		]));
+
+		// Status banner (submitted / verified / revision) and notices.
+		var banner = this.banner(key, item, e);
+		if (banner) {
+			inner.appendChild(banner);
+		}
+
+		// Your mission.
+		inner.appendChild(this.section(t.mission, [
+			el('p', { className: 'tq-work__mission', text: a.mission }),
+			el('p', { className: 'tq-work__links' }, [
+				this.externalLink(a.vex_link, t.officialLink),
+				this.externalLink(this.content.tool_vault && this.content.tool_vault.link ? this.content.tool_vault.link.url : '', t.launchLink)
+			])
+		]));
+
+		// Learn the Idea.
+		inner.appendChild(this.section(t.learn, el('ul', { className: 'tq-work__ideas' }, (a.ideas || []).map(function (idea) {
+			return el('li', { text: idea });
+		}))));
+
+		// My Thinking.
+		var questions = (a.questions || []).slice(0, 2).map(function (q, i) {
+			var id = 'tq-q-' + key + '-' + i;
+			var area = el('textarea', {
+				id: id,
+				className: 'tq-work__text',
+				rows: '5',
+				maxlength: String(MAX_TEXT),
+				'aria-describedby': id + '-hint',
+				disabled: locked
+			});
+			area.value = e.values.answers[i] || '';
+			area.addEventListener('input', function () {
+				e.values.answers[i] = area.value;
+				self.onEdit(key);
+			});
+			self.refs['answer' + i] = area;
+			return el('div', { className: 'tq-work__question' }, [
+				el('p', { className: 'tq-work__stage', text: fmt(t.question, q.key, q.stage) }),
+				el('label', { className: 'tq-work__label', 'for': id, text: q.text }),
+				el('p', { className: 'tq-work__qhint', id: id + '-hint' }, [el('strong', { text: t.hint + ': ' }), q.hint]),
+				area
+			]);
+		});
+		inner.appendChild(this.section(t.thinking, questions));
+
+		// Route tool.
+		inner.appendChild(this.section(t.routeTitle, [
+			el('p', { className: 'tq-work__note', text: t.routeNote }),
+			this.routeTool(key, locked)
+		]));
+
+		// Evidence.
+		var evidenceId = 'tq-evidence-' + key;
+		var evidence = el('textarea', {
+			id: evidenceId,
+			className: 'tq-work__text',
+			rows: '6',
+			maxlength: String(MAX_TEXT),
+			placeholder: t.evidenceHint,
+			disabled: locked
+		});
+		evidence.value = e.values.evidence || '';
+		evidence.addEventListener('input', function () {
+			e.values.evidence = evidence.value;
+			self.onEdit(key);
+		});
+		this.refs.evidence = evidence;
+		inner.appendChild(this.section(t.evidenceTitle, [
+			el('label', { className: 'tq-work__label', 'for': evidenceId, text: t.evidenceLabel }),
+			evidence
+		]));
+
+		// Save bar.
+		if (!this.preview && item) {
+			inner.appendChild(this.saveBar(key, locked));
+		}
+
+		inner.appendChild(this.navBar(key, 'bottom'));
+		return inner;
+	};
+
+	App.prototype.section = function (heading, kids) {
+		return el('section', { className: 'tq-work__section' }, [el('h3', { className: 'tq-work__h3', text: heading })].concat(kids));
+	};
+
+	App.prototype.externalLink = function (url, label) {
+		if (!/^https:\/\//.test(String(url || ''))) {
+			return null;
+		}
+		return el('a', { className: 'tq-work__link', href: url, target: '_blank', rel: 'noopener' }, [
+			label,
+			el('span', { className: 'tq-work__sr', text: ' ' + this.t.newTab })
+		]);
+	};
+
+	App.prototype.banner = function (key, item, e) {
+		var self = this;
+		var t = this.t;
+		var parts = [];
+		if (e.notice === 'lockedElsewhere') {
+			parts.push(el('p', { className: 'tq-work__notice', role: 'status', text: t.lockedElsewhere }));
+		}
+		if (item && item.status === 'submitted') {
+			var heading = el('h3', { className: 'tq-work__banner-title', tabindex: '-1', text: t.submittedTitle });
+			this.refs.banner = heading;
+			var edit = el('button', { type: 'button', className: 'tq-work__btn', text: t.edit });
+			edit.addEventListener('click', function () {
+				self.confirmEdit(key, edit);
+			});
+			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--submitted', role: 'status' }, [
+				heading,
+				el('p', { text: t.submittedText }),
+				edit
+			]));
+		} else if (item && item.status === 'verified') {
+			var verified = el('h3', { className: 'tq-work__banner-title', tabindex: '-1', text: t.verifiedTitle });
+			this.refs.banner = verified;
+			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--verified', role: 'status' }, verified));
+		} else if (item && item.status === 'revision') {
+			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--revision', role: 'status' }, el('h3', { className: 'tq-work__banner-title', text: t.revisionTitle })));
+		}
+		if (e.unsaved) {
+			var boxId = 'tq-unsaved-' + key;
+			var box = el('textarea', { id: boxId, className: 'tq-work__text tq-work__text--readonly', rows: '6', readonly: true });
+			box.value = this.unsavedText(key, e.unsaved);
+			parts.push(el('div', { className: 'tq-work__unsaved' }, [el('label', { className: 'tq-work__label', 'for': boxId, text: t.unsavedBox }), box]));
+		}
+		return parts.length ? el('div', { className: 'tq-work__banners' }, parts) : null;
+	};
+
+	App.prototype.unsavedText = function (key, values) {
+		var a = this.activity(key).data;
+		var t = this.t;
+		var lines = [];
+		(a.questions || []).slice(0, 2).forEach(function (q, i) {
+			lines.push(fmt(t.question, q.key, q.stage) + '\n' + (values.answers[i] || ''));
+		});
+		lines.push(t.evidenceLabel + '\n' + (values.evidence || ''));
+		if (values.route && values.route.length) {
+			lines.push(t.routeTitle + '\n' + values.route.map(this.blockText, this).join('\n'));
+		}
+		return lines.join('\n\n');
+	};
+
+	App.prototype.saveBar = function (key, locked) {
+		var self = this;
+		var t = this.t;
+		var status = el('p', { className: 'tq-work__status', role: 'status', 'aria-live': 'polite' });
+		var message = el('p', { className: 'tq-work__message', 'aria-live': 'polite' });
+		var retry = el('button', { type: 'button', className: 'tq-work__btn', text: t.tryAgain, hidden: true, onclick: function () {
+			self.tryAgain(key);
+		} });
+		this.refs.status = status;
+		this.refs.message = message;
+		this.refs.retry = retry;
+		var bar = el('div', { className: 'tq-work__savebar' }, [status, message]);
+		var actions = el('div', { className: 'tq-work__actions' }, [retry]);
+		if (!locked) {
+			this.refs.saveBtn = el('button', { type: 'button', className: 'tq-work__btn', text: t.saveDraft, disabled: !!this.busy, onclick: function () {
+				var e = self.editFor(key);
+				e.dirty = true;
+				e.version++;
+				self.save(key);
+			} });
+			this.refs.submitBtn = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--primary', text: t.submit, disabled: !!this.busy, onclick: function () {
+				self.submit(key);
+			} });
+			actions.appendChild(this.refs.saveBtn);
+			actions.appendChild(this.refs.submitBtn);
+		}
+		bar.appendChild(actions);
+		setTimeout(function () {
+			self.paintState(key);
+		}, 0);
+		return bar;
+	};
+
+	App.prototype.setState = function (key, state) {
+		this.editFor(key).state = state;
+		this.paintState(key);
+	};
+
+	/** Writes the save label. "Saved" only after the server confirmed. */
+	App.prototype.paintState = function (key) {
+		if (this.current !== key || !this.refs.status) {
+			return;
+		}
+		var t = this.t;
+		var e = this.editFor(key);
+		var item = this.items[key];
+		var label = '';
+		var message = '';
+		var retry = false;
+		switch (e.state) {
+			case 'saving':
+				label = t.saving;
+				break;
+			case 'saved':
+				label = item && item.saved_at ? fmt(t.savedAt, localTime(item.saved_at)) : '';
+				break;
+			case 'unsaved':
+				label = t.unsaved;
+				break;
+			case 'offline':
+				label = t.notSaved;
+				message = t.offline;
+				retry = true;
+				break;
+			case 'signin':
+				label = t.notSaved;
+				message = t.signIn;
+				retry = true;
+				break;
+			case 'other':
+				label = t.notSaved;
+				message = t.otherUser;
+				retry = true;
+				break;
+			case 'conflict':
+				label = t.notSaved;
+				message = t.conflictTitle;
+				retry = true;
+				break;
+			case 'gone':
+				label = t.notSaved;
+				message = t.gone;
+				break;
+			case 'invalid':
+				label = t.notSaved;
+				message = t.invalid;
+				retry = true;
+				break;
+			case 'needAnswers':
+				message = t.needAnswers;
+				label = e.dirty ? t.unsaved : (item && item.saved_at ? fmt(t.savedAt, localTime(item.saved_at)) : '');
+				break;
+			default:
+				label = item && item.saved_at && !e.dirty ? fmt(t.savedAt, localTime(item.saved_at)) : '';
+		}
+		this.refs.status.textContent = label;
+		this.refs.message.textContent = message;
+		this.refs.message.className = 'tq-work__message' + (message ? ' tq-work__message--on' : '');
+		this.refs.retry.hidden = !retry;
+	};
+
+	/* ---------------- Route tool ---------------- */
+
+	App.prototype.blockText = function (block) {
+		var t = this.t;
+		if (block.type === 'turn') {
+			return t.turnFor + ' ' + t[block.dir] + ' ' + block.value + '°';
+		}
+		return t.driveFor + ' ' + t[block.dir] + ' ' + block.value + ' ' + t.mm;
+	};
+
+	App.prototype.routeTool = function (key, locked) {
+		var self = this;
+		var t = this.t;
+		var M = window.TQRouteMath;
+		var e = this.editFor(key);
+		var base = 'tq-route-' + key;
+
+		var typeSel = el('select', { id: base + '-type', className: 'tq-work__select', disabled: locked }, [
+			el('option', { value: 'drive', text: t.driveFor }),
+			el('option', { value: 'turn', text: t.turnFor })
+		]);
+		var dirSel = el('select', { id: base + '-dir', className: 'tq-work__select', disabled: locked });
+		var amount = el('input', { id: base + '-amount', className: 'tq-work__input', type: 'number', inputmode: 'numeric', step: '1', disabled: locked });
+		var unit = el('span', { className: 'tq-work__unit', 'aria-hidden': 'true' });
+		var add = el('button', { type: 'button', className: 'tq-work__btn', text: t.addBlock, disabled: locked });
+		var msg = el('p', { className: 'tq-work__message', 'aria-live': 'polite', id: base + '-msg' });
+		var list = el('ol', { className: 'tq-route__list', 'aria-label': t.routeList });
+		var run = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--primary', text: t.runRoute });
+		var clear = el('button', { type: 'button', className: 'tq-work__btn', text: t.clear, disabled: locked });
+		var drawing = el('div', { className: 'tq-route__drawing' });
+		var result = el('p', { className: 'tq-route__result', role: 'status', 'aria-live': 'polite' });
+
+		function fillDirections() {
+			var type = typeSel.value;
+			var rule = M.LIMITS[type];
+			dirSel.textContent = '';
+			rule.dirs.forEach(function (dir) {
+				dirSel.appendChild(el('option', { value: dir, text: t[dir] }));
+			});
+			amount.min = String(rule.min);
+			amount.max = String(rule.max);
+			amount.value = type === 'drive' ? '200' : '90';
+			amount.setAttribute('aria-label', t.amount + ' (' + (type === 'drive' ? t.mm : t.degrees) + ')');
+			unit.textContent = type === 'drive' ? t.mm : '°';
+		}
+
+		function paintList() {
+			list.textContent = '';
+			list.appendChild(el('li', { className: 'tq-route__block tq-route__block--start', text: t.whenStarted }));
+			e.values.route.forEach(function (block, i) {
+				var text = self.blockText(block);
+				var remove = el('button', { type: 'button', className: 'tq-route__remove', 'aria-label': fmt(t.removeBlock, text), text: '×', disabled: locked });
+				remove.addEventListener('click', function () {
+					e.values.route.splice(i, 1);
+					changed();
+					var buttons = list.querySelectorAll('.tq-route__remove');
+					(buttons[Math.min(i, buttons.length - 1)] || add).focus();
+				});
+				list.appendChild(el('li', { className: 'tq-route__block tq-route__block--' + block.type }, [el('span', { text: text }), remove]));
+			});
+			add.disabled = locked || e.values.route.length >= M.LIMITS.blocks;
+			if (!locked && e.values.route.length >= M.LIMITS.blocks) {
+				msg.textContent = t.routeFull;
+			}
+		}
+
+		function changed() {
+			msg.textContent = '';
+			paintList();
+			self.onEdit(key);
+		}
+
+		typeSel.addEventListener('change', fillDirections);
+		add.addEventListener('click', function () {
+			var rule = M.LIMITS[typeSel.value];
+			var value = Number(amount.value);
+			var block = { type: typeSel.value, dir: dirSel.value, value: value };
+			if (!M.isValidBlock(block)) {
+				msg.textContent = fmt(t.amountRange, rule.min, rule.max);
+				amount.focus();
+				return;
+			}
+			if (e.values.route.length >= M.LIMITS.blocks) {
+				msg.textContent = t.routeFull;
+				return;
+			}
+			e.values.route.push(block);
+			changed();
+		});
+		run.addEventListener('click', function () {
+			e.routeResult = M.run(e.values.route);
+			self.drawRoute(drawing, result, e.routeResult);
+		});
+		clear.addEventListener('click', function () {
+			e.values.route = [];
+			e.routeResult = null;
+			drawing.textContent = '';
+			result.textContent = '';
+			changed();
+		});
+
+		fillDirections();
+		paintList();
+		if (e.routeResult) {
+			this.drawRoute(drawing, result, e.routeResult);
+		}
+
+		return el('div', { className: 'tq-route' }, [
+			el('div', { className: 'tq-route__controls' }, [
+				el('label', { className: 'tq-work__field', 'for': base + '-type' }, [el('span', { text: t.blockType }), typeSel]),
+				el('label', { className: 'tq-work__field', 'for': base + '-dir' }, [el('span', { text: t.direction }), dirSel]),
+				el('label', { className: 'tq-work__field', 'for': base + '-amount' }, [el('span', { text: t.amount }), el('span', { className: 'tq-work__amount' }, [amount, unit])]),
+				add
+			]),
+			msg,
+			list,
+			el('div', { className: 'tq-work__actions' }, [run, clear]),
+			drawing,
+			result
+		]);
+	};
+
+	App.prototype.routeSentence = function (res) {
+		var t = this.t;
+		var d = window.TQRouteMath.describe(res);
+		return fmt(
+			t.result,
+			fmt(d.ew === 'west' ? t.west : t.east, d.ewValue),
+			fmt(d.ns === 'south' ? t.southOf : t.northOf, d.nsValue),
+			d.heading,
+			d.blocks
+		);
+	};
+
+	/** White grid every 200 mm, "N ↑", "Start (0,0)", turquoise path, navy arrow; scaled to fit. */
+	App.prototype.drawRoute = function (host, resultNode, res) {
+		var t = this.t;
+		var M = window.TQRouteMath;
+		var b = M.bounds(res.points, 200);
+		var w = b.maxX - b.minX;
+		var h = b.maxY - b.minY;
+		var s = Math.max(w, h) / 400; // Scale for strokes and text.
+		var sentence = this.routeSentence(res);
+		var svg = svgEl('svg', { viewBox: [b.minX, -b.maxY, w, h].join(' '), role: 'img', 'aria-label': t.routeDrawing + '. ' + sentence, preserveAspectRatio: 'xMidYMid meet', 'class': 'tq-route__svg' });
+		svg.appendChild(svgEl('rect', { x: b.minX, y: -b.maxY, width: w, height: h, fill: '#ffffff' }));
+		var grid = svgEl('g', { stroke: '#cfe0ea', 'stroke-width': 1.2 * s });
+		for (var x = b.minX; x <= b.maxX; x += 200) {
+			grid.appendChild(svgEl('line', { x1: x, y1: -b.maxY, x2: x, y2: -b.minY }));
+		}
+		for (var y = b.minY; y <= b.maxY; y += 200) {
+			grid.appendChild(svgEl('line', { x1: b.minX, y1: -y, x2: b.maxX, y2: -y }));
+		}
+		svg.appendChild(grid);
+		var d = res.points.map(function (p, i) {
+			return (i ? 'L' : 'M') + p.x + ' ' + (-p.y);
+		}).join(' ');
+		svg.appendChild(svgEl('path', { d: d, fill: 'none', stroke: '#06d5d9', 'stroke-width': 8 * s, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+		svg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 9 * s, fill: '#ffffff', stroke: '#0b6f7c', 'stroke-width': 4 * s }));
+		var end = res.points[res.points.length - 1];
+		svg.appendChild(svgEl('polygon', {
+			points: [[0, -18 * s], [12 * s, 12 * s], [0, 5 * s], [-12 * s, 12 * s]].map(function (p) {
+				return p.join(',');
+			}).join(' '),
+			fill: '#132241',
+			transform: 'translate(' + end.x + ' ' + (-end.y) + ') rotate(' + res.heading + ')'
+		}));
+		var text = function (value, tx, ty, anchor) {
+			var node = svgEl('text', { x: tx, y: ty, 'font-size': 16 * s, fill: '#132241', 'font-weight': 700, 'text-anchor': anchor || 'start' });
+			node.textContent = value;
+			return node;
+		};
+		svg.appendChild(text(t.north, b.minX + 10 * s, -b.maxY + 22 * s));
+		svg.appendChild(text(t.start, 12 * s, 26 * s));
+		host.textContent = '';
+		host.appendChild(svg);
+		resultNode.textContent = sentence;
+	};
+
+	/* ---------------- Tool Vault ---------------- */
+
+	App.prototype.renderVault = function () {
+		var t = this.t;
+		var v = this.content.tool_vault || {};
+		var inner = el('div', { className: 'tq-work__inner' });
+		inner.appendChild(this.navBar('vault', 'top'));
+		var title = el('h2', { id: 'tq-work-title', className: 'tq-work__title', tabindex: '-1' }, [
+			el('span', { className: 'tq-work__icon', 'aria-hidden': 'true', text: '🧰' }),
+			' ',
+			v.title || ''
+		]);
+		this.refs.title = title;
+		inner.appendChild(el('header', { className: 'tq-work__head' }, [
+			title,
+			el('p', { className: 'tq-work__goal', text: v.intro || '' }),
+			v.link ? el('p', { className: 'tq-work__links' }, this.externalLink(v.link.url, v.link.label)) : null
+		]));
+		inner.appendChild(el('ul', { className: 'tq-vault' }, (v.tools || []).map(function (tool) {
+			return el('li', { className: 'tq-vault__tool' }, [
+				el('h3', { className: 'tq-work__h3' }, [el('span', { className: 'tq-work__icon', 'aria-hidden': 'true', text: tool.icon }), ' ', tool.name]),
+				el('dl', { className: 'tq-vault__facts' }, [
+					el('dt', { text: t.toolWhat }), el('dd', { text: tool.what }),
+					el('dt', { text: t.toolTry }), el('dd', { text: tool.try_it }),
+					el('dt', { text: t.toolWhy }), el('dd', { text: tool.why })
+				])
+			]);
+		})));
+		inner.appendChild(this.navBar('vault', 'bottom'));
+		return inner;
+	};
+
+	/* ---------------- Chapter home ---------------- */
+
+	App.prototype.updateHome = function () {
+		var self = this;
+		var states = this.t.states || {};
+		var submitted = 0;
+		var verified = 0;
+		Object.keys(this.items).forEach(function (key) {
+			var item = self.items[key];
+			var state = item.state;
+			if (item.status !== 'draft') {
+				state = item.status;
+			} else if (item.saved_at) {
+				state = 'draft';
+			}
+			if (item.status === 'submitted' || item.status === 'verified') {
+				submitted++;
+			}
+			if (item.status === 'verified') {
+				verified++;
+			}
+			var label = self.root.querySelector('[data-tq-status="' + key + '"]');
+			if (label && states[state]) {
+				label.textContent = states[state];
+				label.className = 'tq-status tq-status--' + state;
+			}
+		});
+		var s = this.root.querySelector('[data-tq-count="submitted"]');
+		var v = this.root.querySelector('[data-tq-count="verified"]');
+		if (s) {
+			s.textContent = String(submitted);
+		}
+		if (v) {
+			v.textContent = String(verified);
+		}
+	};
+
+	/* ---------------- Start ---------------- */
+
+	function init() {
+		var root = document.querySelector('.tq-chapter[data-tq-work]');
+		if (!root || root.getAttribute('data-tq-work-ready') === '1' || !window.fetch || !window.TQRouteMath) {
+			return;
+		}
+		var cfg;
+		try {
+			cfg = JSON.parse(root.getAttribute('data-tq-work'));
+		} catch (e) {
+			return;
+		}
+		root.setAttribute('data-tq-work-ready', '1');
+		new App(root, cfg).start();
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', init);
+	} else {
+		init();
+	}
+	window.addEventListener('load', init);
+}());

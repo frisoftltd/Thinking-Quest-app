@@ -135,6 +135,8 @@ final class ChapterRepository {
 			'title'           => (string) $row['title'],
 			'tutor_course_id' => null === $row['tutor_course_id'] ? 0 : (int) $row['tutor_course_id'],
 			'tutor_lesson_id' => null === $row['tutor_lesson_id'] ? 0 : (int) $row['tutor_lesson_id'],
+			// 0.3.0 column; missing before Migration004 has run.
+			'published_version_id' => empty( $row['published_version_id'] ) ? 0 : (int) $row['published_version_id'],
 		);
 	}
 

@@ -37,6 +37,24 @@ final class Tables {
 		return $wpdb->prefix . 'tq_audit';
 	}
 
+	/** @return string Published chapter content, one row per version (0.3.0). */
+	public static function content_versions() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_content_versions';
+	}
+
+	/** @return string One learner's work on one activity (0.3.0). */
+	public static function items() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_items';
+	}
+
+	/** @return string Submitted responses; a response is never changed once saved (0.3.0). */
+	public static function submissions() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_submissions';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

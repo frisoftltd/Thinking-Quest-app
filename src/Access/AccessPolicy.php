@@ -12,6 +12,10 @@
  * - Rights add up: an administrator who teaches the course has instructor rights there.
  * - Tutor LMS missing or older than 4.0: no chapter or record access for anyone.
  *
+ * Rule added in Phase 2 (0.3.0):
+ * - Activity work (read the draft, save, submit, withdraw): only the enrolled owner.
+ *   Instructors and administrators never read unsubmitted drafts or change learner work.
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -82,6 +86,21 @@ final class AccessPolicy {
 			return $own ? self::ALLOW : self::ALLOW_LOGGED;
 		}
 		return self::DENY;
+	}
+
+	/**
+	 * May the subject read the draft of, save, submit or withdraw an activity item? (0.3.0)
+	 *
+	 * @param Subject $subject  Subject for the item's course.
+	 * @param int     $owner_id User id that owns the item.
+	 * @return bool
+	 */
+	public function can_work_on_item( Subject $subject, $owner_id ) {
+		$owner_id = (int) $owner_id;
+		if ( $subject->is_guest() || ! $subject->tutor_available || $owner_id <= 0 ) {
+			return false;
+		}
+		return $owner_id === $subject->user_id && $subject->is_enrolled;
 	}
 
 	/**

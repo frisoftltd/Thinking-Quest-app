@@ -13,14 +13,18 @@ use Tangnest\ThinkingQuest\Admin\LessonEditorButton;
 use Tangnest\ThinkingQuest\Admin\SettingsPage;
 use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ContentRepository;
+use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Domain\MappingService;
+use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Frontend\ChapterShortcode;
 use Tangnest\ThinkingQuest\Frontend\LessonLayout;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\CompletionGuard;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Rest\RestController;
+use Tangnest\ThinkingQuest\Rest\WorkController;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -58,13 +62,17 @@ final class Plugin {
 		$audit    = new AuditLog();
 		$access   = new AccessService( $adapter, new AccessPolicy(), $audit );
 		$mapping  = new MappingService( $adapter, $chapters, $audit );
+		$content  = new ContentRepository();
+		$items    = new ItemRepository();
+		$work     = new WorkService( $content, $items, $access );
 
-		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access );
+		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work );
 
 		( new CompletionGuard( $adapter, $chapters, $audit ) )->register();
 		$shortcode->register();
 		( new LessonLayout( $chapters ) )->register();
 		( new RestController( $adapter, $chapters, $progress, $access, $mapping ) )->register();
+		( new WorkController( $chapters, $content, $items, $access, $work ) )->register();
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();
 

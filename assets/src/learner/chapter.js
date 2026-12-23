@@ -1,4 +1,4 @@
-/* Tangnest Thinking Quest — Phase 1 test panel. Plain JS, no build step. */
+/* Tangnest Thinking Quest — test panel (Phase 1 checks plus the 0.3.0 activity check). Plain JS, no build step. */
 (function () {
 	'use strict';
 
@@ -81,6 +81,28 @@
 					addLine(panel, cfg, label, r.status, cfg.i18n.mappingRefused, true);
 				} else if (r.status === 200) {
 					addLine(panel, cfg, label, r.status, cfg.i18n.mappingAllowed, false);
+				} else {
+					addLine(panel, cfg, label, r.status, cfg.i18n.otherStatus, false);
+				}
+			});
+		},
+
+		'change-item': function (cfg, panel, label) {
+			var input = panel.querySelector('[data-tq-item-input]');
+			var id = input ? parseInt(input.value, 10) : 0;
+			if (!id || id < 1) {
+				addLine(panel, cfg, label, 0, cfg.i18n.itemMissing, null);
+				return Promise.resolve();
+			}
+			// lock_version 999999 can never match, so even the owner's own draft cannot change.
+			var body = { response: { answers: ['', ''], evidence: '', route: [] }, lock_version: 999999 };
+			return rest(cfg, 'PUT', 'items/' + id + '/draft', body, true).then(function (r) {
+				if (r.status === 404) {
+					addLine(panel, cfg, label, r.status, cfg.i18n.itemNotYours, true);
+				} else if (r.status === 409) {
+					addLine(panel, cfg, label, r.status, cfg.i18n.itemOutOfDate, true);
+				} else if (r.status === 200) {
+					addLine(panel, cfg, label, r.status, cfg.i18n.itemChanged, false);
 				} else {
 					addLine(panel, cfg, label, r.status, cfg.i18n.otherStatus, false);
 				}

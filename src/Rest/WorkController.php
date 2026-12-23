@@ -1,0 +1,452 @@
+<?php
+/**
+ * REST API for learner work (0.3.0), namespace tangnest-quest/v1:
+ *
+ *   GET  /chapters/{id}/work     published content + the learner's own items (or a preview)
+ *   PUT  /items/{id}/draft       { response, lock_version }
+ *   POST /items/{id}/submit      { response, lock_version, request_id }
+ *   POST /items/{id}/withdraw    { submission_id, lock_version }
+ *
+ * Same rules as Phase 1: guest 401; missing or not yours: the same 404; enrolment checked on
+ * every request; Cache-Control: no-store (RestController::no_store covers the namespace).
+ * 409 when the version is old (with the saved item) or the item is locked; 422 with field names.
+ * Learner text is never logged.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Rest;
+
+use Tangnest\ThinkingQuest\Access\AccessService;
+use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ContentRepository;
+use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Domain\ItemRules;
+use Tangnest\ThinkingQuest\Domain\ResponseValidator;
+use Tangnest\ThinkingQuest\Domain\WorkService;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class WorkController {
+
+	/** @var ChapterRepository */
+	private $chapters;
+
+	/** @var ContentRepository */
+	private $content;
+
+	/** @var ItemRepository */
+	private $items;
+
+	/** @var AccessService */
+	private $access;
+
+	/** @var WorkService */
+	private $work;
+
+	/** @var ResponseValidator */
+	private $validator;
+
+	/** @var array<int, array> Items checked in this request: id => array( item, chapter ). */
+	private $checked = array();
+
+	public function __construct( ChapterRepository $chapters, ContentRepository $content, ItemRepository $items, AccessService $access, WorkService $work ) {
+		$this->chapters  = $chapters;
+		$this->content   = $content;
+		$this->items     = $items;
+		$this->access    = $access;
+		$this->work      = $work;
+		$this->validator = new ResponseValidator();
+	}
+
+	public function register() {
+		add_action( 'rest_api_init', array( $this, 'routes' ) );
+	}
+
+	public function routes() {
+		$id_arg = array(
+			'type'              => 'integer',
+			'minimum'           => 1,
+			'required'          => true,
+			'sanitize_callback' => 'absint',
+		);
+		$ns     = RestController::NAMESPACE_V1;
+
+		register_rest_route(
+			$ns,
+			'/chapters/(?P<id>\d+)/work',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_work' ),
+				'permission_callback' => array( $this, 'chapter_permission' ),
+				'args'                => array( 'id' => $id_arg ),
+			)
+		);
+
+		// Body fields are checked by the callbacks (422 with field names), not by WP's schema.
+		register_rest_route(
+			$ns,
+			'/items/(?P<id>\d+)/draft',
+			array(
+				'methods'             => 'PUT',
+				'callback'            => array( $this, 'put_draft' ),
+				'permission_callback' => array( $this, 'item_permission' ),
+				'args'                => array( 'id' => $id_arg ),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/items/(?P<id>\d+)/submit',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'post_submit' ),
+				'permission_callback' => array( $this, 'item_permission' ),
+				'args'                => array( 'id' => $id_arg ),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/items/(?P<id>\d+)/withdraw',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'post_withdraw' ),
+				'permission_callback' => array( $this, 'item_permission' ),
+				'args'                => array( 'id' => $id_arg ),
+			)
+		);
+	}
+
+	/* ---------------- Permission callbacks ---------------- */
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return true|\WP_Error
+	 */
+	public function chapter_permission( $request ) {
+		if ( ! is_user_logged_in() ) {
+			return $this->unauthorised();
+		}
+		$chapter = $this->chapters->find( (int) $request['id'] );
+		if ( ! $chapter || ! $this->access->can_view_chapter( $chapter ) ) {
+			return $this->not_found();
+		}
+		return true;
+	}
+
+	/**
+	 * Only the enrolled owner; everything else is the same 404.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return true|\WP_Error
+	 */
+	public function item_permission( $request ) {
+		if ( ! is_user_logged_in() ) {
+			return $this->unauthorised();
+		}
+		$id   = (int) $request['id'];
+		$item = $this->items->find( $id );
+		if ( ! $item || (int) $item['user_id'] !== (int) get_current_user_id() ) {
+			return $this->not_found();
+		}
+		$chapter = $this->chapters->find( (int) $item['chapter_id'] );
+		if ( ! $chapter || ! $this->access->can_work_on_item( $item, $chapter ) ) {
+			return $this->not_found();
+		}
+		$this->checked[ $id ] = array( $item, $chapter );
+		return true;
+	}
+
+	/* ---------------- Callbacks ---------------- */
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_work( $request ) {
+		$chapter = $this->chapters->find( (int) $request['id'] );
+		if ( ! $chapter ) {
+			return $this->not_found();
+		}
+		$subject = $this->access->subject_for_chapter( $chapter );
+		$context = $this->work->context( $chapter, $subject );
+		$preview = WorkService::MODE_PREVIEW === $context['mode'];
+
+		$items = array();
+		foreach ( $context['items'] as $item ) {
+			$items[] = WorkService::public_item( $item );
+		}
+
+		return new \WP_REST_Response(
+			array(
+				'chapter_id'         => $chapter['id'],
+				'user_id'            => (int) get_current_user_id(),
+				'preview'            => $preview,
+				'content_version_id' => $context['version'] ? $context['version']['id'] : 0,
+				'content'            => $context['version'] ? $context['version']['content'] : null,
+				'items'              => $items,
+			),
+			200
+		);
+	}
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function put_draft( $request ) {
+		list( $item ) = $this->checked_item( $request );
+		if ( ! $item ) {
+			return $this->not_found();
+		}
+		$body   = $this->body( $request );
+		$fields = array();
+		$lock   = $this->int_field( $body, 'lock_version', $fields );
+		$check  = $this->validator->validate( isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_DRAFT );
+		if ( ! array_key_exists( 'response', $body ) ) {
+			$fields[] = 'response';
+		} elseif ( ! $check['valid'] ) {
+			$fields = array_merge( $fields, $this->prefixed( $check['fields'] ) );
+		}
+		if ( $fields ) {
+			return $this->invalid( $fields );
+		}
+		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) ) {
+			return $this->locked( $item );
+		}
+		if ( ! $this->items->save_draft( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ) ) ) {
+			return $this->refused( $item['id'], ItemRules::ACTION_SAVE );
+		}
+		return $this->item_response( $item['id'] );
+	}
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function post_submit( $request ) {
+		list( $item, $chapter ) = $this->checked_item( $request );
+		if ( ! $item ) {
+			return $this->not_found();
+		}
+		$body       = $this->body( $request );
+		$fields     = array();
+		$lock       = $this->int_field( $body, 'lock_version', $fields );
+		$request_id = isset( $body['request_id'] ) && is_string( $body['request_id'] ) ? $body['request_id'] : '';
+		if ( 1 !== preg_match( '/^[A-Za-z0-9-]{8,64}$/', $request_id ) ) {
+			$fields[] = 'request_id';
+		}
+
+		// The same request again: the first result, nothing new.
+		if ( '' !== $request_id && ! in_array( 'request_id', $fields, true ) ) {
+			$first = $this->items->submission_by_request( $item['id'], $request_id );
+			if ( $first ) {
+				return $this->item_response( $item['id'], $first );
+			}
+		}
+
+		$check = $this->validator->validate( isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_SUBMIT );
+		if ( ! array_key_exists( 'response', $body ) ) {
+			$fields[] = 'response';
+		} elseif ( ! $check['valid'] ) {
+			$fields = array_merge( $fields, $this->prefixed( $check['fields'] ) );
+		}
+		if ( $fields ) {
+			return $this->invalid( $fields );
+		}
+		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SUBMIT ) ) {
+			return $this->locked( $item );
+		}
+
+		$version = $this->content->published_for( $chapter );
+		$result  = $this->items->submit( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $request_id, $version ? $version['id'] : 0 );
+
+		if ( ItemRepository::SUBMIT_OK === $result || ItemRepository::SUBMIT_DUPLICATE === $result ) {
+			return $this->item_response( $item['id'], $this->items->submission_by_request( $item['id'], $request_id ) );
+		}
+		if ( ItemRepository::SUBMIT_CONFLICT === $result ) {
+			// A parallel call with the same request id may have won.
+			$first = $this->items->submission_by_request( $item['id'], $request_id );
+			if ( $first ) {
+				return $this->item_response( $item['id'], $first );
+			}
+			return $this->refused( $item['id'], ItemRules::ACTION_SUBMIT );
+		}
+		return $this->server_error();
+	}
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function post_withdraw( $request ) {
+		list( $item ) = $this->checked_item( $request );
+		if ( ! $item ) {
+			return $this->not_found();
+		}
+		$body          = $this->body( $request );
+		$fields        = array();
+		$lock          = $this->int_field( $body, 'lock_version', $fields );
+		$submission_id = $this->int_field( $body, 'submission_id', $fields );
+		if ( $fields ) {
+			return $this->invalid( $fields );
+		}
+		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_WITHDRAW ) ) {
+			return $this->locked( $item );
+		}
+		if ( ! $this->items->withdraw( $item['id'], $item['user_id'], $lock, $submission_id ) ) {
+			return $this->refused( $item['id'], ItemRules::ACTION_WITHDRAW );
+		}
+		return $this->item_response( $item['id'] );
+	}
+
+	/* ---------------- Helpers ---------------- */
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return array array( item|null, chapter|null )
+	 */
+	private function checked_item( $request ) {
+		$id = (int) $request['id'];
+		return isset( $this->checked[ $id ] ) ? $this->checked[ $id ] : array( null, null );
+	}
+
+	/**
+	 * JSON body as an array (empty when there is none).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return array
+	 */
+	private function body( $request ) {
+		$json = $request->get_json_params();
+		return is_array( $json ) ? $json : array();
+	}
+
+	/**
+	 * A whole number >= 0 from the body; adds the field name to $fields when it is not one.
+	 *
+	 * @param array    $body   Body.
+	 * @param string   $name   Field.
+	 * @param string[] $fields Errors (by reference).
+	 * @return int
+	 */
+	private function int_field( $body, $name, &$fields ) {
+		if ( ! isset( $body[ $name ] ) || ! is_int( $body[ $name ] ) || $body[ $name ] < 0 ) {
+			$fields[] = $name;
+			return 0;
+		}
+		return $body[ $name ];
+	}
+
+	/**
+	 * @param string[] $fields Validator field names.
+	 * @return string[] "response.answers.0", ...
+	 */
+	private function prefixed( $fields ) {
+		return array_map(
+			function ( $field ) {
+				return 'response' === $field ? 'response' : 'response.' . $field;
+			},
+			$fields
+		);
+	}
+
+	/**
+	 * @param int        $id         Item id.
+	 * @param array|null $submission Submission (no text) to include.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private function item_response( $id, $submission = null ) {
+		$item = $this->items->find( $id );
+		if ( ! $item ) {
+			return $this->not_found();
+		}
+		$data = array( 'item' => WorkService::public_item( $item ) );
+		if ( $submission ) {
+			$data['submission'] = array(
+				'id'           => $submission['id'],
+				'revision_no'  => $submission['revision_no'],
+				'submitted_at' => WorkService::iso( $submission['submitted_at'] ),
+			);
+		}
+		return new \WP_REST_Response( $data, 200 );
+	}
+
+	/**
+	 * The update matched no row: the action is no longer allowed (locked), or it still is and
+	 * the version was old (changed in another tab or device).
+	 *
+	 * @param int    $id     Item id.
+	 * @param string $action ItemRules action that was refused.
+	 * @return \WP_Error
+	 */
+	private function refused( $id, $action ) {
+		$item = $this->items->find( $id );
+		if ( ! $item ) {
+			return $this->not_found();
+		}
+		if ( ! ItemRules::allows( $item['status'], $action ) ) {
+			return $this->locked( $item );
+		}
+		return new \WP_Error(
+			'tq_conflict',
+			__( 'This activity was changed in another tab or on another device.', 'tangnest-thinking-quest' ),
+			array(
+				'status' => 409,
+				'item'   => WorkService::public_item( $item ),
+			)
+		);
+	}
+
+	/**
+	 * @param array $item Item.
+	 * @return \WP_Error
+	 */
+	private function locked( $item ) {
+		return new \WP_Error(
+			'tq_locked',
+			__( 'This activity cannot be changed now.', 'tangnest-thinking-quest' ),
+			array(
+				'status' => 409,
+				'item'   => WorkService::public_item( $item ),
+			)
+		);
+	}
+
+	/**
+	 * @param string[] $fields Field names.
+	 * @return \WP_Error
+	 */
+	private function invalid( $fields ) {
+		return new \WP_Error(
+			'tq_invalid',
+			__( 'Some fields are missing or not valid.', 'tangnest-thinking-quest' ),
+			array(
+				'status' => 422,
+				'fields' => array_values( array_unique( $fields ) ),
+			)
+		);
+	}
+
+	/**
+	 * @return \WP_Error
+	 */
+	private function server_error() {
+		return new \WP_Error( 'tq_not_saved', __( 'The activity could not be saved. Please try again.', 'tangnest-thinking-quest' ), array( 'status' => 500 ) );
+	}
+
+	/**
+	 * @return \WP_Error
+	 */
+	private function unauthorised() {
+		return new \WP_Error( 'tq_not_logged_in', __( 'Please log in.', 'tangnest-thinking-quest' ), array( 'status' => 401 ) );
+	}
+
+	/**
+	 * @return \WP_Error
+	 */
+	private function not_found() {
+		return new \WP_Error( 'tq_not_found', __( 'Not found.', 'tangnest-thinking-quest' ), array( 'status' => 404 ) );
+	}
+}

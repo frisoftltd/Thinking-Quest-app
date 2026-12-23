@@ -96,6 +96,21 @@ final class AccessService {
 	}
 
 	/**
+	 * May the current user work on this item? The item's course must still be the chapter's
+	 * mapped course, and enrolment in it is checked again on this call. (0.3.0)
+	 *
+	 * @param array $item    Item.
+	 * @param array $chapter The item's chapter.
+	 * @return bool
+	 */
+	public function can_work_on_item( $item, $chapter ) {
+		if ( ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] ) {
+			return false;
+		}
+		return $this->policy->can_work_on_item( $this->subject_for_course( (int) $item['course_id'] ), (int) $item['user_id'] );
+	}
+
+	/**
 	 * Translated role label, e.g. "Administrator, Course instructor".
 	 *
 	 * @param Subject $subject Subject.

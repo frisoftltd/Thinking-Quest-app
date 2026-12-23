@@ -14,6 +14,9 @@ namespace Tangnest\ThinkingQuest\Install;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration001CreateTables;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration003Capabilities;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration004ContentVersions;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration005ImportChapterContent;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration006LearnerWork;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -35,6 +38,9 @@ final class Migrator {
 			1 => Migration001CreateTables::class,
 			2 => Migration002Seed::class,
 			3 => Migration003Capabilities::class,
+			4 => Migration004ContentVersions::class,
+			5 => Migration005ImportChapterContent::class,
+			6 => Migration006LearnerWork::class,
 		);
 	}
 

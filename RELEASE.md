@@ -59,6 +59,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.2.2   | 2026-12-23 | Mapped lesson fills the content area (no tabs, card frame or Mark as Complete); readable chapter title; editor button placement fix, diagnostics and second hook. |
 | 0.2.3   | 2026-12-23 | Chapter lesson: 24px space beside the panel (16px on phones), 32px panel padding (20px on phones), border-box, rounded corners; text no longer cut on the left. |
 | 0.2.4   | 2026-12-23 | Learner look for the chapter: hero with drawn scene, greeting by name, "Your quest" cards (plain text, Opening soon); Tutor course sidebar and top bar restyled on the chapter lesson only. |
+| 0.3.0   | unreleased | Phase 2: three activities, Tool Vault, saved drafts and submissions. Migrations 4-6 (schema 6): `tq_content_versions`, `tq_chapters.published_version_id`, Chapter 1 content version 1 imported and published, `tq_items`, `tq_submissions`. |
 
 ## Database migrations
 
@@ -71,3 +72,9 @@ Add a new migration as the next number in `Migrator::migrations()`; never edit a
 
 Install the previous release zip (Plugins → Add New → Upload Plugin → Replace current with uploaded).
 Tables and options added by a newer version stay in the database and are ignored by the older one.
+
+From 0.3.0 back to 0.2.4: install the 0.2.4 zip. `tq_content_versions`, `tq_items`,
+`tq_submissions` and the `published_version_id` column stay in place, unused: 0.2.4 never reads
+them, its migrations stop at 3 and `tq_db_version` (6) is already higher, so nothing runs and
+nothing is deleted. Learner drafts and submissions are kept and appear again when 0.3.0 is
+installed again. Do not lower `tq_db_version` by hand.

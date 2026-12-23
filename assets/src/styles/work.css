@@ -1,0 +1,613 @@
+/* Tangnest Thinking Quest — full-screen activity and Tool Vault screens (0.3.0).
+ * The screen is added directly under <body>; every rule starts with .tq-work so no other part
+ * of the page changes. Element rules use a doubled class to win over theme styles. */
+
+.tq-work {
+	--tq-navy: #132241;
+	--tq-turquoise: #06d5d9;
+	--tq-teal: #0b6f7c;
+	--tq-ink: #20364f;
+	--tq-muted: #52677d;
+	--tq-line: #d5e4eb;
+	--tq-bg: #eef6fb;
+	--tq-yellow: #ffd166;
+	position: fixed;
+	inset: 0;
+	z-index: 100100; /* Above the WordPress admin bar (99999) and Tutor's sidebar. */
+	overflow-x: hidden;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior: contain;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+	background: var(--tq-bg);
+	color: var(--tq-ink);
+	font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+	font-size: 17px;
+	line-height: 1.55;
+	text-align: left;
+}
+
+.tq-work *,
+.tq-work *::before,
+.tq-work *::after {
+	box-sizing: border-box;
+}
+
+.tq-work .tq-work__inner {
+	width: 100%;
+	max-width: 920px;
+	margin: 0 auto;
+	padding: 20px 24px 40px;
+}
+
+/* Headings, paragraphs and lists: theme-proof. */
+.tq-work.tq-work h2,
+.tq-work.tq-work h3,
+.tq-work.tq-work p,
+.tq-work.tq-work ul,
+.tq-work.tq-work ol,
+.tq-work.tq-work dl,
+.tq-work.tq-work dd {
+	margin: 0;
+	padding: 0;
+	color: inherit;
+	font-family: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.tq-work.tq-work ul,
+.tq-work.tq-work ol {
+	list-style: none;
+}
+
+.tq-work .tq-work__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+/* Navigation */
+.tq-work .tq-work__nav {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 12px;
+}
+
+.tq-work .tq-work__nav--bottom {
+	margin-top: 32px;
+	padding-top: 20px;
+	border-top: 2px solid var(--tq-line);
+}
+
+.tq-work.tq-work .tq-work__hint {
+	flex-basis: 100%;
+	color: var(--tq-muted);
+	font-size: 14px;
+	text-align: right;
+}
+
+/* Buttons */
+.tq-work.tq-work .tq-work__btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 44px;
+	margin: 0;
+	padding: 10px 18px;
+	border: 2px solid var(--tq-navy);
+	border-radius: 999px;
+	background: #ffffff;
+	box-shadow: none;
+	color: var(--tq-navy);
+	font: inherit;
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+	text-transform: none;
+	cursor: pointer;
+}
+
+.tq-work.tq-work .tq-work__btn--primary {
+	background: var(--tq-navy);
+	color: #ffffff;
+}
+
+.tq-work.tq-work .tq-work__btn:hover:not(:disabled) {
+	background: #dcf8f5;
+	color: var(--tq-navy);
+}
+
+.tq-work.tq-work .tq-work__btn:disabled {
+	border-color: #9fb1c1;
+	background: #e4ecf2;
+	color: #52677d;
+	cursor: not-allowed;
+}
+
+.tq-work.tq-work .tq-work__btn[hidden] {
+	display: none;
+}
+
+/* Visible keyboard focus everywhere. */
+.tq-work.tq-work :focus-visible {
+	outline: 3px solid var(--tq-teal);
+	outline-offset: 2px;
+}
+
+.tq-work.tq-work .tq-work__btn--primary:focus-visible {
+	outline-color: var(--tq-yellow);
+	box-shadow: 0 0 0 5px var(--tq-navy);
+}
+
+/* Header */
+.tq-work .tq-work__preview,
+.tq-work .tq-work__notice {
+	margin-top: 16px;
+	padding: 12px 16px;
+	border-radius: 14px;
+	background: #fff0c8;
+	color: #6b4c00;
+	font-weight: 700;
+}
+
+.tq-work .tq-work__head {
+	margin-top: 20px;
+	padding: 24px;
+	border-radius: 24px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work .tq-work__kicker {
+	color: var(--tq-teal);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work .tq-work__title {
+	margin: 6px 0 10px;
+	color: var(--tq-navy);
+	font-size: 30px;
+	font-weight: 700;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work .tq-work__title:focus {
+	outline: none;
+}
+
+.tq-work.tq-work .tq-work__title:focus-visible {
+	outline: 3px solid var(--tq-teal);
+}
+
+.tq-work.tq-work .tq-work__goal {
+	font-size: 18px;
+}
+
+.tq-work.tq-work .tq-work__steps {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.tq-work .tq-work__chip {
+	padding: 4px 12px;
+	border-radius: 999px;
+	background: #dcf8f5;
+	color: var(--tq-teal);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+/* Banners */
+.tq-work .tq-work__banners {
+	display: grid;
+	gap: 12px;
+	margin-top: 16px;
+}
+
+.tq-work .tq-work__banner {
+	display: grid;
+	gap: 8px;
+	justify-items: start;
+	padding: 18px 20px;
+	border-radius: 18px;
+	background: var(--tq-navy);
+	color: #ffffff;
+}
+
+.tq-work .tq-work__banner--verified {
+	background: #1d6b34;
+}
+
+.tq-work .tq-work__banner--revision {
+	background: #8a3a12;
+}
+
+.tq-work.tq-work .tq-work__banner-title {
+	color: #ffffff;
+	font-size: 20px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work .tq-work__banner-title:focus {
+	outline: 3px solid var(--tq-yellow);
+	outline-offset: 2px;
+}
+
+.tq-work .tq-work__unsaved {
+	padding: 16px;
+	border: 2px dashed #c98f00;
+	border-radius: 16px;
+	background: #fffaf0;
+}
+
+/* Sections */
+.tq-work .tq-work__section {
+	margin-top: 20px;
+	padding: 22px 24px;
+	border: 2px solid var(--tq-line);
+	border-radius: 20px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work .tq-work__h3 {
+	margin-bottom: 10px;
+	color: var(--tq-navy);
+	font-size: 21px;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.tq-work.tq-work .tq-work__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px 18px;
+	margin-top: 12px;
+}
+
+.tq-work.tq-work .tq-work__link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	color: var(--tq-teal);
+	font-weight: 700;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.tq-work.tq-work .tq-work__ideas {
+	display: grid;
+	gap: 8px;
+}
+
+.tq-work.tq-work .tq-work__ideas li {
+	position: relative;
+	padding-left: 26px;
+}
+
+.tq-work.tq-work .tq-work__ideas li::before {
+	content: "💡";
+	position: absolute;
+	left: 0;
+}
+
+.tq-work .tq-work__question + .tq-work__question {
+	margin-top: 22px;
+}
+
+.tq-work.tq-work .tq-work__stage {
+	color: var(--tq-teal);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work .tq-work__label {
+	display: block;
+	margin: 4px 0 6px;
+	color: var(--tq-navy);
+	font-size: 17px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work .tq-work__qhint,
+.tq-work.tq-work .tq-work__note {
+	margin-bottom: 8px;
+	color: var(--tq-muted);
+	font-size: 15px;
+}
+
+/* Fields */
+.tq-work.tq-work .tq-work__text,
+.tq-work.tq-work .tq-work__select,
+.tq-work.tq-work .tq-work__input {
+	width: 100%;
+	max-width: 100%;
+	margin: 0;
+	padding: 12px 14px;
+	border: 2px solid #9fb1c1;
+	border-radius: 12px;
+	background: #ffffff;
+	box-shadow: none;
+	color: var(--tq-ink);
+	font: inherit;
+	font-size: 17px;
+	line-height: 1.5;
+}
+
+.tq-work.tq-work .tq-work__text {
+	min-height: 120px;
+	resize: vertical;
+}
+
+.tq-work.tq-work .tq-work__select,
+.tq-work.tq-work .tq-work__input {
+	min-height: 44px;
+	padding: 8px 12px;
+}
+
+.tq-work.tq-work .tq-work__text:disabled,
+.tq-work.tq-work .tq-work__select:disabled,
+.tq-work.tq-work .tq-work__input:disabled,
+.tq-work.tq-work .tq-work__text--readonly {
+	border-color: var(--tq-line);
+	background: #f3f7fa;
+	color: var(--tq-ink);
+	opacity: 1;
+}
+
+.tq-work.tq-work .tq-work__text:focus,
+.tq-work.tq-work .tq-work__select:focus,
+.tq-work.tq-work .tq-work__input:focus {
+	border-color: var(--tq-teal);
+	outline: 3px solid rgba(11, 111, 124, 0.35);
+	outline-offset: 0;
+}
+
+/* Save bar */
+.tq-work .tq-work__savebar {
+	position: sticky;
+	bottom: 0;
+	z-index: 1;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 16px;
+	margin-top: 20px;
+	padding: 14px 18px;
+	border-radius: 18px;
+	background: #ffffff;
+	box-shadow: 0 -4px 18px rgba(19, 34, 65, 0.12);
+}
+
+.tq-work.tq-work .tq-work__status {
+	min-height: 1.5em;
+	color: var(--tq-navy);
+	font-weight: 700;
+}
+
+.tq-work.tq-work .tq-work__message {
+	flex-basis: 100%;
+	color: #8a3a12;
+	font-size: 15px;
+}
+
+.tq-work.tq-work .tq-work__message:empty {
+	display: none;
+}
+
+.tq-work .tq-work__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-left: auto;
+}
+
+/* Route tool */
+.tq-work .tq-route__controls {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+	gap: 12px;
+	align-items: end;
+}
+
+.tq-work.tq-work .tq-work__field {
+	display: grid;
+	gap: 4px;
+	color: var(--tq-navy);
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.tq-work .tq-work__amount {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.tq-work .tq-work__unit {
+	color: var(--tq-muted);
+	font-weight: 700;
+}
+
+.tq-work.tq-work .tq-route__list {
+	display: grid;
+	gap: 6px;
+	margin: 14px 0;
+}
+
+.tq-work .tq-route__block {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	min-height: 44px;
+	padding: 6px 6px 6px 14px;
+	border-radius: 12px;
+	background: #dcf8f5;
+	color: var(--tq-navy);
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+.tq-work .tq-route__block--start {
+	background: #fff0c8;
+	color: #6b4c00;
+}
+
+.tq-work .tq-route__block--turn {
+	background: #ebe5fb;
+}
+
+.tq-work.tq-work .tq-route__remove {
+	flex: 0 0 auto;
+	width: 44px;
+	height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 10px;
+	background: #ffffff;
+	color: var(--tq-navy);
+	font: inherit;
+	font-size: 24px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.tq-work.tq-work .tq-route__remove:disabled {
+	visibility: hidden;
+}
+
+.tq-work .tq-route__drawing {
+	margin-top: 14px;
+}
+
+.tq-work .tq-route__drawing:empty {
+	display: none;
+}
+
+.tq-work .tq-route__svg {
+	display: block;
+	width: 100%;
+	height: auto;
+	max-height: 420px;
+	border: 2px solid var(--tq-line);
+	border-radius: 16px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work .tq-route__result {
+	margin-top: 10px;
+	color: var(--tq-navy);
+	font-weight: 700;
+}
+
+/* Tool Vault */
+.tq-work.tq-work .tq-vault {
+	display: grid;
+	gap: 16px;
+	margin-top: 20px;
+}
+
+.tq-work .tq-vault__tool {
+	padding: 22px 24px;
+	border: 2px solid var(--tq-line);
+	border-radius: 20px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work .tq-vault__facts {
+	display: grid;
+	gap: 4px;
+}
+
+.tq-work.tq-work .tq-vault__facts dt {
+	margin-top: 8px;
+	color: var(--tq-teal);
+	font-size: 14px;
+	font-weight: 700;
+}
+
+/* Dialog (in-page, not the browser's confirm box) */
+.tq-work .tq-work__backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 2;
+	display: grid;
+	place-items: center;
+	padding: 16px;
+	background: rgba(19, 34, 65, 0.55);
+}
+
+.tq-work .tq-work__dialog {
+	width: 100%;
+	max-width: 520px;
+	padding: 24px;
+	border-radius: 22px;
+	background: #ffffff;
+	box-shadow: 0 18px 50px rgba(19, 34, 65, 0.35);
+}
+
+.tq-work.tq-work .tq-work__dialog-title {
+	margin-bottom: 8px;
+	color: var(--tq-navy);
+	font-size: 21px;
+	font-weight: 700;
+}
+
+.tq-work .tq-work__dialog-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 10px;
+	margin-top: 18px;
+}
+
+/* Phones: no sideways scrolling at 390 px. */
+@media (max-width: 600px) {
+	.tq-work .tq-work__inner {
+		padding: 14px 16px 32px;
+	}
+
+	.tq-work .tq-work__head,
+	.tq-work .tq-work__section,
+	.tq-work .tq-vault__tool {
+		padding: 18px 16px;
+		border-radius: 18px;
+	}
+
+	.tq-work.tq-work .tq-work__title {
+		font-size: 25px;
+	}
+
+	.tq-work .tq-work__nav .tq-work__btn,
+	.tq-work .tq-work__actions .tq-work__btn,
+	.tq-work .tq-work__dialog-actions .tq-work__btn {
+		flex: 1 1 auto;
+	}
+
+	.tq-work.tq-work .tq-work__hint {
+		text-align: left;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tq-work,
+	.tq-work * {
+		scroll-behavior: auto;
+		transition: none;
+		animation: none;
+	}
+}
