@@ -812,8 +812,9 @@ body.tq-chapter-lesson .tutor-learning-sidebar .tutor-learning-sidebar-pages but
  * - --tq-bar-h is the bar's real height (work.js measures it; 66px = one row is the fallback).
  *   Tutor's 64px content padding becomes bar + gap, link targets get the same scroll-margin,
  *   and Tutor's sidebar starts below the bar.
- * - Back button left (the course page); course-menu button right, only while Tutor shows
+ * - Back button and course-menu button at the far left; the menu only while Tutor shows
  *   the sidebar as a drawer (992px or less, Tutor's own breakpoint).
+ * - 0.3.4: positioning replaced (see "the bar lives in <body>" below).
  * ------------------------------------------------------------------ */
 body.tq-chapter-lesson {
 	--tq-admin-h: 0px;
@@ -928,50 +929,102 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar--lesson {
 	}
 }
 
-/* Wider than 760px: fixed, full width, under the admin bar. */
-@media (min-width: 761px) {
-	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
-		position: fixed;
-		top: var(--tq-admin-h);
-		right: 0;
-		left: 0;
-		z-index: 30;
-		margin: 0;
-		border-radius: 0;
-	}
+/* ------------------------------------------------------------------
+ * 0.3.4 — the bar lives in <body>, as in V1.5.
+ * 0.3.3 made the bar position: fixed INSIDE the panel. On staging a rule outside Tutor and the
+ * plugin (most likely the theme: transform, filter, will-change or contain on a wrapper around
+ * the panel) turned that wrapper into the bar's containing block, so the bar sat inside the
+ * content column over the page header and left an empty band at the top. work.js now moves
+ * the bar into a full-width holder near the top of <body> (.tq-lessonbar, also .tq-chapter so
+ * the styles above apply) and adds body.tq-lessonbar-on. Without JavaScript the bar stays in
+ * the panel, in the page flow (never fixed).
+ * Inside the bar the contents are centred in 1160px, like V1.5's header; the page content is
+ * centred with the same 1160px maximum.
+ * ------------------------------------------------------------------ */
 
-	body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-content {
+/* Fallback: the bar is still in the panel. */
+body.tq-chapter-lesson .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
+	position: relative;
+	top: auto;
+}
+
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-content {
+	padding-top: var(--tq-bar-gap);
+}
+
+body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
+body.tq-chapter-lesson .tq-chapter.tq-chapter--fill [id] {
+	scroll-margin-top: calc(var(--tq-admin-h) + var(--tq-bar-gap));
+}
+
+@media (min-width: 993px) {
+	body.tq-chapter-lesson .tutor-learning-area:not(.tutor-has-site-shell) .tutor-learning-sidebar {
+		top: var(--tq-admin-h);
+		height: calc(100vh - var(--tq-admin-h));
+		height: calc(100dvh - var(--tq-admin-h));
+	}
+}
+
+/* The holder in <body>: navy, the full window width, directly under the admin bar, above
+ * Tutor's sidebar (20, drawer 22) and the page, below the admin bar (99999) and the activity
+ * screen (100100). */
+body.tq-chapter-lesson .tq-chapter.tq-lessonbar {
+	position: fixed;
+	top: var(--tq-admin-h);
+	right: 0;
+	left: 0;
+	z-index: 99990;
+	box-sizing: border-box;
+	width: auto;
+	max-width: none;
+	margin: 0;
+	padding: 0;
+	border-radius: 0;
+	background: #132241;
+}
+
+body.tq-chapter-lesson .tq-chapter.tq-lessonbar .tq-topbar--lesson {
+	position: static;
+	margin: 0;
+	padding: 10px max(18px, calc((100% - 1160px) / 2));
+	border-radius: 0;
+}
+
+/* Tutor's theme-header mode: in the page under the theme header, sticking at the top
+ * (written from Tutor's CSS only, NOT VERIFIED on staging). */
+body.tq-chapter-lesson:has(.tutor-has-site-shell) .tq-chapter.tq-lessonbar {
+	position: sticky;
+}
+
+/* Wider than 760px: the content and the sidebar start below the bar. */
+@media (min-width: 761px) {
+	body.tq-chapter-lesson.tq-lessonbar-on .tutor-learning-area:not(.tutor-has-site-shell) .tutor-learning-area-content {
 		padding-top: calc(var(--tq-bar-h) + var(--tq-bar-gap));
 	}
 
-	/* Sidebar (column or drawer) starts below the bar. */
-	body.tq-chapter-lesson .tutor-learning-area:not(.tutor-has-site-shell) .tutor-learning-sidebar {
+	body.tq-chapter-lesson.tq-lessonbar-on .tutor-learning-area:not(.tutor-has-site-shell) .tutor-learning-sidebar {
 		top: calc(var(--tq-admin-h) + var(--tq-bar-h));
 		height: calc(100vh - var(--tq-admin-h) - var(--tq-bar-h));
 		height: calc(100dvh - var(--tq-admin-h) - var(--tq-bar-h));
 	}
 
-	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
-	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill [id] {
+	body.tq-chapter-lesson.tq-lessonbar-on .tq-chapter.tq-chapter--fill,
+	body.tq-chapter-lesson.tq-lessonbar-on .tq-chapter.tq-chapter--fill [id] {
 		scroll-margin-top: calc(var(--tq-admin-h) + var(--tq-bar-h) + var(--tq-bar-gap));
-	}
-
-	/* Tutor's theme-header mode: below the theme header (NOT VERIFIED on staging). */
-	body.tq-chapter-lesson .tutor-learning-area.tutor-has-site-shell .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
-		top: var(--tutor-site-header-offset, var(--tq-admin-h));
 	}
 }
 
-/* 760px or less: at the very top of the page, full width (out of the panel's side padding). */
+/* 760px or less (approved): the bar is at the very top of the page, full width, and scrolls
+ * away; Tutor's phone drawer opens over it. */
 @media (max-width: 760px) {
-	body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-content {
-		padding-top: 0;
-		padding-inline-end: 0;
+	body.tq-chapter-lesson .tq-chapter.tq-lessonbar {
+		position: relative;
+		top: auto;
+		z-index: auto;
 	}
 
-	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
-		margin: 0 -24px 16px;
-		border-radius: 0;
+	body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-content {
+		padding-inline-end: 0;
 	}
 
 	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill,
@@ -980,11 +1033,11 @@ body.tq-chapter-lesson .tq-chapter .tq-topbar--lesson {
 	}
 }
 
-/* The panel's side padding is 16px at 576px or less (0.2.3). */
-@media (max-width: 576px) {
-	body.tq-chapter-lesson .tq-chapter.tq-chapter--fill .tq-topbar--lesson {
-		margin: 0 -16px 16px;
-	}
+/* The page content: centred, at most 1160px (about 1110px of content), as in V1.5. */
+body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-container {
+	box-sizing: border-box;
+	max-width: 1160px;
+	margin-inline: auto;
 }
 
 /* ---------- Shared pieces ---------- */

@@ -102,8 +102,9 @@ final class ChapterHome {
 
 	/**
 	 * The navy top bar on the home. work.js draws the same bar on the screens.
-	 * On the mapped lesson ($lesson set) it also has a back button (left) and, below 992px
-	 * (CSS), a course-menu button (right) that opens Tutor's course sidebar.
+	 * On the mapped lesson ($lesson set) it also has, at the far left, a back button and, at
+	 * 992px or less (CSS), a course-menu button that opens Tutor's course sidebar. There
+	 * work.js moves the bar to <body> (0.3.4); this markup in the panel is the no-JS fallback.
 	 *
 	 * @param array<string, mixed>       $bar      topbar_config().
 	 * @param int                        $verified Activities verified.
@@ -115,6 +116,9 @@ final class ChapterHome {
 		<nav class="<?php echo esc_attr( $classes ); ?>" aria-label="<?php echo esc_attr( $bar['label'] ); ?>"<?php echo $lesson ? ' data-tq-lesson-bar' : ''; ?>>
 			<?php if ( $lesson && '' !== $lesson['back'] ) : ?>
 				<a class="tq-topbar__back" href="<?php echo esc_url( $lesson['back'] ); ?>" aria-label="<?php echo esc_attr( $lesson['backLabel'] ); ?>" title="<?php echo esc_attr( $lesson['backLabel'] ); ?>"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12.5 4.5 7 10l5.5 5.5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+			<?php endif; ?>
+			<?php if ( $lesson ) : ?>
+				<button type="button" class="tq-topbar__menu" data-tq-course-menu aria-label="<?php echo esc_attr( $lesson['menuLabel'] ); ?>" title="<?php echo esc_attr( $lesson['menuLabel'] ); ?>"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
 			<?php endif; ?>
 			<p class="tq-topbar__brand"><span class="tq-topbar__star" aria-hidden="true">✦</span><span class="tq-topbar__brand-text"> TANGNEST <span class="tq-topbar__brand-accent">THINKING QUEST</span></span></p>
 			<ul class="tq-topbar__tabs">
@@ -133,9 +137,6 @@ final class ChapterHome {
 				<?php endif; ?>
 			</ul>
 			<p class="tq-topbar__xp"><?php printf( esc_html( $bar['verified'] ), '<span data-tq-count="verified">' . (int) $verified . '</span>', (int) $bar['total'] ); ?></p>
-			<?php if ( $lesson ) : ?>
-				<button type="button" class="tq-topbar__menu" data-tq-course-menu aria-label="<?php echo esc_attr( $lesson['menuLabel'] ); ?>" title="<?php echo esc_attr( $lesson['menuLabel'] ); ?>"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>
-			<?php endif; ?>
 		</nav>
 		<?php
 	}

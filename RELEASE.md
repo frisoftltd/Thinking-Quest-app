@@ -63,6 +63,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.3.1   | 2026-12-23 | Phase 2 fix: chapter home in the V1.5 layout (top bar, header, hero and progress, badge strip, activity rows, project and exam cards); activities shown only when the database schema is at least 6; migration 7 (schema 7) renames the default programme to "Foundation Programme 2027"; setting renamed "Show test panel". |
 | 0.3.2   | 2026-12-23 | Desktop layout fix: top bar and chapter home sized by the panel's own width (container queries, so Tutor's sidebar is taken into account); one-row top bar with lock icons ("Opening soon" as tooltip and screen-reader text), brand text hidden first, then tabs scroll; hero card about 60% with the drawing never covered (strip under the card below 900px); hero and progress side by side only from 1150px. No database change. |
 | 0.3.3   | 2026-12-23 | Mapped lesson: Tutor's top bar is hidden and our bar takes its place, full width under the admin bar and above Tutor's sidebar, with a ← back button (course page) and, at 992px or less, a ☰ course-menu button that opens Tutor's drawer; no gap above the bar; content offset, scroll-margin and sidebar top use the bar's measured height. Other lessons unchanged. No database change. |
+| 0.3.4   | 2026-12-23 | Fix for 0.3.3 on staging (bar stuck inside the content column): the mapped lesson's bar is moved to `<body>` by JavaScript, so a theme rule on a wrapper can no longer capture it; one navy bar across the full window under the admin bar, contents centred in 1160px (back and menu at the left); content and sidebar pushed down by the bar's real height, no white band; page content centred at most 1160px. No database change. |
 
 ## Database migrations
 
@@ -92,3 +93,6 @@ JS); no database or option change, nothing to undo.
 
 From 0.3.3 back to 0.3.2: install the 0.3.2 zip. Only the look changes (CSS, markup, JS);
 Tutor's own top bar comes back on the chapter lesson.
+
+From 0.3.4 back to 0.3.3: install the 0.3.3 zip (its known staging problem returns). Only the
+look changes; no database or option change.

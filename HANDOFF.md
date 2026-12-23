@@ -2,13 +2,14 @@
 
 ## Version
 
-- Released: 0.3.3 (mapped lesson: our bar replaces Tutor's top bar).
-- Previous: 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
+- Released: 0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred).
+- Previous: 0.3.3 (mapped lesson: our bar replaces Tutor's top bar; failed on staging, see
+  0.3.4), 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
   width), 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title),
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 7 with 0.3.1 to 0.3.3 (migration 7, no new migration since); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 7 with 0.3.1 to 0.3.4 (migration 7, no new migration since); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -17,7 +18,7 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.3),
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.4),
   not tested on staging.
 - Not started (do not build yet): file uploads, teacher screens, chat, marking work as verified,
   final project, exam, badges.
@@ -255,7 +256,54 @@
 - Other lessons, the shortcode on other pages and the activity / Tool Vault screens are
   unchanged.
 
+### Lesson bar in <body> (0.3.4)
+
+- Staging result of 0.3.3: the bar was not full width. It sat inside the content column (left
+  edge at Tutor's sidebar), over the preview banner, eyebrow and title, with an empty band at the
+  top.
+- Cause: 0.3.3 made the bar `position: fixed` while it was still INSIDE the panel. A fixed
+  element is placed against the window only while no ancestor has `transform`, `filter`,
+  `perspective`, `will-change` on those, `backdrop-filter` or `contain: layout/paint`. Tutor
+  4.2.5's CSS and JavaScript put none of these on the wrappers around the panel (checked in the
+  source), and the 0.3.3 mock with Tutor's real CSS passed, so the rule comes from outside Tutor
+  and the plugin, most likely the theme (an older Safari that treats our own
+  `container-type: inline-size` as layout containment would do the same). With such an
+  ancestor the bar is pinned to it: inside the content column, over the page header, while
+  Tutor's content padding we reserved for the bar stays empty as a band at the top. Adding
+  `transform: translateZ(0)` to `.tutor-learning-area-content` in the mock reproduces the
+  staging screenshot exactly. The exact rule on staging is NOT confirmed (the theme's CSS is not
+  available here).
+- Fix: work.js moves the bar into a full-width holder near the top of `<body>`
+  (`div.tq-chapter.tq-lessonbar`, under the theme header in Tutor's theme-header mode) and adds
+  `body.tq-lessonbar-on`. At `<body>` level no wrapper can capture it. The holder carries the
+  class `tq-chapter`, so all the bar's scoped styles and container queries still apply; it is
+  navy, fixed under the admin bar (z-index 99990: above Tutor's sidebar and the page, below the
+  admin bar and the activity screen); at 760px or less it is in the page at the very top and
+  scrolls away (approved in 0.3.3). Clicks on its tab links and the live "n / 3 verified" count
+  are wired to it in work.js. Without JavaScript the bar stays in the panel, in the page flow
+  (never fixed).
+- Inside the bar the contents are centred in 1160px, like V1.5's header
+  (`padding: 10px max(18px, (100% - 1160px) / 2)`): back and menu buttons at the far left of
+  that container, then the brand, the tabs in the middle, the verified pill on the right.
+- The content and Tutor's sidebar start below the bar's measured height (`--tq-bar-h`); the page
+  content (`.tutor-learning-area-container`) is centred, at most 1160px wide (about 1110px of
+  content), like V1.5's `main`.
+- With the Teacher tab the brand text is hidden even at 1920px: the 1160px container is narrower
+  than the 1190px the five-tab bar needs with the name (the ✦ stays).
+
 ## Tests run
+
+- 0.3.4, outside the repo: Tutor 4.2.5 mock (its real CSS, markup, stand-ins for its Alpine
+  handlers, fake admin bar, hostile test theme), with and without a stand-in theme rule
+  (`transform` on Tutor's content column, which reproduces the staging failure with 0.3.3),
+  learner and administrator, windows 1920 and 1366 with the sidebar open and closed, 1024, 900
+  with the drawer and 390: 28 of 28 runs pass: bar in `<body>`, full window width, directly under
+  the admin bar (no band), on top of the sidebar, contents centred (equal space left and right),
+  page content at most 1160px and centred, preview banner, eyebrow, title and Ages pill visible
+  below the bar, link target below the bar, sidebar and drawer below the bar, menu at 992px or
+  less, controls 44px, no sideways scroll. Without JavaScript (bar left in the panel): page
+  header visible, link target below the admin bar after the scroll-margin fix. Another lesson:
+  Tutor's bar shown. Real Tutor, its JavaScript and the real theme were NOT part of this.
 
 - 0.3.3, outside the repo: a mock of Tutor 4.2.5's learning area (its real
   `tutor-core.min.css` and `tutor-learning-area.min.css` from a local copy, its header / sidebar
@@ -324,6 +372,15 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Lesson bar in <body> (0.3.4):
+
+- The mapped lesson on staging with the real theme, learner and administrator, at 1920, 1366
+  and 390px, Tutor's sidebar open and closed: one navy bar across the whole window under the
+  admin bar, no white band, preview banner, eyebrow, title and Ages pill visible, content
+  centred, ← to the course page, ☰ opens the drawer (992px or less).
+- To confirm the cause on staging (read-only, in the browser console on the 0.3.3 page): list
+  the bar's ancestors whose transform, filter, will-change or contain is not "none".
 
 Lesson top bar (0.3.3):
 
@@ -415,6 +472,17 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Lesson bar in <body> (0.3.4) known risks:
+
+- The bar is moved by JavaScript after the page is drawn: for a moment it can show inside the
+  panel first.
+- A theme rule with `transform` or `filter` on `<html>` or `<body>` would still capture the
+  fixed holder (rare). NOT VERIFIED with the real theme.
+- With Tutor's sidebar open the bar's contents are centred on the window and the page content
+  on the column beside the sidebar, so their edges do not line up at wide windows.
+- Theme-header mode: the holder is placed before `.tutor-learning-page` and sticks at the top.
+  NOT VERIFIED.
+
 Lesson top bar (0.3.3) known risks:
 
 - Tutor's theme-header mode (`.tutor-has-site-shell`) is handled from Tutor's CSS only: bar at
@@ -492,8 +560,8 @@ Phase 1 and earlier:
 
 ## Next action
 
-After the 0.3.3 release: update staging (Check for Updates, or upload the release zip) and run
-the 0.3.3 and 0.3.2 NOT RUN lists with Tutor's sidebar open and closed. Before that (0.3.1): check
+After the 0.3.4 release: update staging (Check for Updates, or upload the release zip) and run
+the 0.3.4, 0.3.3 and 0.3.2 NOT RUN lists with Tutor's sidebar open and closed. Before that (0.3.1): check
 `tq_db_version` = 7, run the 0.3.1 NOT RUN list, open the mapped Chapter 1 lesson as an enrolled test learner and as an
 administrator, and run the Phase 2 NOT RUN list (P2.1, P2.2, two tabs, lost connection, ended
 session, second learner, preview, another lesson) with test accounts that use synthetic email

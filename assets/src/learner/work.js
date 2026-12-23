@@ -170,13 +170,19 @@
 	App.prototype.start = function () {
 		var self = this;
 
-		this.root.addEventListener('click', function (event) {
+		var onLink = function (event) {
 			var link = event.target.closest ? event.target.closest('a[href^="#tq-"]') : null;
 			if (link) {
 				self.returnFocus = link;
 				self.pushed = true; // The browser adds a history entry for the hash.
 			}
-		});
+		};
+		this.root.addEventListener('click', onLink);
+		// 0.3.4: on the mapped lesson the top bar lives in <body> (lessonBar()), outside the root.
+		var lessonHolder = document.querySelector('[data-tq-lessonbar]');
+		if (lessonHolder) {
+			lessonHolder.addEventListener('click', onLink);
+		}
 		window.addEventListener('hashchange', function () {
 			self.route();
 		});
@@ -1490,8 +1496,9 @@
 		if (s) {
 			s.textContent = String(submitted);
 		}
-		// Top bar and progress box on the home, and the top bar on an open screen.
-		[this.root, this.screen].forEach(function (scope) {
+		// Top bar and progress box on the home, the top bar on an open screen, and the mapped
+		// lesson's bar, which lives in <body> since 0.3.4.
+		[this.root, this.screen, document.querySelector('[data-tq-lessonbar]')].forEach(function (scope) {
 			if (!scope) {
 				return;
 			}
@@ -1501,21 +1508,38 @@
 		});
 	};
 
-	/* ---------------- Mapped-lesson bar (0.3.3) ---------------- */
+	/* ---------------- Mapped-lesson bar (0.3.3, moved to <body> in 0.3.4) ---------------- */
 
 	/*
-	 * On the mapped lesson our bar replaces Tutor's top bar. Its real height goes into
-	 * --tq-bar-h on <body>, which chapter.css uses for the content offset, scroll-margin and
-	 * the top of Tutor's course sidebar (CSS has a fallback when this does not run). The
-	 * course-menu button fires Tutor's own "toggle-sidebar" window event; the click must not
-	 * bubble, or Tutor's click-outside handler closes the sidebar again (Tutor uses @click.stop).
+	 * On the mapped lesson our bar replaces Tutor's top bar. 0.3.4: the bar is moved out of the
+	 * panel into a full-width holder near the top of <body>. A theme rule (transform, filter,
+	 * contain, will-change...) on any wrapper around the panel makes position: fixed relative to
+	 * that wrapper instead of the window; at <body> level that cannot happen. The holder has the
+	 * class tq-chapter so the bar's scoped styles and container queries keep working. Before
+	 * this runs (or without JavaScript) the bar stays in the panel, in the page flow.
+	 * Its real height goes into --tq-bar-h on <body>, which chapter.css uses for the content
+	 * offset, scroll-margin and the top of Tutor's course sidebar. The course-menu button
+	 * fires Tutor's own "toggle-sidebar" window event; the click must not bubble, or Tutor's
+	 * click-outside handler closes the sidebar again (Tutor uses @click.stop).
 	 */
 	function lessonBar() {
 		var bar = document.querySelector('.tq-chapter [data-tq-lesson-bar]');
-		if (!bar || bar.getAttribute('data-tq-bar-ready') === '1') {
+		if (!bar || bar.getAttribute('data-tq-bar-ready') === '1' || !document.body) {
 			return;
 		}
 		bar.setAttribute('data-tq-bar-ready', '1');
+		var holder = document.createElement('div');
+		holder.className = 'tq-chapter tq-lessonbar';
+		holder.setAttribute('data-tq-lessonbar', '');
+		// Tutor's theme-header mode: under the theme header, else first in <body>.
+		var page = document.querySelector('.tutor-has-site-shell') ? document.querySelector('.tutor-learning-page') : null;
+		if (page && page.parentNode) {
+			page.parentNode.insertBefore(holder, page);
+		} else {
+			document.body.insertBefore(holder, document.body.firstChild);
+		}
+		holder.appendChild(bar);
+		document.body.classList.add('tq-lessonbar-on');
 		var measure = function () {
 			var height = Math.ceil(bar.getBoundingClientRect().height);
 			if (height > 0) {
