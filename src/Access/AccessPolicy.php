@@ -1,0 +1,106 @@
+<?php
+/**
+ * Access rules as plain PHP (no WordPress calls), so they can be unit tested.
+ *
+ * Rules (Phase 1):
+ * - Guest or not enrolled: nothing.
+ * - Enrolled learner: the chapter and only their own record.
+ * - Course instructor: the chapter and all learners' records in that course.
+ * - Unrelated instructor: nothing.
+ * - Administrator: the chapter and the mapping; other people's records only with
+ *   tq_view_private_records, and each such view is logged.
+ * - Rights add up: an administrator who teaches the course has instructor rights there.
+ * - Tutor LMS missing or older than 4.0: no chapter or record access for anyone.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Access;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class AccessPolicy {
+
+	const DENY         = 'deny';
+	const ALLOW        = 'allow';
+	const ALLOW_LOGGED = 'allow_logged';
+
+	/**
+	 * May the subject open the chapter?
+	 *
+	 * @param Subject $subject Subject for the chapter's mapped course.
+	 * @param bool    $mapped  The chapter is mapped to a course and lesson.
+	 * @return bool
+	 */
+	public function can_view_chapter( Subject $subject, $mapped ) {
+		if ( $subject->is_guest() || ! $subject->tutor_available ) {
+			return false;
+		}
+		if ( $subject->is_admin ) {
+			return true; // Administrators also see an unmapped chapter (with a "not mapped" note).
+		}
+		if ( ! $mapped ) {
+			return false;
+		}
+		return $subject->is_enrolled || $subject->is_instructor;
+	}
+
+	/**
+	 * May the subject change the chapter mapping?
+	 *
+	 * @param Subject $subject Subject.
+	 * @return bool
+	 */
+	public function can_manage_mapping( Subject $subject ) {
+		return ! $subject->is_guest() && $subject->is_admin;
+	}
+
+	/**
+	 * May the subject read a progress record?
+	 *
+	 * @param Subject $subject  Subject for the record's course.
+	 * @param int     $owner_id User id that owns the record.
+	 * @return string One of DENY, ALLOW, ALLOW_LOGGED.
+	 */
+	public function record_decision( Subject $subject, $owner_id ) {
+		$owner_id = (int) $owner_id;
+		if ( $subject->is_guest() || ! $subject->tutor_available || $owner_id <= 0 ) {
+			return self::DENY;
+		}
+
+		$own = $owner_id === $subject->user_id;
+
+		if ( $own && $subject->is_enrolled ) {
+			return self::ALLOW;
+		}
+		if ( $subject->is_instructor ) {
+			return self::ALLOW;
+		}
+		if ( $subject->is_admin && $subject->can_view_private ) {
+			return $own ? self::ALLOW : self::ALLOW_LOGGED;
+		}
+		return self::DENY;
+	}
+
+	/**
+	 * Role label keys for display, e.g. array( 'admin', 'instructor' ).
+	 *
+	 * @param Subject $subject Subject.
+	 * @return string[]
+	 */
+	public function roles( Subject $subject ) {
+		$roles = array();
+		if ( $subject->is_admin ) {
+			$roles[] = 'admin';
+		}
+		if ( $subject->is_instructor ) {
+			$roles[] = 'instructor';
+		}
+		if ( $subject->is_enrolled ) {
+			$roles[] = 'learner';
+		}
+		return $roles;
+	}
+}

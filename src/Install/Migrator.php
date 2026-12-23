@@ -1,0 +1,135 @@
+<?php
+/**
+ * Runs numbered database migrations when tq_db_version is behind.
+ *
+ * Called on every load (Update Now skips the activation hook) and on activation.
+ * A lock stops two requests from running it together; every migration can run
+ * twice without changing anything.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Install;
+
+use Tangnest\ThinkingQuest\Install\Migrations\Migration001CreateTables;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration003Capabilities;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Migrator {
+
+	const OPTION   = 'tq_db_version';
+	const LOCK     = 'tq_migration_lock';
+	const LOCK_TTL = 300;
+
+	/**
+	 * Numbered migrations, in order.
+	 *
+	 * @return array<int, string>
+	 */
+	public static function migrations() {
+		return array(
+			1 => Migration001CreateTables::class,
+			2 => Migration002Seed::class,
+			3 => Migration003Capabilities::class,
+		);
+	}
+
+	/**
+	 * @return int
+	 */
+	public static function target_version() {
+		return (int) max( array_keys( self::migrations() ) );
+	}
+
+	/**
+	 * Runs the missing migrations. Returns true when the database is up to date.
+	 *
+	 * @return bool
+	 */
+	public function maybe_migrate() {
+		if ( (int) get_option( self::OPTION, 0 ) >= self::target_version() ) {
+			return true;
+		}
+
+		if ( ! $this->acquire_lock() ) {
+			return false; // Another request is migrating.
+		}
+
+		try {
+			// Read the stored version again from the database, not the option cache.
+			$current = $this->stored_version();
+			foreach ( self::migrations() as $number => $class ) {
+				if ( $number <= $current ) {
+					continue;
+				}
+				$migration = new $class();
+				$migration->up();
+				update_option( self::OPTION, $number, true );
+				$current = $number;
+			}
+			return true;
+		} catch ( \Throwable $e ) {
+			error_log( '[Tangnest Thinking Quest] Migration failed: ' . $e->getMessage() ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+			return false;
+		} finally {
+			$this->release_lock();
+		}
+	}
+
+	/**
+	 * @return int
+	 */
+	private function stored_version() {
+		global $wpdb;
+		$value = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::OPTION ) );
+		return (int) $value;
+	}
+
+	/**
+	 * Atomic lock: INSERT IGNORE on the unique option_name succeeds for one request only.
+	 * (add_option() is not usable here: it uses INSERT ... ON DUPLICATE KEY UPDATE.)
+	 *
+	 * @return bool
+	 */
+	private function acquire_lock() {
+		global $wpdb;
+
+		if ( $this->insert_lock() ) {
+			return true;
+		}
+
+		$since = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", self::LOCK ) );
+		if ( null !== $since && ( time() - (int) $since ) > self::LOCK_TTL ) {
+			// Stale lock left by a request that died: remove exactly that row, then try once more.
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", self::LOCK, $since ) );
+			return $this->insert_lock();
+		}
+
+		return false;
+	}
+
+	/**
+	 * @return bool
+	 */
+	private function insert_lock() {
+		global $wpdb;
+		$wpdb->query(
+			$wpdb->prepare(
+				"INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')",
+				self::LOCK,
+				(string) time()
+			)
+		);
+		return 1 === (int) $wpdb->rows_affected;
+	}
+
+	private function release_lock() {
+		global $wpdb;
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s", self::LOCK ) );
+		wp_cache_delete( self::LOCK, 'options' );
+	}
+}

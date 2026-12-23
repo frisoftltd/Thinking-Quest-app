@@ -1,0 +1,138 @@
+<?php
+/**
+ * Chapters and their Tutor LMS mapping.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Data;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class ChapterRepository {
+
+	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from Tables.
+
+	/**
+	 * @param int $id Chapter id.
+	 * @return array|null
+	 */
+	public function find( $id ) {
+		global $wpdb;
+		$table = Tables::chapters();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", (int) $id ), ARRAY_A );
+		return $row ? $this->normalise( $row ) : null;
+	}
+
+	/**
+	 * @param string $programme_slug Programme slug.
+	 * @param string $chapter_slug   Chapter slug.
+	 * @return array|null
+	 */
+	public function find_by_slug( $programme_slug, $chapter_slug ) {
+		global $wpdb;
+		$chapters   = Tables::chapters();
+		$programmes = Tables::programmes();
+		$row        = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT c.* FROM {$chapters} c INNER JOIN {$programmes} p ON p.id = c.programme_id WHERE p.slug = %s AND c.slug = %s",
+				(string) $programme_slug,
+				(string) $chapter_slug
+			),
+			ARRAY_A
+		);
+		return $row ? $this->normalise( $row ) : null;
+	}
+
+	/**
+	 * @param int $lesson_id Tutor lesson id.
+	 * @return array|null
+	 */
+	public function find_by_lesson( $lesson_id ) {
+		global $wpdb;
+		if ( (int) $lesson_id <= 0 ) {
+			return null;
+		}
+		$table = Tables::chapters();
+		$row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE tutor_lesson_id = %d", (int) $lesson_id ), ARRAY_A );
+		return $row ? $this->normalise( $row ) : null;
+	}
+
+	/**
+	 * Mapped chapters of a Tutor course.
+	 *
+	 * @param int $course_id Tutor course id.
+	 * @return array[]
+	 */
+	public function find_mapped_by_course( $course_id ) {
+		global $wpdb;
+		if ( (int) $course_id <= 0 ) {
+			return array();
+		}
+		$table = Tables::chapters();
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare( "SELECT * FROM {$table} WHERE tutor_course_id = %d AND tutor_lesson_id IS NOT NULL", (int) $course_id ),
+			ARRAY_A
+		);
+		return array_map( array( $this, 'normalise' ), (array) $rows );
+	}
+
+	/**
+	 * @return array[]
+	 */
+	public function all() {
+		global $wpdb;
+		$table = Tables::chapters();
+		$rows  = $wpdb->get_results( "SELECT * FROM {$table} ORDER BY programme_id, position, id", ARRAY_A );
+		return array_map( array( $this, 'normalise' ), (array) $rows );
+	}
+
+	/**
+	 * Sets or clears the mapping. Returns false on a database error (for example a duplicate lesson).
+	 *
+	 * @param int      $id        Chapter id.
+	 * @param int|null $course_id Tutor course id, or null to clear.
+	 * @param int|null $lesson_id Tutor lesson id, or null to clear.
+	 * @return bool
+	 */
+	public function set_mapping( $id, $course_id, $lesson_id ) {
+		global $wpdb;
+		$result = $wpdb->update(
+			Tables::chapters(),
+			array(
+				'tutor_course_id' => null === $course_id ? null : (int) $course_id,
+				'tutor_lesson_id' => null === $lesson_id ? null : (int) $lesson_id,
+			),
+			array( 'id' => (int) $id ),
+			array( '%d', '%d' ),
+			array( '%d' )
+		);
+		return false !== $result;
+	}
+
+	/**
+	 * @param array $row Database row.
+	 * @return array
+	 */
+	private function normalise( $row ) {
+		return array(
+			'id'              => (int) $row['id'],
+			'programme_id'    => (int) $row['programme_id'],
+			'slug'            => (string) $row['slug'],
+			'position'        => (int) $row['position'],
+			'title'           => (string) $row['title'],
+			'tutor_course_id' => null === $row['tutor_course_id'] ? 0 : (int) $row['tutor_course_id'],
+			'tutor_lesson_id' => null === $row['tutor_lesson_id'] ? 0 : (int) $row['tutor_lesson_id'],
+		);
+	}
+
+	/**
+	 * @param array $chapter Normalised chapter.
+	 * @return bool
+	 */
+	public static function is_mapped( $chapter ) {
+		return ! empty( $chapter['tutor_course_id'] ) && ! empty( $chapter['tutor_lesson_id'] );
+	}
+}

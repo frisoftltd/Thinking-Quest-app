@@ -53,3 +53,17 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | Version | Date       | Notes                                       |
 |---------|------------|---------------------------------------------|
 | 0.1.0   | 2026-12-22 | First release: minimal plugin with GitHub updater. |
+| 0.1.1   | 2026-12-22 | Updater test release; workflow uses actions/checkout@v5. |
+| 0.2.0   | 2026-12-23 | Phase 1: database and migrations, Tutor LMS adapter, Chapter 1 course mapping, permissions and access checks, REST API, completion guard, test panel. |
+
+## Database migrations
+
+The plugin stores its schema number in the option `tq_db_version`. On every load (Update Now does
+not run the activation hook) and on activation, `src/Install/Migrator.php` runs the numbered
+migrations that are missing, under a lock. Every migration can run twice without changing anything.
+Add a new migration as the next number in `Migrator::migrations()`; never edit a released one.
+
+## Rolling back
+
+Install the previous release zip (Plugins → Add New → Upload Plugin → Replace current with uploaded).
+Tables and options added by a newer version stay in the database and are ignored by the older one.

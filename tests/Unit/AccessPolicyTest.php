@@ -1,0 +1,114 @@
+<?php
+/**
+ * Plain PHP unit test for AccessPolicy. No WordPress needed.
+ *
+ * Run: php tests/Unit/AccessPolicyTest.php
+ * Exits with code 1 when any check fails.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+// The plugin files exit without ABSPATH; define it for the test only.
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
+
+require dirname( __DIR__, 2 ) . '/src/Access/Subject.php';
+require dirname( __DIR__, 2 ) . '/src/Access/AccessPolicy.php';
+
+use Tangnest\ThinkingQuest\Access\AccessPolicy;
+use Tangnest\ThinkingQuest\Access\Subject;
+
+$policy   = new AccessPolicy();
+$failures = 0;
+$checks   = 0;
+
+/**
+ * @param string $name     Check name.
+ * @param mixed  $expected Expected value.
+ * @param mixed  $actual   Actual value.
+ */
+function tq_check( $name, $expected, $actual ) {
+	global $failures, $checks;
+	$checks++;
+	if ( $expected === $actual ) {
+		echo 'PASS  ' . $name . PHP_EOL;
+		return;
+	}
+	$failures++;
+	echo 'FAIL  ' . $name . ' (expected ' . var_export( $expected, true ) . ', got ' . var_export( $actual, true ) . ')' . PHP_EOL;
+}
+
+// Subject( user_id, is_admin, can_view_private, is_enrolled, is_instructor, tutor_available ).
+$me    = 10;
+$other = 20;
+
+$guest        = new Subject( 0, false, false, false, false, true );
+$not_enrolled = new Subject( $me, false, false, false, false, true );
+$learner      = new Subject( $me, false, false, true, false, true );
+$instructor   = new Subject( $me, false, false, false, true, true );
+$unrelated    = new Subject( $me, false, false, false, false, true ); // Instructor of another course: no flags here.
+$admin        = new Subject( $me, true, false, false, false, true );
+$admin_priv   = new Subject( $me, true, true, false, false, true );
+$admin_instr  = new Subject( $me, true, false, false, true, true );
+$admin_learn  = new Subject( $me, true, false, true, false, true );
+$priv_only    = new Subject( $me, false, true, false, false, true ); // Capability without admin role.
+$no_tutor_l   = new Subject( $me, false, false, true, false, false );
+$no_tutor_a   = new Subject( $me, true, true, false, false, false );
+
+echo '--- Guest' . PHP_EOL;
+tq_check( 'guest: chapter (mapped)', false, $policy->can_view_chapter( $guest, true ) );
+tq_check( 'guest: any record', AccessPolicy::DENY, $policy->record_decision( $guest, $other ) );
+tq_check( 'guest: mapping', false, $policy->can_manage_mapping( $guest ) );
+
+echo '--- Not enrolled' . PHP_EOL;
+tq_check( 'not enrolled: chapter', false, $policy->can_view_chapter( $not_enrolled, true ) );
+tq_check( 'not enrolled: own record', AccessPolicy::DENY, $policy->record_decision( $not_enrolled, $me ) );
+tq_check( 'not enrolled: other record', AccessPolicy::DENY, $policy->record_decision( $not_enrolled, $other ) );
+
+echo '--- Enrolled learner' . PHP_EOL;
+tq_check( 'learner: chapter (mapped)', true, $policy->can_view_chapter( $learner, true ) );
+tq_check( 'learner: chapter (unmapped)', false, $policy->can_view_chapter( $learner, false ) );
+tq_check( 'learner: own record', AccessPolicy::ALLOW, $policy->record_decision( $learner, $me ) );
+tq_check( 'learner: other record', AccessPolicy::DENY, $policy->record_decision( $learner, $other ) );
+tq_check( 'learner: mapping', false, $policy->can_manage_mapping( $learner ) );
+
+echo '--- Course instructor' . PHP_EOL;
+tq_check( 'instructor: chapter (mapped)', true, $policy->can_view_chapter( $instructor, true ) );
+tq_check( 'instructor: chapter (unmapped)', false, $policy->can_view_chapter( $instructor, false ) );
+tq_check( 'instructor: learner record in course', AccessPolicy::ALLOW, $policy->record_decision( $instructor, $other ) );
+tq_check( 'instructor: mapping', false, $policy->can_manage_mapping( $instructor ) );
+
+echo '--- Unrelated instructor' . PHP_EOL;
+tq_check( 'unrelated instructor: chapter', false, $policy->can_view_chapter( $unrelated, true ) );
+tq_check( 'unrelated instructor: record', AccessPolicy::DENY, $policy->record_decision( $unrelated, $other ) );
+
+echo '--- Administrator' . PHP_EOL;
+tq_check( 'admin: chapter (mapped)', true, $policy->can_view_chapter( $admin, true ) );
+tq_check( 'admin: chapter (unmapped)', true, $policy->can_view_chapter( $admin, false ) );
+tq_check( 'admin: mapping', true, $policy->can_manage_mapping( $admin ) );
+tq_check( 'admin without private cap: other record', AccessPolicy::DENY, $policy->record_decision( $admin, $other ) );
+tq_check( 'admin with private cap: other record is logged', AccessPolicy::ALLOW_LOGGED, $policy->record_decision( $admin_priv, $other ) );
+tq_check( 'admin with private cap: own record not logged', AccessPolicy::ALLOW, $policy->record_decision( $admin_priv, $me ) );
+
+echo '--- Administrator who is also course instructor / learner' . PHP_EOL;
+tq_check( 'admin+instructor: learner record (instructor right, not logged)', AccessPolicy::ALLOW, $policy->record_decision( $admin_instr, $other ) );
+tq_check( 'admin+learner: own record', AccessPolicy::ALLOW, $policy->record_decision( $admin_learn, $me ) );
+tq_check( 'admin+learner: other record without private cap', AccessPolicy::DENY, $policy->record_decision( $admin_learn, $other ) );
+
+echo '--- Private capability without administrator' . PHP_EOL;
+tq_check( 'private cap only: other record', AccessPolicy::DENY, $policy->record_decision( $priv_only, $other ) );
+tq_check( 'private cap only: chapter', false, $policy->can_view_chapter( $priv_only, true ) );
+
+echo '--- Tutor LMS missing or older than 4.0' . PHP_EOL;
+tq_check( 'no tutor: learner chapter', false, $policy->can_view_chapter( $no_tutor_l, true ) );
+tq_check( 'no tutor: learner own record', AccessPolicy::DENY, $policy->record_decision( $no_tutor_l, $me ) );
+tq_check( 'no tutor: admin chapter', false, $policy->can_view_chapter( $no_tutor_a, true ) );
+tq_check( 'no tutor: admin with private cap, other record', AccessPolicy::DENY, $policy->record_decision( $no_tutor_a, $other ) );
+
+echo '--- Invalid input' . PHP_EOL;
+tq_check( 'record with owner 0', AccessPolicy::DENY, $policy->record_decision( $admin_priv, 0 ) );
+tq_check( 'roles label keys for admin+instructor', array( 'admin', 'instructor' ), $policy->roles( $admin_instr ) );
+
+echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
+exit( $failures > 0 ? 1 : 0 );

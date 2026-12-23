@@ -1,0 +1,68 @@
+<?php
+/**
+ * Wires the plugin together.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest;
+
+use Tangnest\ThinkingQuest\Access\AccessPolicy;
+use Tangnest\ThinkingQuest\Access\AccessService;
+use Tangnest\ThinkingQuest\Admin\SettingsPage;
+use Tangnest\ThinkingQuest\Data\AuditLog;
+use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ProgressRepository;
+use Tangnest\ThinkingQuest\Domain\MappingService;
+use Tangnest\ThinkingQuest\Frontend\ChapterShortcode;
+use Tangnest\ThinkingQuest\Install\Migrator;
+use Tangnest\ThinkingQuest\Integration\CompletionGuard;
+use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+use Tangnest\ThinkingQuest\Rest\RestController;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class Plugin {
+
+	/** @var bool */
+	private static $booted = false;
+
+	/**
+	 * Activation hook: create or update the database.
+	 */
+	public static function activate() {
+		( new Migrator() )->maybe_migrate();
+	}
+
+	/**
+	 * Runs on plugins_loaded, on every request.
+	 */
+	public static function boot() {
+		if ( self::$booted ) {
+			return;
+		}
+		self::$booted = true;
+
+		load_plugin_textdomain( 'tangnest-thinking-quest', false, dirname( TQ_PLUGIN_BASENAME ) . '/languages' );
+
+		// Update Now does not run the activation hook, so compare the schema version on load.
+		( new Migrator() )->maybe_migrate();
+
+		$adapter  = new TutorAdapter();
+		$chapters = new ChapterRepository();
+		$progress = new ProgressRepository();
+		$audit    = new AuditLog();
+		$access   = new AccessService( $adapter, new AccessPolicy(), $audit );
+		$mapping  = new MappingService( $adapter, $chapters, $audit );
+
+		( new CompletionGuard( $adapter, $chapters, $audit ) )->register();
+		( new ChapterShortcode( $adapter, $chapters, $progress, $access ) )->register();
+		( new RestController( $adapter, $chapters, $progress, $access, $mapping ) )->register();
+
+		if ( is_admin() ) {
+			( new SettingsPage( $adapter, $chapters, $audit, $mapping ) )->register();
+		}
+	}
+}

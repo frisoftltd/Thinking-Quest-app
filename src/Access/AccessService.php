@@ -1,0 +1,116 @@
+<?php
+/**
+ * WordPress side of access control: builds a Subject from the session (never from the
+ * request), checks enrolment again on every call, asks AccessPolicy and logs private views.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Access;
+
+use Tangnest\ThinkingQuest\Data\AuditLog;
+use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class AccessService {
+
+	/** @var TutorAdapter */
+	private $adapter;
+
+	/** @var AccessPolicy */
+	private $policy;
+
+	/** @var AuditLog */
+	private $audit;
+
+	public function __construct( TutorAdapter $adapter, AccessPolicy $policy, AuditLog $audit ) {
+		$this->adapter = $adapter;
+		$this->policy  = $policy;
+		$this->audit   = $audit;
+	}
+
+	/**
+	 * Subject for the logged-in user and one course.
+	 *
+	 * @param int $course_id Course id (0 = no course).
+	 * @return Subject
+	 */
+	public function subject_for_course( $course_id ) {
+		$user_id = (int) get_current_user_id();
+		if ( $user_id <= 0 ) {
+			return new Subject( 0, false, false, false, false, $this->adapter->is_available() );
+		}
+		return new Subject(
+			$user_id,
+			Capabilities::can_manage( $user_id ),
+			Capabilities::has_private_access( $user_id ),
+			$this->adapter->is_enrolled( $course_id, $user_id ),
+			$this->adapter->is_course_instructor( $user_id, $course_id ),
+			$this->adapter->is_available()
+		);
+	}
+
+	/**
+	 * Subject for a chapter: always against the chapter's mapped course.
+	 *
+	 * @param array $chapter Chapter.
+	 * @return Subject
+	 */
+	public function subject_for_chapter( $chapter ) {
+		return $this->subject_for_course( ChapterRepository::is_mapped( $chapter ) ? (int) $chapter['tutor_course_id'] : 0 );
+	}
+
+	/**
+	 * @param array $chapter Chapter.
+	 * @return bool
+	 */
+	public function can_view_chapter( $chapter ) {
+		return $this->policy->can_view_chapter( $this->subject_for_chapter( $chapter ), ChapterRepository::is_mapped( $chapter ) );
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function can_manage_mapping() {
+		return $this->policy->can_manage_mapping( $this->subject_for_course( 0 ) );
+	}
+
+	/**
+	 * Checks a record and logs an administrator's view of someone else's record.
+	 * Call once per request per record.
+	 *
+	 * @param array $record Progress record.
+	 * @return bool
+	 */
+	public function can_view_record( $record ) {
+		$subject  = $this->subject_for_course( (int) $record['course_id'] );
+		$decision = $this->policy->record_decision( $subject, (int) $record['user_id'] );
+		if ( AccessPolicy::ALLOW_LOGGED === $decision ) {
+			$this->audit->log( $subject->user_id, 'private_record_viewed', 'progress', (int) $record['id'] );
+		}
+		return AccessPolicy::DENY !== $decision;
+	}
+
+	/**
+	 * Translated role label, e.g. "Administrator, Course instructor".
+	 *
+	 * @param Subject $subject Subject.
+	 * @return string
+	 */
+	public function role_label( Subject $subject ) {
+		$labels = array(
+			'admin'      => __( 'Administrator', 'tangnest-thinking-quest' ),
+			'instructor' => __( 'Course instructor', 'tangnest-thinking-quest' ),
+			'learner'    => __( 'Learner', 'tangnest-thinking-quest' ),
+		);
+		$out = array();
+		foreach ( $this->policy->roles( $subject ) as $key ) {
+			$out[] = $labels[ $key ];
+		}
+		return implode( ', ', $out );
+	}
+}

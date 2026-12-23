@@ -1,0 +1,464 @@
+<?php
+/**
+ * Admin menu "Thinking Quest" (tq_manage): Chapter 1 mapping, private-records access,
+ * test panel switch, environment versions and the latest audit entries.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Admin;
+
+use Tangnest\ThinkingQuest\Access\Capabilities;
+use Tangnest\ThinkingQuest\Data\AuditLog;
+use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Domain\MappingService;
+use Tangnest\ThinkingQuest\Install\Migrator;
+use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+use Tangnest\ThinkingQuest\Settings;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class SettingsPage {
+
+	const SLUG = 'tangnest-thinking-quest';
+
+	/** @var TutorAdapter */
+	private $adapter;
+
+	/** @var ChapterRepository */
+	private $chapters;
+
+	/** @var AuditLog */
+	private $audit;
+
+	/** @var MappingService */
+	private $mapping;
+
+	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, AuditLog $audit, MappingService $mapping ) {
+		$this->adapter  = $adapter;
+		$this->chapters = $chapters;
+		$this->audit    = $audit;
+		$this->mapping  = $mapping;
+	}
+
+	public function register() {
+		add_action( 'admin_menu', array( $this, 'menu' ) );
+		add_action( 'admin_notices', array( $this, 'tutor_notice' ) );
+		add_action( 'admin_post_tq_save_mapping', array( $this, 'handle_save_mapping' ) );
+		add_action( 'admin_post_tq_remove_mapping', array( $this, 'handle_remove_mapping' ) );
+		add_action( 'admin_post_tq_save_settings', array( $this, 'handle_save_settings' ) );
+		add_action( 'admin_post_tq_grant_private', array( $this, 'handle_grant_private' ) );
+		add_action( 'admin_post_tq_revoke_private', array( $this, 'handle_revoke_private' ) );
+	}
+
+	public function menu() {
+		add_menu_page(
+			__( 'Thinking Quest', 'tangnest-thinking-quest' ),
+			__( 'Thinking Quest', 'tangnest-thinking-quest' ),
+			Capabilities::MANAGE,
+			self::SLUG,
+			array( $this, 'render' ),
+			'dashicons-lightbulb',
+			58
+		);
+	}
+
+	/**
+	 * Clear notice for administrators when Tutor LMS is missing or too old.
+	 */
+	public function tutor_notice() {
+		if ( $this->adapter->is_available() ) {
+			return;
+		}
+		if ( ! current_user_can( Capabilities::MANAGE ) && ! current_user_can( 'activate_plugins' ) ) {
+			return;
+		}
+		$version = $this->adapter->version();
+		if ( '' === $version ) {
+			$message = __( 'Tangnest Thinking Quest needs Tutor LMS 4.0 or newer. Tutor LMS is not active, so all chapters are closed.', 'tangnest-thinking-quest' );
+		} else {
+			/* translators: %s: installed Tutor LMS version. */
+			$message = sprintf( __( 'Tangnest Thinking Quest needs Tutor LMS 4.0 or newer (found %s). All chapters are closed until Tutor LMS is updated.', 'tangnest-thinking-quest' ), $version );
+		}
+		printf( '<div class="notice notice-error"><p>%s</p></div>', esc_html( $message ) );
+	}
+
+	/* ------------------------------------------------------------------
+	 * Screen
+	 * ------------------------------------------------------------------ */
+
+	public function render() {
+		if ( ! current_user_can( Capabilities::MANAGE ) ) {
+			wp_die( esc_html__( 'You are not allowed to open this page.', 'tangnest-thinking-quest' ), 403 );
+		}
+
+		$chapter = $this->first_chapter();
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Thinking Quest', 'tangnest-thinking-quest' ); ?></h1>
+			<?php $this->result_notice(); ?>
+
+			<?php if ( ! $chapter ) : ?>
+				<div class="notice notice-error inline"><p><?php esc_html_e( 'Chapter 1 was not found. The database setup may not have finished; reload this page.', 'tangnest-thinking-quest' ); ?></p></div>
+			<?php else : ?>
+				<?php $this->render_mapping( $chapter ); ?>
+			<?php endif; ?>
+
+			<?php $this->render_settings(); ?>
+			<?php $this->render_private_access(); ?>
+			<?php $this->render_environment(); ?>
+			<?php $this->render_audit(); ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * @return array|null
+	 */
+	private function first_chapter() {
+		$all = $this->chapters->all();
+		return $all ? $all[0] : null;
+	}
+
+	/**
+	 * @param array $chapter Chapter.
+	 */
+	private function render_mapping( $chapter ) {
+		$available = $this->adapter->is_available();
+		$courses   = $this->adapter->courses();
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only course picker.
+		$picked = isset( $_GET['tq_course'] ) ? absint( wp_unslash( $_GET['tq_course'] ) ) : $chapter['tutor_course_id'];
+		$lessons = $picked ? $this->adapter->lessons_of_course( $picked ) : array();
+		?>
+		<h2>
+			<?php
+			/* translators: %s: chapter title. */
+			printf( esc_html__( 'Chapter 1 mapping: %s', 'tangnest-thinking-quest' ), esc_html( $chapter['title'] ) );
+			?>
+		</h2>
+
+		<p>
+			<?php if ( ChapterRepository::is_mapped( $chapter ) ) : ?>
+				<?php
+				printf(
+					/* translators: 1: course title, 2: course id, 3: lesson title, 4: lesson id. */
+					esc_html__( 'Mapped to course "%1$s" (#%2$d), lesson "%3$s" (#%4$d).', 'tangnest-thinking-quest' ),
+					esc_html( get_the_title( $chapter['tutor_course_id'] ) ),
+					(int) $chapter['tutor_course_id'],
+					esc_html( get_the_title( $chapter['tutor_lesson_id'] ) ),
+					(int) $chapter['tutor_lesson_id']
+				);
+				?>
+			<?php else : ?>
+				<?php esc_html_e( 'Not mapped. Until it is mapped, only administrators can open the chapter.', 'tangnest-thinking-quest' ); ?>
+			<?php endif; ?>
+		</p>
+
+		<?php if ( ChapterRepository::is_mapped( $chapter ) ) : ?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="tq_remove_mapping">
+				<input type="hidden" name="chapter_id" value="<?php echo esc_attr( (string) $chapter['id'] ); ?>">
+				<?php wp_nonce_field( 'tq_remove_mapping' ); ?>
+				<?php submit_button( __( 'Remove mapping', 'tangnest-thinking-quest' ), 'delete', 'submit', false ); ?>
+			</form>
+		<?php endif; ?>
+
+		<?php if ( ! $available ) : ?>
+			<p><em><?php esc_html_e( 'Tutor LMS 4.0 or newer is needed to choose a course and lesson.', 'tangnest-thinking-quest' ); ?></em></p>
+			<?php return; ?>
+		<?php endif; ?>
+
+		<h3><?php esc_html_e( 'Step 1: choose a course', 'tangnest-thinking-quest' ); ?></h3>
+		<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+			<input type="hidden" name="page" value="<?php echo esc_attr( self::SLUG ); ?>">
+			<select name="tq_course">
+				<option value="0"><?php esc_html_e( '— Choose a course —', 'tangnest-thinking-quest' ); ?></option>
+				<?php foreach ( $courses as $id => $title ) : ?>
+					<option value="<?php echo esc_attr( (string) $id ); ?>" <?php selected( $picked, $id ); ?>><?php echo esc_html( $title . ' (#' . $id . ')' ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<?php submit_button( __( 'Show lessons', 'tangnest-thinking-quest' ), 'secondary', '', false ); ?>
+		</form>
+
+		<?php if ( $picked ) : ?>
+			<h3><?php esc_html_e( 'Step 2: choose a lesson of that course', 'tangnest-thinking-quest' ); ?></h3>
+			<?php if ( ! $lessons ) : ?>
+				<p><?php esc_html_e( 'This course has no lessons.', 'tangnest-thinking-quest' ); ?></p>
+			<?php else : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="tq_save_mapping">
+					<input type="hidden" name="chapter_id" value="<?php echo esc_attr( (string) $chapter['id'] ); ?>">
+					<input type="hidden" name="course_id" value="<?php echo esc_attr( (string) $picked ); ?>">
+					<?php wp_nonce_field( 'tq_save_mapping' ); ?>
+					<select name="lesson_id">
+						<?php foreach ( $lessons as $id => $title ) : ?>
+							<option value="<?php echo esc_attr( (string) $id ); ?>" <?php selected( $chapter['tutor_lesson_id'], $id ); ?>><?php echo esc_html( $title . ' (#' . $id . ')' ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<?php submit_button( __( 'Save mapping', 'tangnest-thinking-quest' ), 'primary', 'submit', false ); ?>
+				</form>
+			<?php endif; ?>
+		<?php endif; ?>
+		<?php
+	}
+
+	private function render_settings() {
+		?>
+		<h2><?php esc_html_e( 'Testing', 'tangnest-thinking-quest' ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="tq_save_settings">
+			<?php wp_nonce_field( 'tq_save_settings' ); ?>
+			<label>
+				<input type="checkbox" name="show_test_panel" value="1" <?php checked( Settings::show_test_panel() ); ?>>
+				<?php esc_html_e( 'Show Phase 1 test panel', 'tangnest-thinking-quest' ); ?>
+			</label>
+			<p class="description"><?php esc_html_e( 'Shown on the chapter page to users who are allowed in. Keep it off on a live site.', 'tangnest-thinking-quest' ); ?></p>
+			<?php submit_button( __( 'Save', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
+		</form>
+		<?php
+	}
+
+	private function render_private_access() {
+		$holders = Capabilities::private_access_holders();
+		?>
+		<h2><?php esc_html_e( 'Access to private learner records', 'tangnest-thinking-quest' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Administrators see other people\'s progress records only with this permission. Every grant, removal and record view is logged.', 'tangnest-thinking-quest' ); ?></p>
+		<?php if ( ! $holders ) : ?>
+			<p><?php esc_html_e( 'Nobody has this permission.', 'tangnest-thinking-quest' ); ?></p>
+		<?php else : ?>
+			<table class="widefat striped" style="max-width:640px">
+				<tbody>
+				<?php foreach ( $holders as $user ) : ?>
+					<tr>
+						<td><?php echo esc_html( $user->display_name . ' (' . $user->user_login . ', #' . $user->ID . ')' ); ?></td>
+						<td>
+							<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+								<input type="hidden" name="action" value="tq_revoke_private">
+								<input type="hidden" name="user_id" value="<?php echo esc_attr( (string) $user->ID ); ?>">
+								<?php wp_nonce_field( 'tq_revoke_private' ); ?>
+								<?php submit_button( __( 'Remove', 'tangnest-thinking-quest' ), 'delete small', 'submit', false ); ?>
+							</form>
+						</td>
+					</tr>
+				<?php endforeach; ?>
+				</tbody>
+			</table>
+		<?php endif; ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:1em">
+			<input type="hidden" name="action" value="tq_grant_private">
+			<?php wp_nonce_field( 'tq_grant_private' ); ?>
+			<label>
+				<?php esc_html_e( 'Username, email or user ID', 'tangnest-thinking-quest' ); ?>
+				<input type="text" name="user" class="regular-text" required>
+			</label>
+			<?php submit_button( __( 'Grant', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
+		</form>
+		<?php
+	}
+
+	private function render_environment() {
+		global $wpdb;
+		$db_server = method_exists( $wpdb, 'db_server_info' ) ? (string) $wpdb->db_server_info() : '';
+		$lines     = array(
+			'Tangnest Thinking Quest: ' . TQ_VERSION . ' (database schema ' . (int) get_option( Migrator::OPTION, 0 ) . '/' . Migrator::target_version() . ')',
+			'WordPress: ' . get_bloginfo( 'version' ),
+			'PHP: ' . PHP_VERSION,
+			'Database: ' . ( '' !== $db_server ? $db_server : (string) $wpdb->db_version() ),
+			'Tutor LMS: ' . ( '' !== $this->adapter->version() ? $this->adapter->version() : 'not active' ),
+			'Tutor LMS Pro: ' . ( '' !== $this->adapter->pro_version() ? $this->adapter->pro_version() : 'not active' ),
+			'Multisite: ' . ( is_multisite() ? 'yes' : 'no' ),
+		);
+		?>
+		<h2><?php esc_html_e( 'Environment', 'tangnest-thinking-quest' ); ?></h2>
+		<p class="description"><?php esc_html_e( 'Copy these lines into your report.', 'tangnest-thinking-quest' ); ?></p>
+		<textarea readonly rows="<?php echo esc_attr( (string) count( $lines ) ); ?>" class="large-text code" onclick="this.select()"><?php echo esc_textarea( implode( "\n", $lines ) ); ?></textarea>
+		<?php
+	}
+
+	private function render_audit() {
+		$rows = $this->audit->latest( 20 );
+		?>
+		<h2><?php esc_html_e( 'Latest log entries', 'tangnest-thinking-quest' ); ?></h2>
+		<?php if ( ! $rows ) : ?>
+			<p><?php esc_html_e( 'No entries yet.', 'tangnest-thinking-quest' ); ?></p>
+			<?php return; ?>
+		<?php endif; ?>
+		<table class="widefat striped">
+			<thead>
+				<tr>
+					<th><?php esc_html_e( 'Time (UTC)', 'tangnest-thinking-quest' ); ?></th>
+					<th><?php esc_html_e( 'User ID', 'tangnest-thinking-quest' ); ?></th>
+					<th><?php esc_html_e( 'Action', 'tangnest-thinking-quest' ); ?></th>
+					<th><?php esc_html_e( 'Object', 'tangnest-thinking-quest' ); ?></th>
+					<th><?php esc_html_e( 'Old', 'tangnest-thinking-quest' ); ?></th>
+					<th><?php esc_html_e( 'New', 'tangnest-thinking-quest' ); ?></th>
+				</tr>
+			</thead>
+			<tbody>
+			<?php foreach ( $rows as $row ) : ?>
+				<tr>
+					<td><?php echo esc_html( $row['created_at'] ); ?></td>
+					<td><?php echo esc_html( $row['actor_id'] ); ?></td>
+					<td><?php echo esc_html( $row['action'] ); ?></td>
+					<td><?php echo esc_html( $row['object_type'] . ' #' . $row['object_id'] ); ?></td>
+					<td><code><?php echo esc_html( (string) $row['old_value'] ); ?></code></td>
+					<td><code><?php echo esc_html( (string) $row['new_value'] ); ?></code></td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * Notice after a form was handled (status in the redirect URL, message from a short-lived transient).
+	 */
+	private function result_notice() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+		if ( empty( $_GET['tq_result'] ) ) {
+			return;
+		}
+		$key    = 'tq_admin_result_' . get_current_user_id();
+		$result = get_transient( $key );
+		delete_transient( $key );
+		if ( ! is_array( $result ) || empty( $result['message'] ) ) {
+			return;
+		}
+		$class = 'error' === $result['type'] ? 'notice-error' : 'notice-success';
+		printf( '<div class="notice %1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $class ), esc_html( $result['message'] ) );
+	}
+
+	/* ------------------------------------------------------------------
+	 * Form handlers (admin-post.php)
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * @param string $nonce_action Nonce action.
+	 */
+	private function guard( $nonce_action ) {
+		if ( ! current_user_can( Capabilities::MANAGE ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'tangnest-thinking-quest' ), 403 );
+		}
+		check_admin_referer( $nonce_action );
+	}
+
+	/**
+	 * @param string $type    success|error.
+	 * @param string $message Message.
+	 * @param array  $args    Extra query args.
+	 */
+	private function finish( $type, $message, $args = array() ) {
+		set_transient(
+			'tq_admin_result_' . get_current_user_id(),
+			array(
+				'type'    => $type,
+				'message' => $message,
+			),
+			5 * MINUTE_IN_SECONDS
+		);
+		$url = add_query_arg( array_merge( array( 'page' => self::SLUG, 'tq_result' => '1' ), $args ), admin_url( 'admin.php' ) );
+		wp_safe_redirect( $url );
+		exit;
+	}
+
+	public function handle_save_mapping() {
+		$this->guard( 'tq_save_mapping' );
+		$chapter_id = isset( $_POST['chapter_id'] ) ? absint( wp_unslash( $_POST['chapter_id'] ) ) : 0;
+		$course_id  = isset( $_POST['course_id'] ) ? absint( wp_unslash( $_POST['course_id'] ) ) : 0;
+		$lesson_id  = isset( $_POST['lesson_id'] ) ? absint( wp_unslash( $_POST['lesson_id'] ) ) : 0;
+
+		if ( 0 === $course_id || 0 === $lesson_id ) {
+			$this->finish( 'error', __( 'Choose a course and a lesson.', 'tangnest-thinking-quest' ), array( 'tq_course' => $course_id ) );
+		}
+
+		$result = $this->mapping->save( $chapter_id, $course_id, $lesson_id, get_current_user_id() );
+		if ( is_wp_error( $result ) ) {
+			$this->finish( 'error', $result->get_error_message(), array( 'tq_course' => $course_id ) );
+		}
+
+		$message = $result['changed']
+			? __( 'Mapping saved.', 'tangnest-thinking-quest' )
+			: __( 'Nothing changed: the chapter already had this mapping.', 'tangnest-thinking-quest' );
+		$message .= ' ' . sprintf(
+			/* translators: %d: number of learners. */
+			_n(
+				'%d learner had already completed this lesson before it was mapped; that mark was left as it is.',
+				'%d learners had already completed this lesson before it was mapped; their marks were left as they are.',
+				(int) $result['previous_completions'],
+				'tangnest-thinking-quest'
+			),
+			(int) $result['previous_completions']
+		);
+		$this->finish( 'success', $message );
+	}
+
+	public function handle_remove_mapping() {
+		$this->guard( 'tq_remove_mapping' );
+		$chapter_id = isset( $_POST['chapter_id'] ) ? absint( wp_unslash( $_POST['chapter_id'] ) ) : 0;
+		$result     = $this->mapping->save( $chapter_id, 0, 0, get_current_user_id() );
+		if ( is_wp_error( $result ) ) {
+			$this->finish( 'error', $result->get_error_message() );
+		}
+		$this->finish( 'success', __( 'Mapping removed.', 'tangnest-thinking-quest' ) );
+	}
+
+	public function handle_save_settings() {
+		$this->guard( 'tq_save_settings' );
+		$old = Settings::show_test_panel();
+		$new = ! empty( $_POST['show_test_panel'] );
+		if ( $old !== $new ) {
+			Settings::set_show_test_panel( $new );
+			$this->audit->log( get_current_user_id(), 'test_panel_changed', 'setting', 0, $old ? '1' : '0', $new ? '1' : '0' );
+		}
+		$this->finish( 'success', __( 'Settings saved.', 'tangnest-thinking-quest' ) );
+	}
+
+	public function handle_grant_private() {
+		$this->guard( 'tq_grant_private' );
+		$needle = isset( $_POST['user'] ) ? sanitize_text_field( wp_unslash( $_POST['user'] ) ) : '';
+		$user   = $this->find_user( $needle );
+		if ( ! $user ) {
+			$this->finish( 'error', __( 'No user found with that username, email or ID.', 'tangnest-thinking-quest' ) );
+		}
+		if ( is_multisite() && ! is_user_member_of_blog( $user->ID ) ) {
+			$this->finish( 'error', __( 'That user is not a member of this site.', 'tangnest-thinking-quest' ) );
+		}
+		if ( ! Capabilities::grant_private_access( $user->ID, get_current_user_id(), $this->audit ) ) {
+			$this->finish( 'error', __( 'That user already has this permission.', 'tangnest-thinking-quest' ) );
+		}
+		/* translators: %s: user display name. */
+		$this->finish( 'success', sprintf( __( 'Permission granted to %s.', 'tangnest-thinking-quest' ), $user->display_name ) );
+	}
+
+	public function handle_revoke_private() {
+		$this->guard( 'tq_revoke_private' );
+		$user_id = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
+		if ( ! Capabilities::revoke_private_access( $user_id, get_current_user_id(), $this->audit ) ) {
+			$this->finish( 'error', __( 'That user did not have this permission.', 'tangnest-thinking-quest' ) );
+		}
+		$this->finish( 'success', __( 'Permission removed.', 'tangnest-thinking-quest' ) );
+	}
+
+	/**
+	 * @param string $needle Username, email or ID.
+	 * @return \WP_User|null
+	 */
+	private function find_user( $needle ) {
+		if ( '' === $needle ) {
+			return null;
+		}
+		$user = false;
+		if ( ctype_digit( $needle ) ) {
+			$user = get_userdata( (int) $needle );
+		}
+		if ( ! $user && is_email( $needle ) ) {
+			$user = get_user_by( 'email', $needle );
+		}
+		if ( ! $user ) {
+			$user = get_user_by( 'login', $needle );
+		}
+		return $user instanceof \WP_User ? $user : null;
+	}
+}

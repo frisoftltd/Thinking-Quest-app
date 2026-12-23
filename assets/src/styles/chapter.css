@@ -1,0 +1,140 @@
+/* Tangnest Thinking Quest — Phase 1 chapter placeholder (V1.5 colours). */
+.tq-chapter {
+	--tq-navy: #132241;
+	--tq-turquoise: #06d5d9;
+	--tq-text: #ffffff;
+	box-sizing: border-box;
+	margin: 1.5em 0;
+	padding: 1.5em;
+	border-radius: 14px;
+	background: var(--tq-navy);
+	color: var(--tq-text);
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+.tq-chapter *,
+.tq-chapter *::before,
+.tq-chapter *::after {
+	box-sizing: inherit;
+}
+
+.tq-chapter--denied {
+	background: #f2f4f7;
+	color: var(--tq-navy);
+	border-left: 4px solid var(--tq-turquoise);
+}
+
+.tq-chapter--denied p {
+	margin: 0;
+}
+
+.tq-chapter__badge {
+	display: inline-block;
+	padding: 0.15em 0.7em;
+	border-radius: 999px;
+	background: var(--tq-turquoise);
+	color: var(--tq-navy);
+	font-size: 0.8em;
+	font-weight: 700;
+	letter-spacing: 0.03em;
+	text-transform: uppercase;
+}
+
+.tq-chapter__title {
+	margin: 0.5em 0 0.25em;
+	color: var(--tq-turquoise);
+	font-size: 1.6em;
+	line-height: 1.2;
+}
+
+.tq-chapter__who,
+.tq-chapter__record,
+.tq-chapter__placeholder,
+.tq-chapter__note {
+	margin: 0.4em 0;
+}
+
+.tq-chapter__record {
+	font-weight: 700;
+}
+
+.tq-chapter__note {
+	padding: 0.5em 0.75em;
+	border-radius: 8px;
+	background: rgba(6, 213, 217, 0.15);
+}
+
+.tq-chapter__placeholder {
+	opacity: 0.8;
+	font-style: italic;
+}
+
+/* Test panel */
+.tq-test-panel {
+	margin-top: 1.25em;
+	padding: 1em;
+	border: 1px dashed var(--tq-turquoise);
+	border-radius: 10px;
+}
+
+.tq-test-panel h3 {
+	margin: 0 0 0.25em;
+	color: var(--tq-turquoise);
+	font-size: 1.1em;
+}
+
+.tq-test-panel__hint,
+.tq-test-panel__muted {
+	opacity: 0.75;
+	font-size: 0.85em;
+}
+
+.tq-test-panel__row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	align-items: center;
+	margin: 0.5em 0;
+}
+
+.tq-test-panel button {
+	padding: 0.45em 0.9em;
+	border: 0;
+	border-radius: 8px;
+	background: var(--tq-turquoise);
+	color: var(--tq-navy);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.tq-test-panel button:disabled {
+	opacity: 0.45;
+	cursor: not-allowed;
+}
+
+.tq-test-panel input[type="number"] {
+	width: 7em;
+	margin-left: 0.4em;
+	padding: 0.3em;
+	border-radius: 6px;
+}
+
+.tq-test-panel__output {
+	margin: 0.75em 0 0;
+	padding-left: 1.25em;
+	font-family: monospace;
+	font-size: 0.9em;
+}
+
+.tq-test-panel__output li {
+	margin: 0.25em 0;
+}
+
+.tq-test-panel__output .tq-ok {
+	color: var(--tq-turquoise);
+}
+
+.tq-test-panel__output .tq-bad {
+	color: #ffb4b4;
+}
