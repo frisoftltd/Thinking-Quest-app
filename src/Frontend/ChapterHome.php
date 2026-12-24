@@ -546,9 +546,10 @@ final class ChapterHome {
 			'result'          => __( 'End position: (%1$s, %2$s), heading %3$s° clockwise from north. %4$s block(s).', 'tangnest-thinking-quest' ),
 			// Tool Vault.
 			'vaultBack'       => __( '← Activities', 'tangnest-thinking-quest' ),
-			'toolWhat'        => __( 'What it does', 'tangnest-thinking-quest' ),
-			'toolTry'         => __( 'Try it', 'tangnest-thinking-quest' ),
-			'toolWhy'         => __( 'Why it works', 'tangnest-thinking-quest' ),
+			/* translators: %s: chapter label, for example "Chapter 1". Shown in capitals. */
+			'vaultEyebrow'    => __( 'My Coding Tools · %s', 'tangnest-thinking-quest' ),
+			'toolTry'         => __( 'Try it:', 'tangnest-thinking-quest' ),
+			'toolWhy'         => __( 'Why?', 'tangnest-thinking-quest' ),
 		);
 	}
 }

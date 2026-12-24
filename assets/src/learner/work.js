@@ -876,7 +876,7 @@
 		this.screen.textContent = '';
 		// 0.3.5: an activity screen has the V1.5 header alone; the Tool Vault keeps the top bar.
 		var isActivity = key !== 'vault';
-		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : '');
+		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : (this.loaded ? ' tq-work--vault' : ''));
 		this.placeScreen();
 		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
@@ -1776,34 +1776,39 @@
 
 	/* ---------------- Tool Vault ---------------- */
 
+	/**
+	 * 0.3.7: an exact copy of the V1.5 Tool Vault: eyebrow and title without a card, then one white
+	 * card with the intro, the 3 tools side by side and the turquoise VEXcode VR button.
+	 */
 	App.prototype.renderVault = function () {
 		var t = this.t;
 		var v = this.content.tool_vault || {};
-		var inner = el('div', { className: 'tq-work__inner' });
-		inner.appendChild(this.navBar('vault', 'top'));
-		var title = el('h2', { id: 'tq-work-title', className: 'tq-work__title', tabindex: '-1' }, [
-			el('span', { className: 'tq-work__icon', 'aria-hidden': 'true', text: '🧰' }),
-			' ',
-			v.title || ''
-		]);
+		var bar = this.cfg.topbar || {};
+		var title = el('h2', { id: 'tq-work-title', className: 'tq-work__title tq-vault__title', tabindex: '-1', text: v.title || '' });
 		this.refs.title = title;
-		inner.appendChild(el('header', { className: 'tq-work__head' }, [
-			title,
-			el('p', { className: 'tq-work__goal', text: v.intro || '' }),
-			v.link ? el('p', { className: 'tq-work__links' }, this.externalLink(v.link.url, v.link.label)) : null
+		var head = el('div', { className: 'tq-vault__head' }, el('div', null, [
+			el('span', { className: 'tq-vault__eyebrow', text: bar.chapter ? fmt(t.vaultEyebrow, bar.chapter) : (v.title || '') }),
+			title
 		]));
-		inner.appendChild(el('ul', { className: 'tq-vault' }, (v.tools || []).map(function (tool) {
+		var tools = el('ul', { className: 'tq-vault' }, (v.tools || []).map(function (tool) {
 			return el('li', { className: 'tq-vault__tool' }, [
-				el('h3', { className: 'tq-work__h3' }, [el('span', { className: 'tq-work__icon', 'aria-hidden': 'true', text: tool.icon }), ' ', tool.name]),
-				el('dl', { className: 'tq-vault__facts' }, [
-					el('dt', { text: t.toolWhat }), el('dd', { text: tool.what }),
-					el('dt', { text: t.toolTry }), el('dd', { text: tool.try_it }),
-					el('dt', { text: t.toolWhy }), el('dd', { text: tool.why })
+				el('div', { className: 'tq-vault__icon', 'aria-hidden': 'true', text: tool.icon }),
+				el('h3', { className: 'tq-vault__name', text: tool.name }),
+				el('p', { className: 'tq-vault__what', text: tool.what }),
+				el('div', { className: 'tq-vault__example' }, [
+					el('b', { text: t.toolTry }), ' ' + (tool.try_it || ''),
+					el('br'),
+					el('b', { text: t.toolWhy }), ' ' + (tool.why || '')
 				])
 			]);
-		})));
-		inner.appendChild(this.navBar('vault', 'bottom'));
-		return inner;
+		}));
+		var link = v.link ? this.externalLink(v.link.url, v.link.label, 'tq-work__btn tq-vault__btn') : null;
+		var panel = el('div', { className: 'tq-vault__panel' }, [
+			el('p', { className: 'tq-vault__intro', text: v.intro || '' }),
+			tools,
+			link ? el('div', { className: 'tq-vault__actions' }, link) : null
+		]);
+		return el('div', { className: 'tq-work__inner tq-vault__inner' }, [head, panel]);
 	};
 
 	/* ---------------- Chapter home ---------------- */

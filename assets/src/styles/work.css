@@ -194,7 +194,7 @@
 }
 
 .tq-work.tq-work .tq-work__title:focus-visible {
-	outline: 3px solid var(--tq-teal);
+	outline: none; /* 0.3.7: titles get focus only from the code when a screen opens (as V1.5: no ring). */
 }
 
 .tq-work.tq-work .tq-work__goal {
@@ -526,32 +526,6 @@
 	font-weight: 700;
 }
 
-/* Tool Vault */
-.tq-work.tq-work .tq-vault {
-	display: grid;
-	gap: 16px;
-	margin-top: 20px;
-}
-
-.tq-work .tq-vault__tool {
-	padding: 22px 24px;
-	border: 2px solid var(--tq-line);
-	border-radius: 20px;
-	background: #ffffff;
-}
-
-.tq-work.tq-work .tq-vault__facts {
-	display: grid;
-	gap: 4px;
-}
-
-.tq-work.tq-work .tq-vault__facts dt {
-	margin-top: 8px;
-	color: var(--tq-teal);
-	font-size: 14px;
-	font-weight: 700;
-}
-
 /* Dialog (in-page, not the browser's confirm box) */
 .tq-work .tq-work__backdrop {
 	position: fixed;
@@ -594,8 +568,7 @@
 	}
 
 	.tq-work .tq-work__head,
-	.tq-work .tq-work__section,
-	.tq-work .tq-vault__tool {
+	.tq-work .tq-work__section {
 		padding: 18px 16px;
 		border-radius: 18px;
 	}
@@ -1378,5 +1351,166 @@
 		flex: 1 1 140px;
 		min-height: 44px;
 		padding: 9px 12px;
+	}
+}
+
+/* ==========================================================================
+ * 0.3.7: Tool Vault, an exact copy of V1.5's (values from V1.5's final CSS).
+ * Our Thinking Quest top bar stays above; the content is centred, at most 1140px.
+ * ========================================================================== */
+/* The background only: the top bar keeps its own fonts and sizes. */
+.tq-work.tq-work--vault {
+	background: linear-gradient(180deg, #f1faf9 0, #f7f9fd 400px, #f5f8fb 100%);
+}
+
+.tq-work.tq-work--vault .tq-vault__inner {
+	max-width: 1140px;
+	padding: 25px 18px 70px;
+	color: #20364f;
+	font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+	font-size: 16px;
+	line-height: normal;
+}
+
+/* V1.5 .sectionhead: eyebrow, then the title, no card. */
+.tq-work.tq-work--vault .tq-vault__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	margin: 28px 0 14px;
+}
+
+.tq-work.tq-work--vault .tq-vault__eyebrow {
+	color: #0c7988;
+	font-size: 12px;
+	font-weight: 950;
+	letter-spacing: 0.11em;
+	text-transform: uppercase;
+}
+
+.tq-work.tq-work--vault .tq-work__title.tq-vault__title {
+	margin: 0;
+	color: inherit;
+	font-size: 27px;
+	font-weight: 700;
+	line-height: normal;
+}
+
+/* V1.5 .panel */
+.tq-work.tq-work--vault .tq-vault__panel {
+	margin-bottom: 18px;
+	padding: 24px;
+	border: 1px solid #e0e9f0;
+	border-radius: 22px;
+	background: #ffffff;
+	box-shadow: 0 5px 22px rgba(30, 57, 85, 0.045);
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--vault .tq-vault__intro {
+	margin: 1em 0;
+}
+
+/* V1.5 .toolgrid and .tool */
+.tq-work.tq-work--vault .tq-vault {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 14px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-work.tq-work--vault .tq-vault__tool {
+	display: flex;
+	flex-direction: column;
+	gap: 13px;
+	margin: 0;
+	padding: 17px;
+	border: 1.5px solid #e0e8ef;
+	border-radius: 17px;
+	background: #ffffff;
+	box-shadow: 0 4px 13px #1b4b6b0a;
+}
+
+.tq-work.tq-work--vault .tq-vault__icon {
+	font-size: 35px;
+}
+
+.tq-work.tq-work--vault .tq-vault__name {
+	margin: 1em 0;
+	color: inherit;
+	font-size: 1.17em;
+	font-weight: 700;
+	line-height: normal;
+}
+
+/* V1.5 .small */
+.tq-work.tq-work--vault .tq-vault__what {
+	margin: 1em 0;
+	color: #60748a;
+	font-size: 13px;
+	line-height: 1.65;
+}
+
+/* V1.5 .tool-example: divider, then "Try it:" and "Why?" as bold run-in labels. */
+.tq-work.tq-work--vault .tq-vault__example {
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #d6e6eb;
+	font-size: 13px;
+	line-height: 1.55;
+}
+
+.tq-work.tq-work--vault .tq-vault__example b {
+	color: #075976;
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work--vault .tq-vault__actions {
+	margin-top: 18px;
+}
+
+/* V1.5 .btn.cyan */
+.tq-work.tq-work--vault .tq-work__btn.tq-vault__btn {
+	display: inline-block;
+	min-height: 44px;
+	padding: 12px 18px;
+	border: 0;
+	border-radius: 12px;
+	background: #04c5ca;
+	box-shadow: 0 3px 0 #07858a;
+	color: #102b38;
+	font-size: 16px;
+	font-weight: 800;
+	line-height: normal;
+	text-decoration: none;
+	transition: transform 0.12s;
+}
+
+.tq-work.tq-work--vault .tq-work__btn.tq-vault__btn:hover {
+	transform: translateY(-1px);
+}
+
+.tq-work.tq-work--vault .tq-work__btn.tq-vault__btn:active {
+	box-shadow: none;
+	transform: translateY(2px);
+}
+
+.tq-work.tq-work--vault .tq-work__btn.tq-vault__btn:focus-visible {
+	outline: 3px solid #0f8e9a;
+	outline-offset: 3px;
+}
+
+@media (max-width: 700px) {
+	.tq-work.tq-work--vault .tq-vault__inner {
+		padding: 14px 12px 45px;
+	}
+
+	.tq-work.tq-work--vault .tq-vault__panel {
+		padding: 16px;
 	}
 }

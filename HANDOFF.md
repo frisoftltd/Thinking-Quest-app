@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.3.6 (Phase 2 fix: real evidence file upload; sticky save bar lined up with the cards, last on the screen).
-- Previous: 0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar),
+- Released: 0.3.7 (Phase 2 fix: Tool Vault screen an exact copy of V1.5's).
+- Previous: 0.3.6 (real evidence file upload; sticky save bar lined up with the cards, last on the screen),
+  0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar),
   0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred),
   0.3.3 (mapped lesson: our bar replaces Tutor's top bar; failed on staging, see
   0.3.4), 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
@@ -11,7 +12,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 8 with 0.3.6 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 8 with 0.3.6 and 0.3.7 (migration 8: evidence files; none since); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -20,7 +21,7 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.6),
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.7),
   not tested on staging.
 - Not started (do not build yet): teacher screens (the evidence upload was added in 0.3.6), other file uploads, chat, marking work as verified,
   final project, exam, badges.
@@ -378,8 +379,51 @@
   screen's scroll padding follows the bar's measured height, so the bar never covers the box
   being typed in.
 
+### Tool Vault like V1.5 (0.3.7)
+
+- Compared with V1.5's Tool Vault (read locally, never copied): its markup structure and the CSS
+  values that apply in the end. The content (intro, tools, link) comes from
+  `content/chapter-01/v1.php`, unchanged; it already matched V1.5 word for word.
+- Removed: both "← Activities" rows and the white header card with the 🧰 icon. The screen is
+  closed with the top bar's Chapter 1 tab, Escape or Back, as before.
+- Heading without a card (V1.5 `.sectionhead`): eyebrow "My Coding Tools · Chapter 1" shown in
+  capitals by CSS (12px, weight 950, letter-spacing .11em, #0c7988; screen readers read the
+  words), then the title "My Coding Tools" (27px). Focus still moves to the title on open.
+- One white card (V1.5 `.panel`: border 1px #e0e9f0, radius 22, padding 24, 16 at 700px or less,
+  soft shadow) with the intro paragraph, the 3 tools and the button.
+- Tools (V1.5 `.toolgrid` / `.tool`): side by side (`auto-fit, minmax(220px, 1fr)`, gap 14),
+  stacked when there is no room, as in V1.5. Each card: icon 35px, name (h3), grey "what it
+  does" (13px, #60748a), a divider, then bold run-in "Try it:" and "Why?" (16px, #075976) with
+  13px text. The "What it does" label is dropped (decision in 0.3.7 Step A). The tools are a
+  list (`ul`/`li`) instead of V1.5's plain divs, same look (decision in 0.3.7 Step A).
+- "Open official VEXcode VR ↗" is V1.5's filled turquoise button (#04c5ca, radius 12, 44px) at
+  the bottom left of the card; it opens a new tab and keeps the "(opens in a new tab)" text for
+  screen readers.
+- Width: content centred, at most 1140px, 25px top and 18px side padding (14px / 12px at 700px or
+  less), as V1.5's main column. V1.5's light gradient background on the Tool Vault screen only
+  (decision in 0.3.7 Step A). The Thinking Quest top bar is unchanged: the vault's fonts are set
+  on the content only, so the bar keeps its own.
+- Titles of the activity and Tool Vault screens no longer show a focus ring when the screen opens
+  (they are focused only by the code, never by Tab); every other element keeps its keyboard
+  ring (decision in 0.3.7 Step A).
+- Strings: new "My Coding Tools · %s" (chapter label); "Try it" -> "Try it:", "Why it works" ->
+  "Why?"; "What it does" removed. CSS block scoped to `.tq-work.tq-work--vault`; the old vault
+  rules are removed.
+
 ## Tests run
 
+- 0.3.7, outside the repo: plain test page in headless Edge: learner 144 of 144 at 1440 and 1024
+  and 143 at 390 (the "sticky on a wide window" check does not apply there), with new Tool Vault
+  checks: no "← Activities" and no header card; eyebrow text, capitals and colour; title 27px;
+  one card holding the intro, the 3 tools (a list) and the button; card and tool card borders,
+  radii and padding; icon, name, grey text, divider, "Try it:" / "Why?" in #075976; no "What it
+  does" or "Why it works"; 3 side by side at 1440 and 1024, stacked at 390; turquoise button
+  44px at the left of the card, opening a new tab; content below the top bar, centred, at most
+  1140px; gradient background; title focused without a ring; Tool Vault tab current, Exam tab
+  does nothing, Chapter 1 tab closes. Preview 13 of 13, not ready 4 of 4. The 0.3.4 lesson
+  suite: 24 of 24 runs clean. Screenshots at 1440, 1024 and 390 next to V1.5's Tool Vault
+  rendered locally (scratchpad only): same layout, sizes and colours. `php -l` on all PHP files,
+  `node --check` on all JS files, unit tests and the 0.3.6 REST upload test (79 of 79) pass.
 - 0.3.6, outside the repo: unit tests `FileRulesTest` (49: names, Safari `.txt`, paths, long and
   invalid names, PNG/JPEG signatures, renamed text and programs, NUL bytes, invalid UTF-8,
   empty, exactly 5 MB, 5 MB + 1 byte), `AccessPolicyTest` 68 (23 new file-download cases),
@@ -496,6 +540,13 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Tool Vault like V1.5 (0.3.7):
+
+- On staging with the real theme, learner and administrator, at 1440, 1024 and 390px: layout as
+  in V1.5, the top bar unchanged, content below it; the button opens VEXcode VR in a new tab.
+- Screen readers: the eyebrow is read in normal case, the tools as a list of 3, the button with
+  "(opens in a new tab)".
 
 Evidence file and save bar (0.3.6):
 
@@ -625,6 +676,13 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Tool Vault like V1.5 (0.3.7) known risks:
+
+- The 1.5px tool card border is drawn as 1px on standard screens (the browser rounds it; V1.5
+  looks the same).
+- V1.5's "Try it:" / "Why?" lines use a line break inside one block (copied as such); with a very
+  large text zoom they wrap like V1.5's.
+
 Evidence file and save bar (0.3.6) known risks:
 
 - Nginx ignores `.htaccess`: until the server is configured (or `TQ_PRIVATE_DIR` points outside
@@ -732,6 +790,8 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.3.7 release: run the 0.3.7 NOT RUN list (Tool Vault) next to the 0.3.6 one.
 
 After the 0.3.6 release: check `tq_db_version` = 8 on staging, open Settings → Evidence files and
 run the 0.3.6 NOT RUN list with synthetic test files and test accounts.
