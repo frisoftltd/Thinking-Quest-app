@@ -425,6 +425,9 @@ final class ChapterHome {
 		return array(
 			'states'          => self::state_labels(),
 			'activities'      => __( '← Activities', 'tangnest-thinking-quest' ),
+			'back'            => __( '← Back', 'tangnest-thinking-quest' ),
+			/* translators: %s: activity number. */
+			'activityN'       => __( 'Activity %s', 'tangnest-thinking-quest' ),
 			'next'            => __( 'Next Activity →', 'tangnest-thinking-quest' ),
 			'overview'        => __( 'Return to Chapter Overview →', 'tangnest-thinking-quest' ),
 			'nextLocked'      => __( 'Submit this activity to open the next one.', 'tangnest-thinking-quest' ),
@@ -439,13 +442,21 @@ final class ChapterHome {
 			'thinking'        => __( 'My Thinking · Two Formative Questions', 'tangnest-thinking-quest' ),
 			/* translators: 1: question number such as 1.1, 2: stage such as Predict. */
 			'question'        => __( 'Question %1$s · %2$s', 'tangnest-thinking-quest' ),
+			'thinkingIntro'   => __( 'Write before or after running VEXcode VR as indicated. Focus on what you think and what you actually observe.', 'tangnest-thinking-quest' ),
+			/* translators: 1: question number such as 1.1, 2: stage such as Predict. */
+			'questionTag'     => __( 'QUESTION %1$s · %2$s', 'tangnest-thinking-quest' ),
+			'answerHint'      => __( 'Write a clear, short response...', 'tangnest-thinking-quest' ),
 			'routeTitle'      => __( 'Try Your Robot Route', 'tangnest-thinking-quest' ),
-			'routeNote'       => __( 'This is a prediction to plan your thinking. The real program runs in VEXcode VR.', 'tangnest-thinking-quest' ),
+			'routeNote'       => __( 'Plan some Drive For and Turn For movements, then see the route you predict. Run your actual robot program in VEXcode VR.', 'tangnest-thinking-quest' ),
+			'buildRoute'      => __( 'Build a simple route', 'tangnest-thinking-quest' ),
+			'routeFoot'       => __( 'The visualization uses a fixed starting point and headings. Use VEXcode VR for the actual activity evidence.', 'tangnest-thinking-quest' ),
+			'startLine'       => __( 'Start: (0, 0), facing north. Add blocks and select Run.', 'tangnest-thinking-quest' ),
 			'evidenceTitle'   => __( 'My Evidence & Reflection', 'tangnest-thinking-quest' ),
 			'evidenceLabel'   => __( 'What did your VEXcode VR program show?', 'tangnest-thinking-quest' ),
 			'evidenceHint'    => __( 'Expected... Observed... If different, I changed...', 'tangnest-thinking-quest' ),
+			'evidenceNote'    => __( 'Your teacher will check the evidence you share and give you feedback on your robot\'s result.', 'tangnest-thinking-quest' ),
 			'saveDraft'       => __( 'Save draft', 'tangnest-thinking-quest' ),
-			'submit'          => __( 'Submit activity', 'tangnest-thinking-quest' ),
+			'submit'          => __( 'Submit for teacher review', 'tangnest-thinking-quest' ),
 			'tryAgain'        => __( 'Try again', 'tangnest-thinking-quest' ),
 			'saving'          => __( 'Saving…', 'tangnest-thinking-quest' ),
 			/* translators: %s: local time such as 14:05. */

@@ -64,6 +64,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.3.2   | 2026-12-23 | Desktop layout fix: top bar and chapter home sized by the panel's own width (container queries, so Tutor's sidebar is taken into account); one-row top bar with lock icons ("Opening soon" as tooltip and screen-reader text), brand text hidden first, then tabs scroll; hero card about 60% with the drawing never covered (strip under the card below 900px); hero and progress side by side only from 1150px. No database change. |
 | 0.3.3   | 2026-12-23 | Mapped lesson: Tutor's top bar is hidden and our bar takes its place, full width under the admin bar and above Tutor's sidebar, with a ← back button (course page) and, at 992px or less, a ☰ course-menu button that opens Tutor's drawer; no gap above the bar; content offset, scroll-margin and sidebar top use the bar's measured height. Other lessons unchanged. No database change. |
 | 0.3.4   | 2026-12-23 | Fix for 0.3.3 on staging (bar stuck inside the content column): the mapped lesson's bar is moved to `<body>` by JavaScript, so a theme rule on a wrapper can no longer capture it; one navy bar across the full window under the admin bar, contents centred in 1160px (back and menu at the left); content and sidebar pushed down by the bar's real height, no white band; page content centred at most 1160px. No database change. |
+| 0.3.5   | 2026-12-24 | Activity screens look like V1.5: V1.5 header alone (← Back, Activity N, title; Tool Vault keeps the Thinking Quest bar), small V1.5 buttons with a faded locked Next, heading without a card, mission card, idea rows with a check, a card per question (pill, bold question, hint, placeholder), route with the map on the left from the start and controls on the right (stacks on phones), evidence note, save bar with a status pill and "Submit for teacher review". The screen now starts below the WordPress admin bar, so it is no longer hidden under it. Saving, submit, lock and preview logic unchanged. No database change. |
 
 ## Database migrations
 
@@ -96,3 +97,6 @@ Tutor's own top bar comes back on the chapter lesson.
 
 From 0.3.4 back to 0.3.3: install the 0.3.3 zip (its known staging problem returns). Only the
 look changes; no database or option change.
+
+From 0.3.5 back to 0.3.4: install the 0.3.4 zip. Only the activity screen's look and wording
+change (CSS, markup, JS, strings); no database or option change. Learner work is unchanged.

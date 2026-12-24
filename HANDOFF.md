@@ -2,14 +2,15 @@
 
 ## Version
 
-- Released: 0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred).
-- Previous: 0.3.3 (mapped lesson: our bar replaces Tutor's top bar; failed on staging, see
+- Released: 0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar).
+- Previous: 0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred),
+  0.3.3 (mapped lesson: our bar replaces Tutor's top bar; failed on staging, see
   0.3.4), 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
   width), 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title),
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 7 with 0.3.1 to 0.3.4 (migration 7, no new migration since); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 7 with 0.3.1 to 0.3.5 (migration 7, no new migration since); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -18,7 +19,7 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.4),
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.5),
   not tested on staging.
 - Not started (do not build yet): file uploads, teacher screens, chat, marking work as verified,
   final project, exam, badges.
@@ -291,8 +292,61 @@
 - With the Teacher tab the brand text is hidden even at 1920px: the 1160px container is narrower
   than the 1190px the five-tab bar needs with the name (the ✦ stays).
 
+### Activity screen like V1.5 (0.3.5)
+
+- Compared with V1.5's Activity 1 screen (read locally, never copied). All 3 activities now use
+  V1.5's layout; only markup, classes, CSS and wording change. Saving, submit, lock and preview
+  logic, element ids and handlers are unchanged.
+- Header: V1.5 covers its own top bar with the activity screen, so activity screens show only
+  V1.5's navy header ("← Back" left, "Activity N" centre, the title right, contents centred in
+  920px, sticky). "← Back" does what "← Activities" does. Our Thinking Quest bar is no longer on
+  activity screens; the Tool Vault screen keeps it (decision in 0.3.5 Step A).
+- Admin bar fix: on staging the screen's top bar was under the WordPress admin bar. The screen
+  (z-index 100100, above WordPress's default 99999) covered the window from the top, and
+  something on staging (not Tutor: checked in its CSS; most likely the theme or another plugin)
+  raises the admin bar above it. The screen now starts just below the admin bar (work.js measures
+  its bottom edge into `--tq-work-top` on every render and on resize; 0 with no admin bar), so
+  the admin bar's z-index no longer matters. This also applies to the Tool Vault screen.
+- Width 920px for header and content (V1.5's activity screen width).
+- Top row: small V1.5 buttons, white outlined "← Activities", turquoise "Next Activity →" faded
+  when locked; the grey "Submit this activity to open the next one." hint is kept. Preview note
+  below the row with space and rounded corners.
+- Heading without a card: uppercase spaced turquoise eyebrow, large title with icon, goal line,
+  step chips with decorative arrows (hidden from screen readers).
+- "🎯 Your mission" in a light turquoise card with a turquoise left border; "Official VEX Activity
+  ↗" filled turquoise and "Launch VEXcode VR ↗" white outlined, both new tab.
+- "Learn the Idea": a bordered row per idea with a round ✓ (no 💡).
+- "My Thinking": V1.5 intro line; a bordered card per question with the pill "QUESTION 1.1 ·
+  Predict", the question as a bold label, the hint as small grey text (no "Hint:"), placeholder
+  "Write a clear, short response...".
+- "Try Your Robot Route": V1.5 intro text; map on the left (shown from the start, square, centred
+  on the start, V1.5 colours; the route maths is unchanged), "Build a simple route" on the right
+  with one control row, V1.5 buttons and blue blocks ("When Started" yellow), V1.5 bottom note.
+  Stacks when the screen is 760px or narrower. The Block type / Direction / Amount labels stay
+  for screen readers but are hidden on screen.
+- "My Evidence & Reflection": V1.5 note "Your teacher will check the evidence you share…" (amber).
+  No file upload (decision: not in scope).
+- Save bar: V1.5 sticky strip with a thin top line, a status pill (Not started / Draft / Awaiting
+  teacher / Needs revision / Verified; display only) beside our live "Saved at" text, "Save
+  draft" (white) and "Submit for teacher review" (turquoise; was "Submit activity").
+- Submitted / verified banners as V1.5's green ✅ box; revision as V1.5's amber note.
+- Font sizes: goal line 15px and small notes 14px (V1.5: 13px) for readability.
+
 ## Tests run
 
+- 0.3.5, outside the repo: plain test page with the real chapter home and a hostile test theme,
+  driven in headless Edge: learner 105 of 105 checks (the 92 earlier ones updated for the new
+  markup, plus: V1.5 header first with Back | Activity 1 | title and no Thinking Quest bar;
+  screen starts right below a WordPress-like admin bar; header fully visible with the admin bar's
+  z-index raised to 1000000, the staging case; header 920px; intro line, pill tag, hint without
+  "Hint:", placeholder; idea rows with ✓; arrows hidden from screen readers; mission buttons;
+  map shown from the start with the start line; route labels screen-reader only; map left and
+  controls right; evidence note; status pill Draft and Awaiting teacher), administrator preview
+  12 of 12 (V1.5 header, preview note below the row with a gap), not ready 4 of 4. Screenshots
+  at 1440, 1024 and 390 next to V1.5 rendered locally (scratchpad only). The 0.3.4 lesson
+  suite re-run: 28 of 28 runs with JavaScript pass (no-JS and other-lesson runs as designed).
+  Learner run also at 1024 (105 of 105). `php -l` on all PHP files, `node --check` on all JS files, unit tests all
+  pass.
 - 0.3.4, outside the repo: Tutor 4.2.5 mock (its real CSS, markup, stand-ins for its Alpine
   handlers, fake admin bar, hostile test theme), with and without a stand-in theme rule
   (`transform` on Tutor's content column, which reproduces the staging failure with 0.3.3),
@@ -372,6 +426,20 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Activity screen like V1.5 (0.3.5):
+
+- On staging with the real theme and admin bar, learner and administrator, at 1440, 1024 and
+  390px: the activity screen starts fully below the admin bar (header with "← Back", "Activity
+  N", title fully visible), the admin bar stays usable, Tool Vault screen likewise below it.
+- All 3 activities: layout as in V1.5, route map shown from the start, route stacks on phones,
+  save bar pill and "Saved at" text update while typing, submit and edit-after-submit work as
+  before, preview note placement.
+- Screen readers (NVDA or VoiceOver): route controls still announce Block type / Direction /
+  Amount; step arrows are not read.
+- A phone with the admin bar in absolute mode (600px or less) after scrolling the page before
+  opening an activity (the screen starts where the admin bar ends, or at the top if it is
+  scrolled away).
 
 Lesson bar in <body> (0.3.4):
 
@@ -472,6 +540,15 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Activity screen like V1.5 (0.3.5) known risks:
+
+- The screen's top is measured from the admin bar when it opens and on resize; if a theme changes
+  the admin bar's height in another way while the screen is open, the gap is not updated until
+  the next render or resize.
+- Theme fonts: the screen asks for Inter, then the system font (as V1.5); without Inter it looks
+  slightly different from V1.5.
+- On phones the sticky save bar takes two rows (as in V1.5).
+
 Lesson bar in <body> (0.3.4) known risks:
 
 - The bar is moved by JavaScript after the page is drawn: for a moment it can show inside the
@@ -560,8 +637,8 @@ Phase 1 and earlier:
 
 ## Next action
 
-After the 0.3.4 release: update staging (Check for Updates, or upload the release zip) and run
-the 0.3.4, 0.3.3 and 0.3.2 NOT RUN lists with Tutor's sidebar open and closed. Before that (0.3.1): check
+After the 0.3.5 release: update staging (Check for Updates, or upload the release zip) and run
+the 0.3.5, 0.3.4, 0.3.3 and 0.3.2 NOT RUN lists with Tutor's sidebar open and closed. Before that (0.3.1): check
 `tq_db_version` = 7, run the 0.3.1 NOT RUN list, open the mapped Chapter 1 lesson as an enrolled test learner and as an
 administrator, and run the Phase 2 NOT RUN list (P2.1, P2.2, two tabs, lost connection, ended
 session, second learner, preview, another lesson) with test accounts that use synthetic email

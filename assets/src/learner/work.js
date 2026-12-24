@@ -208,6 +208,10 @@
 		window.addEventListener('online', function () {
 			self.saveAll(false);
 		});
+		// 0.3.5: the admin bar changes height at 782 px; keep the screen just below it.
+		window.addEventListener('resize', function () {
+			self.placeScreen();
+		});
 
 		this.load().then(function () {
 			self.route();
@@ -866,7 +870,11 @@
 			inner = this.renderActivity(key);
 		}
 		this.screen.textContent = '';
-		var bar = this.topbar(key);
+		// 0.3.5: an activity screen has the V1.5 header alone; the Tool Vault keeps the top bar.
+		var isActivity = key !== 'vault';
+		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : '');
+		this.placeScreen();
+		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
 			this.screen.appendChild(bar);
 		}
@@ -876,6 +884,37 @@
 		if (target) {
 			target.focus();
 		}
+	};
+
+	/**
+	 * 0.3.5: the screen starts below the WordPress admin bar, measured, so a theme that raises the
+	 * admin bar's z-index can no longer hide our header. No admin bar: the screen starts at 0.
+	 */
+	App.prototype.placeScreen = function () {
+		if (!this.screen) {
+			return;
+		}
+		var adminBar = document.getElementById('wpadminbar');
+		var top = 0;
+		if (adminBar) {
+			var rect = adminBar.getBoundingClientRect();
+			top = rect.height > 0 ? Math.max(0, Math.round(rect.bottom)) : 0;
+		}
+		this.screen.style.setProperty('--tq-work-top', top + 'px');
+	};
+
+	/** 0.3.5: V1.5 activity header: "← Back" left, "Activity N" centre, the title right. */
+	App.prototype.activityHeader = function (key) {
+		var self = this;
+		var t = this.t;
+		var info = this.activity(key);
+		return el('div', { className: 'tq-work__bar' }, el('div', { className: 'tq-work__bar-inner' }, [
+			el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-work__btn--back', text: t.back, onclick: function () {
+				self.close(false);
+			} }),
+			el('strong', { className: 'tq-work__bar-num', text: info ? fmt(t.activityN, info.index + 1) : '' }),
+			el('span', { className: 'tq-work__bar-title', text: info ? info.data.title : '' })
+		]));
 	};
 
 	/** 0.3.1: the same navy top bar as on the chapter home (Chapter 1 closes the screen). */
@@ -946,7 +985,7 @@
 		var self = this;
 		var t = this.t;
 		var nav = el('nav', { className: 'tq-work__nav tq-work__nav--' + where });
-		nav.appendChild(el('button', { type: 'button', className: 'tq-work__btn', text: t.activities, onclick: function () {
+		nav.appendChild(el('button', { type: 'button', className: 'tq-work__btn' + (key === 'vault' ? '' : ' tq-work__btn--sm'), text: t.activities, onclick: function () {
 			self.close(false);
 		} }));
 		if (key === 'vault') {
@@ -959,7 +998,7 @@
 		var hintId = 'tq-work-next-hint-' + where;
 		var next = el('button', {
 			type: 'button',
-			className: 'tq-work__btn tq-work__btn--primary',
+			className: 'tq-work__btn tq-work__btn--sm tq-work__btn--cyan',
 			text: isLast ? t.overview : t.next,
 			disabled: !open,
 			'aria-describedby': open ? null : hintId,
@@ -1000,12 +1039,16 @@
 			a.title
 		]);
 		this.refs.title = title;
-		inner.appendChild(el('header', { className: 'tq-work__head' }, [
+		inner.appendChild(el('header', { className: 'tq-work__head tq-work__head--activity' }, [
 			el('p', { className: 'tq-work__kicker', text: fmt(t.kicker, info.index + 1, info.total, a.type) }),
 			title,
 			el('p', { className: 'tq-work__goal', text: a.goal }),
-			el('ol', { className: 'tq-work__steps', 'aria-label': t.steps }, (a.steps || []).map(function (step) {
-				return el('li', { className: 'tq-work__chip', text: step });
+			el('ol', { className: 'tq-work__steps', 'aria-label': t.steps }, (a.steps || []).map(function (step, i) {
+				// The arrow between chips is decoration only (V1.5 "Predict → Code → …").
+				return el('li', { className: 'tq-work__step' }, [
+					i ? el('span', { className: 'tq-work__arrow', 'aria-hidden': 'true', text: '→' }) : null,
+					el('span', { className: 'tq-work__chip', text: step })
+				]);
 			}))
 		]));
 
@@ -1016,17 +1059,22 @@
 		}
 
 		// Your mission.
-		inner.appendChild(this.section(t.mission, [
+		var mission = this.section(t.mission, [
 			el('p', { className: 'tq-work__mission', text: a.mission }),
 			el('p', { className: 'tq-work__links' }, [
-				this.externalLink(a.vex_link, t.officialLink),
-				this.externalLink(this.content.tool_vault && this.content.tool_vault.link ? this.content.tool_vault.link.url : '', t.launchLink)
+				this.externalLink(a.vex_link, t.officialLink, 'tq-work__btn tq-work__btn--sm tq-work__btn--cyan'),
+				this.externalLink(this.content.tool_vault && this.content.tool_vault.link ? this.content.tool_vault.link.url : '', t.launchLink, 'tq-work__btn tq-work__btn--sm')
 			])
-		]));
+		], '🎯');
+		mission.className += ' tq-work__section--mission';
+		inner.appendChild(mission);
 
-		// Learn the Idea.
+		// Learn the Idea: one bordered row per idea with a round check.
 		inner.appendChild(this.section(t.learn, el('ul', { className: 'tq-work__ideas' }, (a.ideas || []).map(function (idea) {
-			return el('li', { text: idea });
+			return el('li', { className: 'tq-work__idea' }, [
+				el('span', { className: 'tq-work__check', 'aria-hidden': 'true', text: '✓' }),
+				el('span', { className: 'tq-work__idea-text', text: idea })
+			]);
 		}))));
 
 		// My Thinking.
@@ -1037,6 +1085,7 @@
 				className: 'tq-work__text',
 				rows: '5',
 				maxlength: String(MAX_TEXT),
+				placeholder: t.answerHint,
 				'aria-describedby': id + '-hint',
 				disabled: locked
 			});
@@ -1047,13 +1096,13 @@
 			});
 			self.refs['answer' + i] = area;
 			return el('div', { className: 'tq-work__question' }, [
-				el('p', { className: 'tq-work__stage', text: fmt(t.question, q.key, q.stage) }),
-				el('label', { className: 'tq-work__label', 'for': id, text: q.text }),
-				el('p', { className: 'tq-work__qhint', id: id + '-hint' }, [el('strong', { text: t.hint + ': ' }), q.hint]),
+				el('p', { className: 'tq-work__tag', text: fmt(t.questionTag, q.key, q.stage) }),
+				el('label', { className: 'tq-work__label tq-work__label--question', 'for': id, text: q.text }),
+				el('p', { className: 'tq-work__qhint', id: id + '-hint', text: q.hint }),
 				area
 			]);
 		});
-		inner.appendChild(this.section(t.thinking, questions));
+		inner.appendChild(this.section(t.thinking, [el('p', { className: 'tq-work__note', text: t.thinkingIntro })].concat(questions)));
 
 		// Route tool.
 		inner.appendChild(this.section(t.routeTitle, [
@@ -1079,7 +1128,8 @@
 		this.refs.evidence = evidence;
 		inner.appendChild(this.section(t.evidenceTitle, [
 			el('label', { className: 'tq-work__label', 'for': evidenceId, text: t.evidenceLabel }),
-			evidence
+			evidence,
+			el('p', { className: 'tq-work__soft', text: t.evidenceNote })
 		]));
 
 		// Save bar.
@@ -1091,16 +1141,23 @@
 		return inner;
 	};
 
-	App.prototype.section = function (heading, kids) {
-		return el('section', { className: 'tq-work__section' }, [el('h3', { className: 'tq-work__h3', text: heading })].concat(kids));
+	/** icon (optional): a decorative emoji before the heading text. */
+	App.prototype.section = function (heading, kids, icon) {
+		var h3 = el('h3', { className: 'tq-work__h3' }, [
+			icon ? el('span', { className: 'tq-work__icon', 'aria-hidden': 'true', text: icon + ' ' }) : null,
+			heading
+		]);
+		return el('section', { className: 'tq-work__section' }, [h3].concat(kids));
 	};
 
-	App.prototype.externalLink = function (url, label) {
+	/** buttonClass (optional, 0.3.5): show the link as a V1.5 button with a "↗" mark. */
+	App.prototype.externalLink = function (url, label, buttonClass) {
 		if (!/^https:\/\//.test(String(url || ''))) {
 			return null;
 		}
-		return el('a', { className: 'tq-work__link', href: url, target: '_blank', rel: 'noopener' }, [
+		return el('a', { className: buttonClass || 'tq-work__link', href: url, target: '_blank', rel: 'noopener' }, [
 			label,
+			buttonClass ? el('span', { 'aria-hidden': 'true', text: ' ↗' }) : null,
 			el('span', { className: 'tq-work__sr', text: ' ' + this.t.newTab })
 		]);
 	};
@@ -1120,6 +1177,7 @@
 				self.confirmEdit(key, edit);
 			});
 			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--submitted', role: 'status' }, [
+				el('span', { className: 'tq-work__banner-icon', 'aria-hidden': 'true', text: '✅' }),
 				heading,
 				el('p', { text: t.submittedText }),
 				edit
@@ -1127,7 +1185,10 @@
 		} else if (item && item.status === 'verified') {
 			var verified = el('h3', { className: 'tq-work__banner-title', tabindex: '-1', text: t.verifiedTitle });
 			this.refs.banner = verified;
-			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--verified', role: 'status' }, verified));
+			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--verified', role: 'status' }, [
+				el('span', { className: 'tq-work__banner-icon', 'aria-hidden': 'true', text: '✅' }),
+				verified
+			]));
 		} else if (item && item.status === 'revision') {
 			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--revision', role: 'status' }, el('h3', { className: 'tq-work__banner-title', text: t.revisionTitle })));
 		}
@@ -1165,16 +1226,19 @@
 		this.refs.status = status;
 		this.refs.message = message;
 		this.refs.retry = retry;
-		var bar = el('div', { className: 'tq-work__savebar' }, [status, message]);
+		// 0.3.5: V1.5 status pill (Draft / Awaiting teacher …) beside our live "Saved at" text.
+		var pill = el('span', { className: 'tq-work__pill' });
+		this.refs.pill = pill;
+		var bar = el('div', { className: 'tq-work__savebar' }, [el('div', { className: 'tq-work__savestate' }, [pill, status]), message]);
 		var actions = el('div', { className: 'tq-work__actions' }, [retry]);
 		if (!locked) {
-			this.refs.saveBtn = el('button', { type: 'button', className: 'tq-work__btn', text: t.saveDraft, disabled: !!this.busy, onclick: function () {
+			this.refs.saveBtn = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--secondary', text: t.saveDraft, disabled: !!this.busy, onclick: function () {
 				var e = self.editFor(key);
 				e.dirty = true;
 				e.version++;
 				self.save(key);
 			} });
-			this.refs.submitBtn = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--primary', text: t.submit, disabled: !!this.busy, onclick: function () {
+			this.refs.submitBtn = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--cyan', text: t.submit, disabled: !!this.busy, onclick: function () {
 				self.submit(key);
 			} });
 			actions.appendChild(this.refs.saveBtn);
@@ -1250,6 +1314,13 @@
 				label = item && item.saved_at && !e.dirty ? fmt(t.savedAt, localTime(item.saved_at)) : '';
 		}
 		this.refs.status.textContent = label;
+		if (this.refs.pill) {
+			// Display only: the item's status as on the chapter home (saved text = Draft).
+			var pillState = !item ? 'not_started' : (item.status !== 'draft' ? item.status : (item.saved_at ? 'draft' : 'not_started'));
+			var states = t.states || {};
+			this.refs.pill.textContent = states[pillState] || '';
+			this.refs.pill.className = 'tq-work__pill tq-work__pill--' + pillState;
+		}
 		this.refs.message.textContent = message;
 		this.refs.message.className = 'tq-work__message' + (message ? ' tq-work__message--on' : '');
 		this.refs.retry.hidden = !retry;
@@ -1279,11 +1350,11 @@
 		var dirSel = el('select', { id: base + '-dir', className: 'tq-work__select', disabled: locked });
 		var amount = el('input', { id: base + '-amount', className: 'tq-work__input', type: 'number', inputmode: 'numeric', step: '1', disabled: locked });
 		var unit = el('span', { className: 'tq-work__unit', 'aria-hidden': 'true' });
-		var add = el('button', { type: 'button', className: 'tq-work__btn', text: t.addBlock, disabled: locked });
+		var add = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-work__btn--cyan', text: t.addBlock, disabled: locked });
 		var msg = el('p', { className: 'tq-work__message', 'aria-live': 'polite', id: base + '-msg' });
 		var list = el('ol', { className: 'tq-route__list', 'aria-label': t.routeList });
-		var run = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--primary', text: t.runRoute });
-		var clear = el('button', { type: 'button', className: 'tq-work__btn', text: t.clear, disabled: locked });
+		var run = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: t.runRoute });
+		var clear = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: t.clear, disabled: locked });
 		var drawing = el('div', { className: 'tq-route__drawing' });
 		var result = el('p', { className: 'tq-route__result', role: 'status', 'aria-live': 'polite' });
 
@@ -1351,29 +1422,30 @@
 		clear.addEventListener('click', function () {
 			e.values.route = [];
 			e.routeResult = null;
-			drawing.textContent = '';
-			result.textContent = '';
+			self.drawRoute(drawing, result, null);
 			changed();
 		});
 
 		fillDirections();
 		paintList();
-		if (e.routeResult) {
-			this.drawRoute(drawing, result, e.routeResult);
-		}
+		// 0.3.5: the map shows from the start (V1.5); the last run is drawn when there is one.
+		this.drawRoute(drawing, result, e.routeResult || null);
 
+		// Labels stay for screen readers but are hidden on screen, as in V1.5's single control row.
 		return el('div', { className: 'tq-route' }, [
-			el('div', { className: 'tq-route__controls' }, [
-				el('label', { className: 'tq-work__field', 'for': base + '-type' }, [el('span', { text: t.blockType }), typeSel]),
-				el('label', { className: 'tq-work__field', 'for': base + '-dir' }, [el('span', { text: t.direction }), dirSel]),
-				el('label', { className: 'tq-work__field', 'for': base + '-amount' }, [el('span', { text: t.amount }), el('span', { className: 'tq-work__amount' }, [amount, unit])]),
-				add
-			]),
-			msg,
-			list,
-			el('div', { className: 'tq-work__actions' }, [run, clear]),
-			drawing,
-			result
+			el('div', { className: 'tq-route__map' }, [drawing, result]),
+			el('div', { className: 'tq-route__build' }, [
+				el('h4', { className: 'tq-route__h4', text: t.buildRoute }),
+				el('div', { className: 'tq-route__controls' }, [
+					el('label', { className: 'tq-work__field', 'for': base + '-type' }, [el('span', { className: 'tq-work__sr', text: t.blockType }), typeSel]),
+					el('label', { className: 'tq-work__field', 'for': base + '-dir' }, [el('span', { className: 'tq-work__sr', text: t.direction }), dirSel]),
+					el('label', { className: 'tq-work__field', 'for': base + '-amount' }, [el('span', { className: 'tq-work__sr', text: t.amount }), el('span', { className: 'tq-work__amount' }, [amount, unit])])
+				]),
+				el('div', { className: 'tq-route__buttons' }, [add, run, clear]),
+				msg,
+				list,
+				el('p', { className: 'tq-work__note tq-route__foot', text: t.routeFoot })
+			])
 		]);
 	};
 
@@ -1389,45 +1461,59 @@
 		);
 	};
 
-	/** White grid every 200 mm, "N ↑", "Start (0,0)", turquoise path, navy arrow; scaled to fit. */
+	/**
+	 * 0.3.5, V1.5 look: a square map centred on the start, grid every 200 mm, axes through the
+	 * start, "N ↑", "Start (0,0)", turquoise path, navy arrow. res null = the empty start map.
+	 * The map always shows at least ±600 mm and grows to fit the route.
+	 */
 	App.prototype.drawRoute = function (host, resultNode, res) {
 		var t = this.t;
-		var M = window.TQRouteMath;
-		var b = M.bounds(res.points, 200);
-		var w = b.maxX - b.minX;
-		var h = b.maxY - b.minY;
-		var s = Math.max(w, h) / 400; // Scale for strokes and text.
-		var sentence = this.routeSentence(res);
-		var svg = svgEl('svg', { viewBox: [b.minX, -b.maxY, w, h].join(' '), role: 'img', 'aria-label': t.routeDrawing + '. ' + sentence, preserveAspectRatio: 'xMidYMid meet', 'class': 'tq-route__svg' });
-		svg.appendChild(svgEl('rect', { x: b.minX, y: -b.maxY, width: w, height: h, fill: '#ffffff' }));
-		var grid = svgEl('g', { stroke: '#cfe0ea', 'stroke-width': 1.2 * s });
-		for (var x = b.minX; x <= b.maxX; x += 200) {
-			grid.appendChild(svgEl('line', { x1: x, y1: -b.maxY, x2: x, y2: -b.minY }));
+		var empty = !res;
+		if (empty) {
+			res = { points: [{ x: 0, y: 0 }], heading: 0 };
 		}
-		for (var y = b.minY; y <= b.maxY; y += 200) {
-			grid.appendChild(svgEl('line', { x1: b.minX, y1: -y, x2: b.maxX, y2: -y }));
+		var far = 600;
+		res.points.forEach(function (p) {
+			far = Math.max(far, Math.abs(p.x), Math.abs(p.y));
+		});
+		var half = (far + 140) * 240 / 215; // V1.5: the route's reach uses 215 of 240 half-width px.
+		var s = half / 240; // Map units per pixel of a 480 px map, for strokes and text.
+		var sentence = empty ? t.startLine : this.routeSentence(res);
+		var svg = svgEl('svg', { viewBox: [-half, -half, 2 * half, 2 * half].join(' '), role: 'img', 'aria-label': t.routeDrawing + '. ' + sentence, preserveAspectRatio: 'xMidYMid meet', 'class': 'tq-route__svg' });
+		svg.appendChild(svgEl('rect', { x: -half, y: -half, width: 2 * half, height: 2 * half, fill: '#ffffff' }));
+		var grid = svgEl('g', { stroke: '#e0edf0', 'stroke-width': s });
+		for (var g = 200; g < half; g += 200) {
+			[g, -g].forEach(function (v) {
+				grid.appendChild(svgEl('line', { x1: v, y1: -half, x2: v, y2: half }));
+				grid.appendChild(svgEl('line', { x1: -half, y1: v, x2: half, y2: v }));
+			});
 		}
 		svg.appendChild(grid);
-		var d = res.points.map(function (p, i) {
-			return (i ? 'L' : 'M') + p.x + ' ' + (-p.y);
-		}).join(' ');
-		svg.appendChild(svgEl('path', { d: d, fill: 'none', stroke: '#06d5d9', 'stroke-width': 8 * s, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-		svg.appendChild(svgEl('circle', { cx: 0, cy: 0, r: 9 * s, fill: '#ffffff', stroke: '#0b6f7c', 'stroke-width': 4 * s }));
+		var axes = svgEl('g', { stroke: '#8eaeb6', 'stroke-width': 2 * s });
+		axes.appendChild(svgEl('line', { x1: 0, y1: -half, x2: 0, y2: half }));
+		axes.appendChild(svgEl('line', { x1: -half, y1: 0, x2: half, y2: 0 }));
+		svg.appendChild(axes);
+		if (res.points.length > 1) {
+			var d = res.points.map(function (p, i) {
+				return (i ? 'L' : 'M') + p.x + ' ' + (-p.y);
+			}).join(' ');
+			svg.appendChild(svgEl('path', { d: d, fill: 'none', stroke: '#03aeb8', 'stroke-width': 5 * s, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+		}
 		var end = res.points[res.points.length - 1];
 		svg.appendChild(svgEl('polygon', {
-			points: [[0, -18 * s], [12 * s, 12 * s], [0, 5 * s], [-12 * s, 12 * s]].map(function (p) {
+			points: [[0, -19 * s], [15 * s, 15 * s], [-15 * s, 15 * s]].map(function (p) {
 				return p.join(',');
 			}).join(' '),
 			fill: '#132241',
 			transform: 'translate(' + end.x + ' ' + (-end.y) + ') rotate(' + res.heading + ')'
 		}));
-		var text = function (value, tx, ty, anchor) {
-			var node = svgEl('text', { x: tx, y: ty, 'font-size': 16 * s, fill: '#132241', 'font-weight': 700, 'text-anchor': anchor || 'start' });
+		var text = function (value, tx, ty) {
+			var node = svgEl('text', { x: tx, y: ty, 'font-size': 13 * s, fill: '#17364a', 'font-weight': 700 });
 			node.textContent = value;
 			return node;
 		};
-		svg.appendChild(text(t.north, b.minX + 10 * s, -b.maxY + 22 * s));
-		svg.appendChild(text(t.start, 12 * s, 26 * s));
+		svg.appendChild(text(t.north, -half + 12 * s, -half + 23 * s));
+		svg.appendChild(text(t.start, 6 * s, 18 * s));
 		host.textContent = '';
 		host.appendChild(svg);
 		resultNode.textContent = sentence;
