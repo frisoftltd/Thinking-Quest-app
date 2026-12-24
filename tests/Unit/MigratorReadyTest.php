@@ -77,8 +77,10 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 7 without gaps', array( 1, 2, 3, 4, 5, 6, 7 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 7', 7, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 8 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 8', 8, Migrator::target_version() );
+tq_check( 'migration 8 is evidence files', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration008EvidenceFiles', Migrator::migrations()[8] );
+tq_check( 'evidence files need schema 8', 8, Migrator::FILES_SCHEMA );
 tq_check( 'migration 7 is the programme rename', Migration007ProgrammeTitle::class, Migrator::migrations()[7] );
 tq_check( 'learner work needs schema 6', 6, Migrator::WORK_SCHEMA );
 
@@ -98,6 +100,12 @@ $cases = array(
 foreach ( $cases as $name => $case ) {
 	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
 	tq_check( $name . ': work_ready', $case[1], Migrator::work_ready() );
+}
+
+echo '--- Evidence file guard (0.3.6)' . PHP_EOL;
+foreach ( array( 'option missing' => array( null, false ), 'schema 6' => array( 6, false ), 'schema 7 (0.3.5)' => array( 7, false ), 'schema 8' => array( 8, true ), 'string "8"' => array( '8', true ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': files_ready', $case[1], Migrator::files_ready() );
 }
 
 echo '--- Migration 7' . PHP_EOL;

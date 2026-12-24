@@ -122,5 +122,25 @@ tq_check( 'work: administrator who is enrolled, own item', true, $policy->can_wo
 tq_check( 'work: no tutor, own item', false, $policy->can_work_on_item( $no_tutor_l, $me ) );
 tq_check( 'work: owner 0', false, $policy->can_work_on_item( $learner, 0 ) );
 
+echo '--- Evidence file download (0.3.6)' . PHP_EOL;
+foreach ( array( false, true ) as $sub ) {
+	$w = $sub ? 'submitted' : 'not submitted';
+	tq_check( "file ($w): guest", AccessPolicy::DENY, $policy->file_decision( $guest, $other, $sub ) );
+	tq_check( "file ($w): enrolled owner", AccessPolicy::ALLOW, $policy->file_decision( $learner, $me, $sub ) );
+	tq_check( "file ($w): other learner", AccessPolicy::DENY, $policy->file_decision( $learner, $other, $sub ) );
+	tq_check( "file ($w): owner no longer enrolled", AccessPolicy::DENY, $policy->file_decision( $not_enrolled, $me, $sub ) );
+	tq_check( "file ($w): unrelated user", AccessPolicy::DENY, $policy->file_decision( $unrelated, $other, $sub ) );
+	tq_check( "file ($w): administrator without private cap", AccessPolicy::DENY, $policy->file_decision( $admin, $other, $sub ) );
+	tq_check( "file ($w): private cap without administrator", AccessPolicy::DENY, $policy->file_decision( $priv_only, $other, $sub ) );
+	tq_check( "file ($w): no tutor, owner", AccessPolicy::DENY, $policy->file_decision( $no_tutor_l, $me, $sub ) );
+	tq_check( "file ($w): no tutor, admin with private cap", AccessPolicy::DENY, $policy->file_decision( $no_tutor_a, $other, $sub ) );
+}
+tq_check( 'file (not submitted): course instructor', AccessPolicy::DENY, $policy->file_decision( $instructor, $other, false ) );
+tq_check( 'file (submitted): course instructor', AccessPolicy::ALLOW, $policy->file_decision( $instructor, $other, true ) );
+tq_check( 'file (not submitted): administrator with private cap', AccessPolicy::DENY, $policy->file_decision( $admin_priv, $other, false ) );
+tq_check( 'file (submitted): administrator with private cap is logged', AccessPolicy::ALLOW_LOGGED, $policy->file_decision( $admin_priv, $other, true ) );
+tq_check( 'file (submitted): admin+instructor (instructor right, not logged)', AccessPolicy::ALLOW, $policy->file_decision( $admin_instr, $other, true ) );
+tq_check( 'file: owner 0', AccessPolicy::DENY, $policy->file_decision( $admin_priv, 0, true ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

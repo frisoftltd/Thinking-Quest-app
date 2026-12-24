@@ -14,6 +14,7 @@ delete_site_transient( 'tq_github_release' );
 delete_site_transient( 'tq_github_error' );
 delete_transient( 'tq_github_release' );
 delete_transient( 'tq_github_error' );
+delete_transient( 'tq_files_protection' ); // 0.3.6 evidence folder check. Evidence files are kept, like the tables.
 
 // Short-lived settings-screen messages: tq_admin_result_{user_id}.
 global $wpdb;

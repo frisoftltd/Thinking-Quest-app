@@ -111,6 +111,31 @@ final class AccessService {
 	}
 
 	/**
+	 * May the current user download this evidence file? Logs an administrator's view of
+	 * someone else's file (ids only). Call once per request. (0.3.6)
+	 *
+	 * @param array $file      File row.
+	 * @param array $item      The file's item.
+	 * @param array $chapter   The item's chapter.
+	 * @param bool  $submitted Part of a submission that was not withdrawn.
+	 * @return bool
+	 */
+	public function can_download_file( $file, $item, $chapter, $submitted ) {
+		if ( ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] ) {
+			return false;
+		}
+		if ( (int) $file['item_id'] !== (int) $item['id'] || (int) $file['user_id'] !== (int) $item['user_id'] ) {
+			return false;
+		}
+		$subject  = $this->subject_for_course( (int) $item['course_id'] );
+		$decision = $this->policy->file_decision( $subject, (int) $item['user_id'], (bool) $submitted );
+		if ( AccessPolicy::ALLOW_LOGGED === $decision ) {
+			$this->audit->log( $subject->user_id, 'private_file_viewed', 'file', (int) $file['id'] );
+		}
+		return AccessPolicy::DENY !== $decision;
+	}
+
+	/**
 	 * Translated role label, e.g. "Administrator, Course instructor".
 	 *
 	 * @param Subject $subject Subject.

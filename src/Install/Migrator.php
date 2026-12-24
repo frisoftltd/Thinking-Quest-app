@@ -18,6 +18,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration004ContentVersions;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration005ImportChapterContent;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration006LearnerWork;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration007ProgrammeTitle;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration008EvidenceFiles;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -31,6 +32,9 @@ final class Migrator {
 
 	/** Learner work needs migrations 1-6 (content, items, submissions). */
 	const WORK_SCHEMA = 6;
+
+	/** Evidence files need migration 8 (tq_files, file_id columns). 0.3.6 */
+	const FILES_SCHEMA = 8;
 
 	/**
 	 * Numbered migrations, in order.
@@ -46,6 +50,7 @@ final class Migrator {
 			5 => Migration005ImportChapterContent::class,
 			6 => Migration006LearnerWork::class,
 			7 => Migration007ProgrammeTitle::class,
+			8 => Migration008EvidenceFiles::class,
 		);
 	}
 
@@ -64,6 +69,16 @@ final class Migrator {
 	 */
 	public static function work_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::WORK_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has the evidence-file table and columns (0.3.6). Below 8 the
+	 * evidence box shows the note only and the file routes answer 503.
+	 *
+	 * @return bool
+	 */
+	public static function files_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::FILES_SCHEMA;
 	}
 
 	/**

@@ -14,6 +14,7 @@ use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
+use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
@@ -407,6 +408,12 @@ final class ChapterShortcode {
 			'userId'    => (int) get_current_user_id(),
 			'preview'   => (bool) $preview,
 			'topbar'    => $bar,
+			// 0.3.6: evidence upload (schema 8). maxBytes is the smaller of 5 MB and PHP's limit.
+			'files'     => array(
+				'ready'    => Migrator::files_ready(),
+				'maxBytes' => (int) min( FileRules::MAX_BYTES, function_exists( 'wp_max_upload_size' ) ? max( 1, (int) wp_max_upload_size() ) : FileRules::MAX_BYTES ),
+				'accept'   => FileRules::ACCEPT,
+			),
 			'i18n'      => ChapterHome::strings(),
 		);
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';

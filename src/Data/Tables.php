@@ -55,6 +55,12 @@ final class Tables {
 		return $wpdb->prefix . 'tq_submissions';
 	}
 
+	/** @return string Evidence files; the bytes live in the protected folder (0.3.6). */
+	public static function files() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_files';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

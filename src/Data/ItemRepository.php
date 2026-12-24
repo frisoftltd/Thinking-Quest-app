@@ -12,6 +12,7 @@
 namespace Tangnest\ThinkingQuest\Data;
 
 use Tangnest\ThinkingQuest\Domain\ItemRules;
+use Tangnest\ThinkingQuest\Install\Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -128,6 +129,29 @@ final class ItemRepository {
 	}
 
 	/**
+	 * Sets (or clears, $file_id 0) the item's evidence file when the item is still at
+	 * $lock_version and editable, in one UPDATE: it cannot race with submit. (0.3.6)
+	 *
+	 * @param int $id           Item id.
+	 * @param int $user_id      Owner.
+	 * @param int $lock_version Version the learner saw.
+	 * @param int $file_id      File id, 0 = no file.
+	 * @return bool
+	 */
+	public function set_file( $id, $user_id, $lock_version, $file_id ) {
+		global $wpdb;
+		$table    = Tables::items();
+		$statuses = ItemRules::statuses_for( ItemRules::ACTION_SAVE );
+		$in       = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		$args     = array_merge( array( (int) $file_id, Tables::now(), (int) $id, (int) $user_id, (int) $lock_version ), $statuses );
+		$sql      = $wpdb->prepare(
+			"UPDATE {$table} SET file_id = NULLIF(%d, 0), lock_version = lock_version + 1, updated_at = %s WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
+			$args
+		);
+		return 1 === (int) $this->quiet_query( $sql );
+	}
+
+	/**
 	 * @param int    $item_id    Item id.
 	 * @param string $request_id Client request id.
 	 * @return array|null
@@ -193,17 +217,34 @@ final class ItemRepository {
 		$revision = 1 + (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(MAX(revision_no), 0) FROM {$submissions} WHERE item_id = %d", (int) $id ) );
 
 		// INSERT IGNORE: a duplicate request id gives 0 rows instead of a logged database error.
-		$inserted = $this->quiet_query(
-			$wpdb->prepare(
-				"INSERT IGNORE INTO {$submissions} (item_id, revision_no, content_version_id, response, request_id, submitted_at, withdrawn_at) VALUES (%d, %d, %d, %s, %s, %s, NULL)",
-				(int) $id,
-				$revision,
-				(int) $content_version_id,
-				$response_json,
-				(string) $request_id,
-				$now
-			)
-		);
+		if ( Migrator::files_ready() ) {
+			// 0.3.6: the item's current evidence file is frozen with the answers.
+			$file_id  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COALESCE(file_id, 0) FROM {$items} WHERE id = %d", (int) $id ) );
+			$inserted = $this->quiet_query(
+				$wpdb->prepare(
+					"INSERT IGNORE INTO {$submissions} (item_id, revision_no, content_version_id, response, file_id, request_id, submitted_at, withdrawn_at) VALUES (%d, %d, %d, %s, NULLIF(%d, 0), %s, %s, NULL)",
+					(int) $id,
+					$revision,
+					(int) $content_version_id,
+					$response_json,
+					$file_id,
+					(string) $request_id,
+					$now
+				)
+			);
+		} else {
+			$inserted = $this->quiet_query(
+				$wpdb->prepare(
+					"INSERT IGNORE INTO {$submissions} (item_id, revision_no, content_version_id, response, request_id, submitted_at, withdrawn_at) VALUES (%d, %d, %d, %s, %s, %s, NULL)",
+					(int) $id,
+					$revision,
+					(int) $content_version_id,
+					$response_json,
+					(string) $request_id,
+					$now
+				)
+			);
+		}
 		if ( 1 !== (int) $inserted ) {
 			$wpdb->query( 'ROLLBACK' );
 			// A unique key refused it: the same request was saved by a parallel call.
@@ -303,6 +344,7 @@ final class ItemRepository {
 			'draft'                 => $draft,
 			'current_submission_id' => null === $row['current_submission_id'] ? 0 : (int) $row['current_submission_id'],
 			'lock_version'          => (int) $row['lock_version'],
+			'file_id'               => isset( $row['file_id'] ) ? (int) $row['file_id'] : 0, // 0.3.6; missing below schema 8.
 			'created_at'            => (string) $row['created_at'],
 			'updated_at'            => (string) $row['updated_at'],
 		);

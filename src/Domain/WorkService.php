@@ -13,6 +13,7 @@ use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Access\Subject;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
+use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Install\Migrator;
 
@@ -77,8 +78,9 @@ final class WorkService {
 	 * @return array
 	 */
 	public static function public_item( $item ) {
-		$saved = null !== $item['draft'];
-		$draft = $saved ? $item['draft'] : ResponseValidator::empty_response();
+		$file_id = isset( $item['file_id'] ) ? (int) $item['file_id'] : 0;
+		$saved   = null !== $item['draft'] || $file_id > 0; // 0.3.6: an uploaded file counts as saved work.
+		$draft   = null !== $item['draft'] ? $item['draft'] : ResponseValidator::empty_response();
 		return array(
 			'id'            => $item['id'],
 			'key'           => $item['item_key'],
@@ -88,6 +90,7 @@ final class WorkService {
 			'lock_version'  => $item['lock_version'],
 			'submission_id' => $item['current_submission_id'],
 			'saved_at'      => $saved ? self::iso( $item['updated_at'] ) : null,
+			'file'          => $file_id > 0 ? FileRepository::public_meta( $file_id ) : null,
 		);
 	}
 

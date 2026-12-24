@@ -11,6 +11,7 @@ namespace Tangnest\ThinkingQuest\Admin;
 use Tangnest\ThinkingQuest\Access\Capabilities;
 use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Domain\MappingService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -51,6 +52,7 @@ final class SettingsPage {
 		add_action( 'admin_post_tq_save_settings', array( $this, 'handle_save_settings' ) );
 		add_action( 'admin_post_tq_grant_private', array( $this, 'handle_grant_private' ) );
 		add_action( 'admin_post_tq_revoke_private', array( $this, 'handle_revoke_private' ) );
+		add_action( 'admin_post_tq_check_files', array( $this, 'handle_check_files' ) );
 	}
 
 	public function menu() {
@@ -108,6 +110,7 @@ final class SettingsPage {
 
 			<?php $this->render_settings(); ?>
 			<?php $this->render_private_access(); ?>
+			<?php $this->render_files(); ?>
 			<?php $this->render_environment(); ?>
 			<?php $this->render_audit(); ?>
 		</div>
@@ -263,6 +266,39 @@ final class SettingsPage {
 		<?php
 	}
 
+	/**
+	 * 0.3.6: where evidence files are kept and whether the folder is protected.
+	 */
+	private function render_files() {
+		$store  = new FileStore();
+		$status = Migrator::files_ready() ? $store->check_protection() : '';
+		$texts  = array(
+			FileStore::PROTECTED_YES  => __( 'Protected: the folder cannot be opened from the web. Files are sent only to the learner, and after submission to the course instructor and permitted administrators.', 'tangnest-thinking-quest' ),
+			FileStore::PROTECTED_NO   => __( 'NOT protected: the web server sends files from this folder directly (for example nginx, which ignores .htaccess). Set TQ_PRIVATE_DIR in wp-config.php to a folder outside the web root, or block this folder in the server configuration.', 'tangnest-thinking-quest' ),
+			FileStore::PROTECTED_SKIP => __( 'Folder set by TQ_PRIVATE_DIR. Make sure it is outside the web root.', 'tangnest-thinking-quest' ),
+			FileStore::PROTECTED_FAIL => __( 'Could not be checked (the folder could not be written, or the site could not reach itself). Check the folder permissions and try again.', 'tangnest-thinking-quest' ),
+		);
+		?>
+		<h2><?php esc_html_e( 'Evidence files', 'tangnest-thinking-quest' ); ?></h2>
+		<?php if ( '' === $status ) : ?>
+			<p><?php esc_html_e( 'Available after the database update (schema 8).', 'tangnest-thinking-quest' ); ?></p>
+		<?php else : ?>
+			<p class="description">
+				<?php
+				/* translators: %s: folder path on the server. */
+				printf( esc_html__( 'Folder: %s', 'tangnest-thinking-quest' ), '<code>' . esc_html( $store->base_dir() ) . '</code>' );
+				?>
+			</p>
+			<div class="notice <?php echo esc_attr( FileStore::PROTECTED_NO === $status || FileStore::PROTECTED_FAIL === $status ? 'notice-error' : 'notice-success' ); ?> inline"><p><?php echo esc_html( $texts[ $status ] ); ?></p></div>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="tq_check_files">
+				<?php wp_nonce_field( 'tq_check_files' ); ?>
+				<?php submit_button( __( 'Check again', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
+			</form>
+		<?php endif; ?>
+		<?php
+	}
+
 	private function render_environment() {
 		global $wpdb;
 		$db_server = method_exists( $wpdb, 'db_server_info' ) ? (string) $wpdb->db_server_info() : '';
@@ -274,6 +310,7 @@ final class SettingsPage {
 			'Tutor LMS: ' . ( '' !== $this->adapter->version() ? $this->adapter->version() : 'not active' ),
 			'Tutor LMS Pro: ' . ( '' !== $this->adapter->pro_version() ? $this->adapter->pro_version() : 'not active' ),
 			'Multisite: ' . ( is_multisite() ? 'yes' : 'no' ),
+			'Evidence files: ' . ( Migrator::files_ready() ? ( new FileStore() )->check_protection() : 'not ready' ) . ', PHP upload limit ' . size_format( wp_max_upload_size() ),
 		);
 		?>
 		<h2><?php esc_html_e( 'Environment', 'tangnest-thinking-quest' ); ?></h2>
@@ -425,6 +462,13 @@ final class SettingsPage {
 			$this->audit->log( get_current_user_id(), 'auto_show_changed', 'setting', 0, $old_auto ? '1' : '0', $new_auto ? '1' : '0' );
 		}
 		$this->finish( 'success', __( 'Settings saved.', 'tangnest-thinking-quest' ) );
+	}
+
+	/** 0.3.6: run the evidence folder protection check again. */
+	public function handle_check_files() {
+		$this->guard( 'tq_check_files' );
+		( new FileStore() )->check_protection( true );
+		$this->finish( 'success', __( 'Evidence folder checked.', 'tangnest-thinking-quest' ) );
 	}
 
 	public function handle_grant_private() {

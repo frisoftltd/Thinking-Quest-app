@@ -298,7 +298,9 @@
 			timer: null,
 			retryTimer: null,
 			retryDelay: RETRY_MIN_MS,
-			routeResult: null
+			routeResult: null,
+			fileBusy: false, // 0.3.6: false | 'upload' | 'remove'
+			fileMsg: ''
 		};
 	};
 
@@ -321,7 +323,7 @@
 	App.prototype.hasUnsaved = function () {
 		var self = this;
 		return Object.keys(this.edit).some(function (key) {
-			return self.canSave(key) && self.edit[key].dirty;
+			return self.canSave(key) && (self.edit[key].dirty || !!self.edit[key].fileBusy);
 		});
 	};
 
@@ -778,6 +780,7 @@
 			this.save(key);
 		}
 		this.closeDialog();
+		this.watchSaveBar(null);
 		if (this.screen) {
 			this.screen.parentNode.removeChild(this.screen);
 			this.screen = null;
@@ -861,6 +864,7 @@
 		}
 		this.closeDialog();
 		this.refs = {};
+		this.watchSaveBar(null);
 		var inner;
 		if (!this.loaded) {
 			inner = this.renderMessage(this.loadFailed ? this.t.loadFailed : this.t.loading);
@@ -1129,15 +1133,15 @@
 		inner.appendChild(this.section(t.evidenceTitle, [
 			el('label', { className: 'tq-work__label', 'for': evidenceId, text: t.evidenceLabel }),
 			evidence,
+			this.fileBox(key),
 			el('p', { className: 'tq-work__soft', text: t.evidenceNote })
 		]));
 
-		// Save bar.
+		// 0.3.6: the Activities / Next row comes first; the save bar is the last thing on screen.
+		inner.appendChild(this.navBar(key, 'bottom'));
 		if (!this.preview && item) {
 			inner.appendChild(this.saveBar(key, locked));
 		}
-
-		inner.appendChild(this.navBar(key, 'bottom'));
 		return inner;
 	};
 
@@ -1245,10 +1249,261 @@
 			actions.appendChild(this.refs.submitBtn);
 		}
 		bar.appendChild(actions);
+		this.watchSaveBar(bar);
 		setTimeout(function () {
 			self.paintState(key);
 		}, 0);
 		return bar;
+	};
+
+	/**
+	 * 0.3.6: the screen's scroll padding follows the save bar's height, so the browser never
+	 * scrolls a box the learner is typing in behind the sticky bar. bar null = stop.
+	 */
+	App.prototype.watchSaveBar = function (bar) {
+		if (this.saveObserver) {
+			this.saveObserver.disconnect();
+			this.saveObserver = null;
+		}
+		var screen = this.screen;
+		if (!screen) {
+			return;
+		}
+		var set = function () {
+			screen.style.setProperty('--tq-savebar-h', (bar ? bar.offsetHeight : 0) + 'px');
+		};
+		if (bar && window.ResizeObserver) {
+			this.saveObserver = new window.ResizeObserver(set);
+			this.saveObserver.observe(bar);
+		}
+		setTimeout(set, 0);
+	};
+
+	/* ---------------- Evidence file (0.3.6) ---------------- */
+
+	/** The V1.5 "📎 Evidence" box; null before migration 8 (the note is shown alone). */
+	App.prototype.fileBox = function (key) {
+		var self = this;
+		var t = this.t;
+		var files = this.cfg.files || {};
+		if (!files.ready) {
+			return null;
+		}
+		var id = 'tq-file-' + key;
+		var input = el('input', { type: 'file', id: id, className: 'tq-work__file', accept: files.accept || '', 'aria-describedby': id + '-help', disabled: true });
+		input.addEventListener('change', function () {
+			var file = input.files && input.files[0];
+			input.value = '';
+			if (file) {
+				self.uploadFile(key, file);
+			}
+		});
+		this.refs.fileInput = input;
+		this.refs.fileState = el('div', { className: 'tq-work__filestate', role: 'status', 'aria-live': 'polite' });
+		this.refs.fileMsg = el('p', { className: 'tq-work__message tq-work__filemsg', 'aria-live': 'polite' });
+		var box = el('div', { className: 'tq-work__filebox' }, [
+			el('p', { className: 'tq-work__filehead' }, [el('span', { 'aria-hidden': 'true', text: '📎 ' }), t.fileHead]),
+			el('p', { className: 'tq-work__note', id: id + '-help', text: t.fileIntro }),
+			this.preview ? el('p', { className: 'tq-work__preview tq-work__preview--file', role: 'note', text: t.preview }) : null,
+			el('label', { className: 'tq-work__sr', 'for': id, text: t.fileLabel }),
+			input,
+			this.refs.fileState,
+			this.refs.fileMsg
+		]);
+		this.paintFile(key);
+		return box;
+	};
+
+	/** Shows the saved file (name, Remove) or "No file selected yet". */
+	App.prototype.paintFile = function (key) {
+		var refs = this.refs;
+		if (this.current !== key || !refs.fileState) {
+			return;
+		}
+		var self = this;
+		var t = this.t;
+		var e = this.editFor(key);
+		var item = this.items[key];
+		var file = item && item.file;
+		var editable = this.canSave(key);
+		refs.fileInput.disabled = !editable || !!e.fileBusy;
+		refs.fileState.textContent = '';
+		if (e.fileBusy) {
+			refs.fileState.appendChild(el('span', { className: 'tq-work__filenote', text: e.fileBusy === 'remove' ? t.fileRemoving : t.fileUploading }));
+		} else if (file) {
+			refs.fileState.appendChild(el('button', { type: 'button', className: 'tq-work__filename', 'aria-label': fmt(t.fileOpenLabel, file.name), onclick: function () {
+				self.openFile(key, file);
+			} }, [
+				el('span', { 'aria-hidden': 'true', text: file.type === 'image' ? '🖼️ ' : '🤖 ' }),
+				el('span', { className: 'tq-work__filetext', text: file.name }),
+				el('span', { className: 'tq-work__filesize', text: ' · ' + sizeText(file.size) })
+			]));
+			if (editable) {
+				refs.fileState.appendChild(el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: t.fileRemove, 'aria-label': fmt(t.fileRemoveLabel, file.name), onclick: function () {
+					self.removeFile(key);
+				} }));
+			}
+		} else {
+			refs.fileState.appendChild(el('span', { className: 'tq-work__filenote', text: t.fileNone }));
+		}
+		refs.fileMsg.textContent = e.fileMsg || '';
+	};
+
+	/** Browser-side check (the server checks again): accepted name and size. */
+	function fileProblem(file, max) {
+		var name = String(file.name || '').toLowerCase().replace(/\.(vrblocks|vrpython)\.txt$/, '.$1');
+		if (!/\.(vrblocks|vrpython|png|jpe?g)$/.test(name)) {
+			return 'type';
+		}
+		if (!file.size) {
+			return 'empty';
+		}
+		return file.size > max ? 'size' : '';
+	}
+
+	function sizeText(bytes) {
+		return bytes >= 1048576 ? (Math.round(bytes / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+	}
+
+	/** multipart request with the REST nonce (FormData sets its own Content-Type). */
+	App.prototype.sendForm = function (path, form) {
+		return fetch(this.cfg.restUrl + path, {
+			method: 'POST',
+			credentials: 'same-origin',
+			cache: 'no-store',
+			headers: { 'Accept': 'application/json', 'X-WP-Nonce': this.nonce },
+			body: form
+		}).then(function (response) {
+			return response.json().catch(function () {
+				return null;
+			}).then(function (json) {
+				return { status: response.status, json: json };
+			});
+		});
+	};
+
+	App.prototype.uploadFile = function (key, file) {
+		var self = this;
+		var t = this.t;
+		var e = this.editFor(key);
+		var max = (this.cfg.files && this.cfg.files.maxBytes) || 5242880;
+		if (!this.canSave(key) || e.fileBusy) {
+			return;
+		}
+		var problem = fileProblem(file, max);
+		e.fileMsg = problem === 'type' ? t.fileType : (problem === 'size' ? fmt(t.fileTooBig, sizeText(max)) : (problem === 'empty' ? t.fileEmpty : ''));
+		if (!problem && this.authProblem) {
+			e.fileMsg = this.authProblem === 'other' ? t.otherUser : t.signIn; // Never send it to another account.
+		}
+		if (e.fileMsg) {
+			this.paintFile(key);
+			return;
+		}
+		e.fileBusy = 'upload';
+		this.paintFile(key);
+		this.enqueue(function () {
+			var item = self.items[key];
+			var form = new FormData();
+			form.append('lock_version', String(item.lock_version));
+			form.append('file', file, file.name);
+			return self.sendForm('items/' + item.id + '/file', form).then(function (r) {
+				self.afterFile(key, r);
+			}, function () {
+				e.fileMsg = t.fileOffline;
+			});
+		}).then(function () {
+			e.fileBusy = false;
+			self.paintFile(key);
+		});
+	};
+
+	App.prototype.removeFile = function (key) {
+		var self = this;
+		var e = this.editFor(key);
+		if (!this.canSave(key) || e.fileBusy) {
+			return;
+		}
+		e.fileBusy = 'remove';
+		e.fileMsg = '';
+		this.paintFile(key);
+		this.enqueue(function () {
+			var item = self.items[key];
+			return self.api('DELETE', 'items/' + item.id + '/file?lock_version=' + encodeURIComponent(item.lock_version)).then(function (r) {
+				self.afterFile(key, r);
+			}, function () {
+				e.fileMsg = self.t.fileOffline;
+			});
+		}).then(function () {
+			e.fileBusy = false;
+			self.paintFile(key);
+			if (self.refs.fileInput && !self.refs.fileInput.disabled) {
+				self.refs.fileInput.focus();
+			}
+		});
+	};
+
+	/** Answer to an upload or remove. The text being typed is never replaced. */
+	App.prototype.afterFile = function (key, r) {
+		var t = this.t;
+		var e = this.editFor(key);
+		var code = r.json && r.json.code;
+		var data = r.json && r.json.data;
+		if (r.status === 200 && r.json && r.json.item) {
+			this.setItem(r.json.item, false);
+			e.fileMsg = '';
+			this.paintState(key);
+			this.updateHome();
+			return;
+		}
+		if (r.status === 401 || (r.status === 403 && code === 'rest_cookie_invalid_nonce')) {
+			e.fileMsg = t.signIn;
+			this.checkSession(key, false);
+			return;
+		}
+		if (r.status === 404) {
+			e.gone = true;
+			this.setState(key, 'gone');
+			return;
+		}
+		if (r.status === 409 && code === 'tq_locked' && data && data.item) {
+			this.lockedElsewhere(key, data.item);
+			return;
+		}
+		if (r.status === 409 && data && data.item) {
+			e.fileMsg = t.fileConflict;
+			e.conflict = data.item;
+			this.setState(key, 'conflict');
+			this.openConflict(key);
+			return;
+		}
+		e.fileMsg = r.status === 413 ? fmt(t.fileTooBig, sizeText((this.cfg.files && this.cfg.files.maxBytes) || 5242880)) : (r.status === 415 ? t.fileType : (r.status === 422 ? t.fileEmpty : t.fileFailed));
+	};
+
+	/** Downloads the file with the REST nonce; it is kept in memory only, never stored. */
+	App.prototype.openFile = function (key, file) {
+		var self = this;
+		fetch(this.cfg.restUrl + 'files/' + file.id, {
+			credentials: 'same-origin',
+			cache: 'no-store',
+			headers: { 'X-WP-Nonce': this.nonce }
+		}).then(function (response) {
+			if (!response.ok) {
+				throw new Error('download');
+			}
+			return response.blob();
+		}).then(function (blob) {
+			var url = URL.createObjectURL(blob);
+			var link = el('a', { href: url, download: file.name, hidden: true });
+			document.body.appendChild(link);
+			link.click();
+			link.parentNode.removeChild(link);
+			setTimeout(function () {
+				URL.revokeObjectURL(url);
+			}, 10000);
+		}).catch(function () {
+			self.editFor(key).fileMsg = self.t.fileOpenFailed;
+			self.paintFile(key);
+		});
 	};
 
 	App.prototype.setState = function (key, state) {

@@ -1211,3 +1211,172 @@
 		font-size: 13px;
 	}
 }
+
+/* ==========================================================================
+ * 0.3.6: evidence file box (V1.5 "📎 Evidence") and the save bar as the last
+ * thing on the activity screen. Scoped to .tq-work--activity.
+ * ======================================================================== */
+
+/* The browser never scrolls a focused box behind the sticky save bar (height set by work.js). */
+.tq-work.tq-work--activity {
+	scroll-padding-bottom: calc(var(--tq-savebar-h, 0px) + 12px);
+}
+
+.tq-work.tq-work--activity .tq-work__filebox {
+	display: grid;
+	gap: 8px;
+	margin-top: 14px;
+	padding: 16px;
+	border: 2px dashed #8bc9ca;
+	border-radius: 16px;
+	background: #f1fbfb;
+}
+
+.tq-work.tq-work--activity .tq-work__filehead {
+	color: var(--tq-navy);
+	font-weight: 800;
+}
+
+.tq-work.tq-work--activity .tq-work__preview--file {
+	margin: 0;
+	padding: 10px 14px;
+	font-size: 14px;
+}
+
+.tq-work.tq-work--activity .tq-work__file {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	box-shadow: none;
+	/* The browser's own "No file chosen" text is hidden: the status line below says it (V1.5). */
+	color: transparent;
+	font: inherit;
+	font-size: 14px;
+	line-height: 44px;
+}
+
+.tq-work.tq-work--activity .tq-work__file::file-selector-button {
+	min-height: 44px;
+	margin-right: 12px;
+	padding: 9px 14px;
+	border: 2px solid #cbdce6;
+	border-radius: 12px;
+	background: #ffffff;
+	color: var(--tq-navy);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 800;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--activity .tq-work__file:disabled {
+	opacity: 0.55;
+}
+
+.tq-work.tq-work--activity .tq-work__file:disabled::file-selector-button {
+	cursor: not-allowed;
+}
+
+.tq-work.tq-work--activity .tq-work__filestate {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+	min-width: 0;
+}
+
+.tq-work.tq-work--activity .tq-work__filenote {
+	color: #567084;
+	font-size: 13px;
+}
+
+.tq-work.tq-work--activity .tq-work__filename {
+	display: inline-flex;
+	align-items: center;
+	max-width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1.5px solid #cbdce6;
+	border-radius: 12px;
+	background: #ffffff;
+	box-shadow: none;
+	color: var(--tq-navy);
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	text-align: left;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--activity .tq-work__filename:hover {
+	background: #f0fcfc;
+}
+
+.tq-work.tq-work--activity .tq-work__filetext {
+	min-width: 0;
+	overflow-wrap: anywhere;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.tq-work.tq-work--activity .tq-work__filesize {
+	flex: none;
+	color: #567084;
+	font-weight: 400;
+	white-space: pre;
+}
+
+/* The bottom row sits above the save bar; without a save bar (preview) it ends the page. */
+.tq-work.tq-work--activity .tq-work__inner {
+	padding-bottom: 0;
+}
+
+.tq-work.tq-work--activity .tq-work__nav--bottom {
+	margin-bottom: 18px;
+}
+
+.tq-work.tq-work--activity .tq-work__nav--bottom:last-child {
+	margin-bottom: 32px;
+}
+
+/* Save bar: sticky at the bottom, as wide as the cards (V1.5), white with a top line and a soft shadow. */
+.tq-work.tq-work--activity .tq-work__savebar {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	margin: 0;
+	padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+	border-top: 1px solid #dce8ee;
+	border-radius: 0;
+	background: #ffffff;
+	box-shadow: 0 -8px 22px rgba(19, 34, 65, 0.08);
+}
+
+.tq-work.tq-work--activity .tq-work__savebar .tq-work__btn {
+	min-height: 44px;
+}
+
+@media (max-width: 600px) {
+	.tq-work.tq-work--activity .tq-work__savebar {
+		padding-right: 12px;
+		padding-left: 12px;
+	}
+
+	.tq-work.tq-work--activity .tq-work__actions {
+		width: 100%;
+		margin-left: 0;
+	}
+
+	.tq-work.tq-work--activity .tq-work__actions .tq-work__btn {
+		flex: 1 1 140px;
+		min-height: 44px;
+		padding: 9px 12px;
+	}
+}

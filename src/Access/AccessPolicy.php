@@ -16,6 +16,12 @@
  * - Activity work (read the draft, save, submit, withdraw): only the enrolled owner.
  *   Instructors and administrators never read unsubmitted drafts or change learner work.
  *
+ * Rule added in 0.3.6:
+ * - Evidence file download: the enrolled owner at any time; the course instructor and an
+ *   administrator with tq_view_private_records only once the file is part of a submission
+ *   that has not been withdrawn (an administrator's view of someone else's file is logged).
+ *   Upload and remove follow can_work_on_item (only the enrolled owner).
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -101,6 +107,35 @@ final class AccessPolicy {
 			return false;
 		}
 		return $owner_id === $subject->user_id && $subject->is_enrolled;
+	}
+
+	/**
+	 * May the subject download an evidence file? (0.3.6)
+	 *
+	 * @param Subject $subject   Subject for the file's course.
+	 * @param int     $owner_id  User id that owns the file.
+	 * @param bool    $submitted The file is part of a submission that was not withdrawn.
+	 * @return string One of DENY, ALLOW, ALLOW_LOGGED.
+	 */
+	public function file_decision( Subject $subject, $owner_id, $submitted ) {
+		$owner_id = (int) $owner_id;
+		if ( $subject->is_guest() || ! $subject->tutor_available || $owner_id <= 0 ) {
+			return self::DENY;
+		}
+		$own = $owner_id === $subject->user_id;
+		if ( $own && $subject->is_enrolled ) {
+			return self::ALLOW;
+		}
+		if ( ! $submitted ) {
+			return self::DENY;
+		}
+		if ( $subject->is_instructor ) {
+			return self::ALLOW;
+		}
+		if ( $subject->is_admin && $subject->can_view_private ) {
+			return $own ? self::ALLOW : self::ALLOW_LOGGED;
+		}
+		return self::DENY;
 	}
 
 	/**

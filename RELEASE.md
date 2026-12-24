@@ -65,6 +65,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.3.3   | 2026-12-23 | Mapped lesson: Tutor's top bar is hidden and our bar takes its place, full width under the admin bar and above Tutor's sidebar, with a ← back button (course page) and, at 992px or less, a ☰ course-menu button that opens Tutor's drawer; no gap above the bar; content offset, scroll-margin and sidebar top use the bar's measured height. Other lessons unchanged. No database change. |
 | 0.3.4   | 2026-12-23 | Fix for 0.3.3 on staging (bar stuck inside the content column): the mapped lesson's bar is moved to `<body>` by JavaScript, so a theme rule on a wrapper can no longer capture it; one navy bar across the full window under the admin bar, contents centred in 1160px (back and menu at the left); content and sidebar pushed down by the bar's real height, no white band; page content centred at most 1160px. No database change. |
 | 0.3.5   | 2026-12-24 | Activity screens look like V1.5: V1.5 header alone (← Back, Activity N, title; Tool Vault keeps the Thinking Quest bar), small V1.5 buttons with a faded locked Next, heading without a card, mission card, idea rows with a check, a card per question (pill, bold question, hint, placeholder), route with the map on the left from the start and controls on the right (stacks on phones), evidence note, save bar with a status pill and "Submit for teacher review". The screen now starts below the WordPress admin bar, so it is no longer hidden under it. Saving, submit, lock and preview logic unchanged. No database change. |
+| 0.3.6   | 2026-12-24 | Phase 2 fix: real evidence file upload in the V1.5 "📎 Evidence" box (VEXcode VR `.vrblocks` / `.vrpython`, also Safari's `.txt` copies, and `.png` / `.jpg` screenshots; max 5 MB; one file per activity, replace or remove until submitted; type, contents and size checked on the server); files kept in a protected folder (`tq-private`, or `TQ_PRIVATE_DIR`) under random names and sent only through an authenticated REST route to the learner, and after submission to the course instructor and administrators with private access (logged); Settings checks the folder protection. Save bar sticky at the bottom, lined up with the cards, white with a shadow, 44px buttons; Activities/Next row moved above it. Migration 8 (schema 8): `tq_files`, `file_id` on items and submissions. |
 
 ## Database migrations
 
@@ -100,3 +101,10 @@ look changes; no database or option change.
 
 From 0.3.5 back to 0.3.4: install the 0.3.4 zip. Only the activity screen's look and wording
 change (CSS, markup, JS, strings); no database or option change. Learner work is unchanged.
+
+From 0.3.6 back to 0.3.5: install the 0.3.5 zip. Migration 8 (schema 8) added the `tq_files`
+table and the `file_id` columns on `tq_items` and `tq_submissions`; they stay in place, unused:
+0.3.5's migrations stop at 7 and `tq_db_version` (8) is already higher, so nothing runs and
+nothing is deleted. Uploaded evidence files stay in the protected folder (`tq-private` in
+uploads, or `TQ_PRIVATE_DIR`) and appear again when 0.3.6 is installed again. Learners cannot
+see or download their files under 0.3.5. Do not lower `tq_db_version` by hand.

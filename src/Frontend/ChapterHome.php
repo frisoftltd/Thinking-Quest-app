@@ -455,6 +455,26 @@ final class ChapterHome {
 			'evidenceLabel'   => __( 'What did your VEXcode VR program show?', 'tangnest-thinking-quest' ),
 			'evidenceHint'    => __( 'Expected... Observed... If different, I changed...', 'tangnest-thinking-quest' ),
 			'evidenceNote'    => __( 'Your teacher will check the evidence you share and give you feedback on your robot\'s result.', 'tangnest-thinking-quest' ),
+			// Evidence file (0.3.6).
+			'fileHead'        => __( 'Evidence', 'tangnest-thinking-quest' ),
+			'fileIntro'       => __( 'Attach your VEXcode VR project (.vrblocks or .vrpython) or a screenshot showing your robot\'s work.', 'tangnest-thinking-quest' ),
+			'fileLabel'       => __( 'Choose a file to attach', 'tangnest-thinking-quest' ),
+			'fileNone'        => __( 'No file selected yet', 'tangnest-thinking-quest' ),
+			'fileUploading'   => __( 'Uploading…', 'tangnest-thinking-quest' ),
+			'fileRemoving'    => __( 'Removing…', 'tangnest-thinking-quest' ),
+			'fileRemove'      => __( 'Remove', 'tangnest-thinking-quest' ),
+			/* translators: %s: file name. */
+			'fileRemoveLabel' => __( 'Remove %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: file name. */
+			'fileOpenLabel'   => __( 'Download %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: largest size such as 5 MB. */
+			'fileTooBig'      => __( 'This file is too big. The largest file you can attach is %s.', 'tangnest-thinking-quest' ),
+			'fileType'        => __( 'Only VEXcode VR projects (.vrblocks, .vrpython) and screenshots (.png, .jpg) can be attached.', 'tangnest-thinking-quest' ),
+			'fileEmpty'       => __( 'This file is empty. Choose another file.', 'tangnest-thinking-quest' ),
+			'fileFailed'      => __( 'The file could not be saved. Please try again.', 'tangnest-thinking-quest' ),
+			'fileOffline'     => __( 'No connection. The file was not saved. Please try again.', 'tangnest-thinking-quest' ),
+			'fileConflict'    => __( 'This activity was changed in another tab. Choose which text to keep, then attach the file again.', 'tangnest-thinking-quest' ),
+			'fileOpenFailed'  => __( 'The file could not be opened. Please try again.', 'tangnest-thinking-quest' ),
 			'saveDraft'       => __( 'Save draft', 'tangnest-thinking-quest' ),
 			'submit'          => __( 'Submit for teacher review', 'tangnest-thinking-quest' ),
 			'tryAgain'        => __( 'Try again', 'tangnest-thinking-quest' ),

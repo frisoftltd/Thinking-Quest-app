@@ -2,15 +2,16 @@
 
 ## Version
 
-- Released: 0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar).
-- Previous: 0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred),
+- Released: 0.3.6 (Phase 2 fix: real evidence file upload; sticky save bar lined up with the cards, last on the screen).
+- Previous: 0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar),
+  0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred),
   0.3.3 (mapped lesson: our bar replaces Tutor's top bar; failed on staging, see
   0.3.4), 0.3.2 (desktop layout fix: top bar and chapter home sized by the panel's own
   width), 0.3.1 (Phase 2 fix: V1.5 chapter home, schema guard, programme title),
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 7 with 0.3.1 to 0.3.5 (migration 7, no new migration since); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 8 with 0.3.6 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -19,9 +20,9 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.5),
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.6),
   not tested on staging.
-- Not started (do not build yet): file uploads, teacher screens, chat, marking work as verified,
+- Not started (do not build yet): teacher screens (the evidence upload was added in 0.3.6), other file uploads, chat, marking work as verified,
   final project, exam, badges.
 
 ## Decisions
@@ -332,8 +333,77 @@
 - Submitted / verified banners as V1.5's green ✅ box; revision as V1.5's amber note.
 - Font sizes: goal line 15px and small notes 14px (V1.5: 13px) for readability.
 
+### Evidence file and save bar (0.3.6)
+
+- Compared with V1.5's evidence section (read locally, never copied). A "📎 Evidence" box sits
+  under the reflection box: dashed turquoise border, light background, attach text, file picker,
+  the status line ("No file selected yet", or the saved file), then the amber teacher note.
+  The browser's own "No file chosen" text is hidden; the status line says it.
+- Accepted (decision in 0.3.6 Step A): VEXcode VR projects `.vrblocks` and `.vrpython`, and
+  screenshots `.png`, `.jpg`, `.jpeg`; at most 5 MB (lower if the server's PHP upload limit is
+  lower: the picker uses the smaller value). Safari's `name.vrblocks.txt` / `name.vrpython.txt`
+  are accepted and saved as `.vrblocks` / `.vrpython`. Projects must be UTF-8 text with no NUL
+  byte; screenshots must start with the PNG or JPEG signature. Screenshots are kept as uploaded.
+  The server checks type, contents and size again (`src/Domain/FileRules.php`, unit tested);
+  the picker's check is only a convenience.
+- One file per activity. Uploading again replaces it, Remove takes it away, both only while the
+  activity is a draft or needs revision. Each change is one conditional update on
+  `lock_version` and status, like saving text, so it cannot race with submit; another tab gets
+  the usual conflict. Typed text is never replaced by an upload.
+- Submit stores the item's current file id with the submission (`tq_submissions.file_id`), so a
+  submitted file is frozen. A replaced or removed file is deleted from disk only if no
+  submission (even a withdrawn one) uses it; otherwise it is kept for the record.
+- Storage: the folder `uploads/tq-private/` (or `TQ_PRIVATE_DIR` set in `wp-config.php`, best
+  outside the web root) with `.htaccess` (Apache), `web.config` (IIS) and `index.php`; files
+  get random 32-character names in two-letter subfolders, no extension, mode 0640. Nginx does
+  not read `.htaccess`: Settings → Evidence files checks whether a test file in the folder can
+  be fetched from the web (cached 12 hours, "Check again" button) and says what to do.
+- Download only through `GET /tangnest-quest/v1/files/{id}` with the REST nonce: the enrolled
+  owner; the course instructor and administrators with the private-records permission only once
+  the file is in a submission that was not withdrawn (decision in 0.3.6 Step A); an
+  administrator's view of someone else's file is written to the audit log (ids only). Everyone
+  else, guests and missing files: 401 or the same 404. Sent as an attachment with `nosniff`, a
+  sandbox Content-Security-Policy and `no-store`. New rule `AccessPolicy::file_decision()`; the
+  existing rules are unchanged.
+- The audit log gets `file_uploaded` (id and size), `file_removed` (id) and
+  `private_file_viewed` (id). File names and contents are never logged; nothing is stored in
+  the browser (the download is kept in memory for 10 seconds).
+- Migration 8 (schema 8): table `tq_files`, columns `tq_items.file_id` and
+  `tq_submissions.file_id`. Before schema 8 the box is not shown and the routes answer 503.
+- Preview: the box is shown with the picker disabled and "Preview: nothing is saved." inside.
+- Save bar: sticky at the bottom of the screen while scrolling, as wide as the cards in the 920px
+  column (lined up with their edges, as in V1.5; decision after 0.3.6 Step B), white with a top line
+  and a soft shadow, 44px buttons that wrap to full-width halves on phones. The "← Activities"
+  / "Next Activity →" row is now above it, so the bar is the last thing on the screen. The
+  screen's scroll padding follows the bar's measured height, so the bar never covers the box
+  being typed in.
+
 ## Tests run
 
+- 0.3.6, outside the repo: unit tests `FileRulesTest` (49: names, Safari `.txt`, paths, long and
+  invalid names, PNG/JPEG signatures, renamed text and programs, NUL bytes, invalid UTF-8,
+  empty, exactly 5 MB, 5 MB + 1 byte), `AccessPolicyTest` 68 (23 new file-download cases),
+  `MigratorReadyTest` 26 (migration 8, `files_ready`). REST flow test with WordPress stubbed and
+  the real FileController, FileStore, AccessService and AccessPolicy, synthetic files only:
+  79 of 79 (allowed types incl. `.vrblocks.txt` / `.vrpython.txt` stored with the right name;
+  gif, svg, php, txt and renamed files 415; 5 MB + 1 byte, PHP upload limit and post_max_size
+  413; guest 401; other learner, missing item, not enrolled 404; before migration 8 503; old
+  lock_version 409 conflict; upload or remove after submit or when verified 409 locked;
+  replace and remove delete the draft file; deny files written; random stored names; download
+  headers and bytes; instructor and private-access administrator only after submission and the
+  administrator view logged; other learner and administrator without the permission 404;
+  withdrawn submission file kept; SQL of `set_file` and of `submit` with and without schema 8).
+  Plain test page in headless Edge (after lining the bar up with the cards): learner 131 of 131
+  at 1440 and 1024 and 130 at 390 (the "sticky on a wide window" check does not apply there; in
+  one of three 390 runs the scroll-padding check also read the bar height one frame before the
+  ResizeObserver updated it) with new checks for the box, picker,
+  wrong type and too big messages, upload, replace, download through the REST route, remove,
+  locked after submit, nav row above the bar, sticky white bar with a shadow, bar edges lined up with the cards,
+  bar not covering the end of the page, scroll padding; preview 13 of 13 (picker disabled with
+  the note), not ready 4 of 4. The 0.3.4 lesson suite: 23 of 24 runs clean; the other one
+  (preview, 1280, sidebar closed) is a 150 ms scroll-timing check that passed on 2 of 3 re-runs
+  (home page, not touched by 0.3.6). Screenshots at 1440, 1024 and 390 next to V1.5 rendered
+  locally (scratchpad only). `php -l` on all PHP files, `node --check` on all JS files.
 - 0.3.5, outside the repo: plain test page with the real chapter home and a hostile test theme,
   driven in headless Edge: learner 105 of 105 checks (the 92 earlier ones updated for the new
   markup, plus: V1.5 header first with Back | Activity 1 | title and no Thinking Quest bar;
@@ -426,6 +496,21 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Evidence file and save bar (0.3.6):
+
+- On staging: Settings → Evidence files says "protected" (Apache) or explains the nginx rule;
+  open the test URL of a stored file directly in a browser and confirm it is refused.
+- Real uploads by an enrolled test learner on Chrome, Edge, Firefox and Safari (macOS and iPad):
+  `.vrblocks` and `.vrpython` saved from VEXcode VR, Safari's `.vrblocks.txt`, a PNG and a JPG
+  screenshot; replace, Remove, download; wrong type and too big messages.
+- The server's PHP limits (`upload_max_filesize`, `post_max_size`) of at least 5 MB, or the
+  smaller limit shown in Settings and used by the picker.
+- Submit with a file, then withdraw and replace: the submitted file stays on disk.
+- Instructor and administrator download once a Phase 3 teacher screen exists (only the REST
+  route was tested); the audit log entry for an administrator view.
+- Sticky save bar on the real theme and Tutor lesson page at 1440, 1024 and 390, on a phone
+  with the on-screen keyboard open, and with a screen reader (picker label, status line).
 
 Activity screen like V1.5 (0.3.5):
 
@@ -540,6 +625,17 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Evidence file and save bar (0.3.6) known risks:
+
+- Nginx ignores `.htaccess`: until the server is configured (or `TQ_PRIVATE_DIR` points outside
+  the web root) someone who guessed a random 32-character name could fetch a file directly.
+  Settings shows a warning when the check finds the folder open.
+- A theme or security plugin that blocks REST uploads or strips the nonce would make uploads fail
+  with "The file could not be saved".
+- Project files are checked as UTF-8 text only; their inner format is not validated.
+- Files of activities that are later deleted, and removed draft files whose deletion failed on
+  disk, are not cleaned up yet (no clean-up job).
+
 Activity screen like V1.5 (0.3.5) known risks:
 
 - The screen's top is measured from the admin bar when it opens and on resize; if a theme changes
@@ -636,6 +732,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.3.6 release: check `tq_db_version` = 8 on staging, open Settings → Evidence files and
+run the 0.3.6 NOT RUN list with synthetic test files and test accounts.
 
 After the 0.3.5 release: update staging (Check for Updates, or upload the release zip) and run
 the 0.3.5, 0.3.4, 0.3.3 and 0.3.2 NOT RUN lists with Tutor's sidebar open and closed. Before that (0.3.1): check
