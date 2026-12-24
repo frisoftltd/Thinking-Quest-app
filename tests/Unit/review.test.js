@@ -1,5 +1,5 @@
 /*
- * Node test for the pure helpers of assets/src/teacher/review.js (0.5.0 Teacher dashboard).
+ * Node test for the pure helpers of assets/src/teacher/review.js (0.5.0 Teacher dashboard; 0.5.1 filters and focus).
  * No npm packages. Run: node tests/Unit/review.test.js   (exit code 1 when any check fails)
  */
 'use strict';
@@ -28,15 +28,67 @@ check('page 3 of 45', [41, 45, 45], R.range(3, 20, 45));
 check('exactly 20', [1, 20, 20], R.range(1, 20, 20));
 check('one learner', [1, 1, 1], R.range(1, 20, 1));
 
-console.log('--- nextWaiting');
-var cards = [{ state: 'verified' }, { state: 'submitted' }, { state: 'revision' }, { state: 'submitted' }, { state: 'not_started' }];
-check('after 0 -> 1', 1, R.nextWaiting(cards, 0));
-check('after 1 -> 3', 3, R.nextWaiting(cards, 1));
-check('after 3 -> none', -1, R.nextWaiting(cards, 3));
-check('after last -> none', -1, R.nextWaiting(cards, 4));
-check('empty list', -1, R.nextWaiting([], 0));
-check('from -1 finds the first', 1, R.nextWaiting(cards, -1));
-check('holes are skipped', 2, R.nextWaiting([{ state: 'verified' }, null, { state: 'submitted' }], 0));
+console.log('--- matches (0.5.1: a filter only lists its own status)');
+var states = ['submitted', 'revision', 'verified', 'not_started'];
+var expect = { waiting: 'submitted', revision: 'revision', verified: 'verified', not_started: 'not_started' };
+Object.keys(expect).forEach(function (filter) {
+	states.forEach(function (state) {
+		check(filter + ' / ' + state, state === expect[filter], R.matches(filter, { state: state }));
+	});
+});
+states.forEach(function (state) {
+	check('all / ' + state, true, R.matches('all', { state: state }));
+});
+check('draft (not started) is not waiting', false, R.matches('waiting', { state: 'not_started', draft: true }));
+check('unknown filter lists nothing', false, R.matches('everything', { state: 'submitted' }));
+check('prototype key is not a filter', false, R.matches('toString', { state: 'submitted' }));
+check('missing card', false, R.matches('all', null));
+check('unknown state only under all', [false, true], [R.matches('waiting', { state: 'odd' }), R.matches('all', { state: 'odd' })]);
+
+console.log('--- keep');
+var mixed = [{ user_id: 1, state: 'submitted' }, { user_id: 2, state: 'verified' }, { user_id: 3, state: 'submitted' }, { user_id: 4, state: 'revision' }];
+check('waiting keeps waiting cards, in order', [1, 3], R.keep('waiting', mixed).map(function (c) { return c.user_id; }));
+check('verified keeps verified only', [2], R.keep('verified', mixed).map(function (c) { return c.user_id; }));
+check('all keeps every card', [1, 2, 3, 4], R.keep('all', mixed).map(function (c) { return c.user_id; }));
+check('no cards', [], R.keep('waiting', null));
+Object.keys(expect).forEach(function (filter) {
+	check('no ' + filter + ' result has another status', true, R.keep(filter, mixed).every(function (c) { return c.state === expect[filter]; }));
+});
+
+console.log('--- filterOf');
+check('submitted -> waiting', 'waiting', R.filterOf('submitted'));
+check('verified -> verified', 'verified', R.filterOf('verified'));
+check('revision -> revision', 'revision', R.filterOf('revision'));
+check('not started -> not_started', 'not_started', R.filterOf('not_started'));
+check('unknown -> empty', '', R.filterOf('odd'));
+
+console.log('--- pickNext (focus after a review)');
+check('next waiting after i', { index: 3, waiting: true }, R.pickNext(['verified', null, 'revision', 'submitted'], 1));
+check('skips leaving cards', { index: 2, waiting: true }, R.pickNext([null, null, 'submitted'], 0));
+check('wraps to an earlier waiting card', { index: 0, waiting: true }, R.pickNext(['submitted', null, 'verified'], 1));
+check('no waiting: next card after i', { index: 2, waiting: false }, R.pickNext(['verified', null, 'verified'], 1));
+check('no waiting, last card: the one before', { index: 0, waiting: false }, R.pickNext(['verified', null], 1));
+check('only leaving cards: none', null, R.pickNext([null, null], 0));
+check('empty: none', null, R.pickNext([], 0));
+check('i = -1 finds the first waiting', { index: 1, waiting: true }, R.pickNext(['verified', 'submitted'], -1));
+
+console.log('--- ordered and nextItem');
+var left = [
+	{ key: 'stage-1', counts: { waiting: 1 } },
+	{ key: 'activity-1', counts: { waiting: 0 } },
+	{ key: 'activity-2', counts: { waiting: 1 } },
+	{ key: 'activity-3', counts: { waiting: 0 } },
+	{ key: 'stage-2', counts: { waiting: 2 } }
+];
+check('activities first, then stages', ['activity-1', 'activity-2', 'activity-3', 'stage-1', 'stage-2'], R.ordered(left).map(function (i) { return i.key; }));
+check('next below with waiting work', 'activity-2', R.nextItem(left, 'activity-1').key);
+check('skips items without waiting', 'stage-1', R.nextItem(left, 'activity-2').key);
+check('stage after stage', 'stage-2', R.nextItem(left, 'stage-1').key);
+check('wraps to the top', 'activity-2', R.nextItem(left, 'stage-2').key);
+check('never the current item', null, R.nextItem([{ key: 'activity-1', counts: { waiting: 3 } }], 'activity-1'));
+check('nothing waiting anywhere', null, R.nextItem([{ key: 'activity-1', counts: { waiting: 0 } }, { key: 'activity-2', counts: { waiting: 0 } }], 'activity-1'));
+check('unknown key: first with waiting work', 'activity-2', R.nextItem(left, 'activity-9').key);
+check('no items', null, R.nextItem([], 'activity-1'));
 
 console.log('--- totals');
 var items = [

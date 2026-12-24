@@ -644,7 +644,12 @@ final class ChapterHome {
 			'clearSearch'    => __( 'Clear', 'tangnest-thinking-quest' ),
 			/* translators: 1: first shown, 2: last shown, 3: total. */
 			'showing'        => __( 'Showing %1$s–%2$s of %3$s', 'tangnest-thinking-quest' ),
-			'noneWaiting'    => __( 'No work is waiting for review.', 'tangnest-thinking-quest' ),
+			'caughtUp'       => __( 'All caught up on this item', 'tangnest-thinking-quest' ),
+			/* translators: 1: item name, 2: number of learners waiting. */
+			'nextItem'       => __( 'Next: %1$s · %2$s waiting →', 'tangnest-thinking-quest' ),
+			'nothingWaiting' => __( 'Nothing else is waiting for review.', 'tangnest-thinking-quest' ),
+			/* translators: %s: filter name, such as Verified. */
+			'movedTo'        => __( 'Moved to %s.', 'tangnest-thinking-quest' ),
 			'noneFound'      => __( 'No learners match.', 'tangnest-thinking-quest' ),
 			'noLearners'     => __( 'No learners are enrolled in this course yet.', 'tangnest-thinking-quest' ),
 			'previous'       => __( '← Previous', 'tangnest-thinking-quest' ),

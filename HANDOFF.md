@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.5.0 (Teacher dashboard: review by item, learner feedback box).
-- Previous: 0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool),
+- Released: 0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match).
+- Previous: 0.5.0 (Teacher dashboard: review by item, learner feedback box),
+  0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool),
   0.3.7 (Tool Vault screen an exact copy of V1.5's),
   0.3.6 (real evidence file upload; sticky save bar lined up with the cards, last on the screen),
   0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar),
@@ -14,7 +15,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 10 with 0.5.0 (migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -25,7 +26,7 @@
   checked on staging.
 - Phase 2: three learner activities, Tool Vault, saved drafts and submissions, Final Project — released (0.3.0-0.4.0),
   not tested on staging.
-- Phase 3: teacher review (Teacher dashboard, learner feedback box) — released (0.5.0),
+- Phase 3: teacher review (Teacher dashboard, learner feedback box) — released (0.5.0, 0.5.1),
   not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
@@ -533,8 +534,50 @@
   760px; controls at least 44px tall.
 - Notifications (email or other) are not part of 0.5.0 (decision 10: later).
 
+### Teacher dashboard fix (0.5.1)
+
+- Bug on staging: with "Waiting for review (0)" selected, a learner just verified still showed in
+  the list with the Verified pill and "Reopen for revision" (the card was redrawn in place).
+- A filter only ever lists cards with its status: Waiting = awaiting teacher, Revise requested,
+  Verified, Not started; All lists every status. `review.js` drops any card that does not match
+  the filter it was loaded for (guard; the server already filtered correctly).
+- After Verify, Ask to revise or Reopen: the filter chips, the item counts in the left list and
+  the 3 tiles update at once. If the card no longer matches the filter it shows only its name,
+  pill and the confirmation ("… Moved to Verified." / "… Moved to Revise requested."), no
+  buttons, then fades out and is removed after about 2 seconds; "Showing" and the pages are
+  recalculated, and an emptied page with later pages is reloaded. The All filter and the
+  per-learner view keep the card. If another teacher or the learner changed the work first
+  (409), the message stays about 4 seconds, then the card leaves the same way (decision A).
+- Focus moves at once to the next waiting card's comment box (oldest submission first); the page
+  does not jump when the card above leaves; the confirmation is read out by screen readers.
+  After Reopen in the Verified list, focus goes to the next card's name. Scrolling to a card now
+  stops below the sticky top bar.
+- When an item has no waiting cards (Waiting filter, no search): "All caught up on this item"
+  with a button for the next item below in the list (wrapping to the top) that has waiting work,
+  e.g. "Next: Stage 1 · My Goal · 2 waiting →"; none = "Nothing else is waiting for review."
+  The dashboard never switches item on its own; the button opens that item on Waiting.
+- Each fresh open of the dashboard starts on the first item with waiting work, on Waiting, page
+  1, search cleared. "← All items" from a learner and "Try again" keep the item and filter.
+  Clicking another item keeps the current filter (decision B).
+- Review rules, REST routes and the database are unchanged.
+
 ## Tests run
 
+- 0.5.1, outside the repo unless named: `php -l` on all 64 PHP files, `node --check` on all 10
+  JS files. Unit tests (in the repo): `review.test.js` 78 (was 30: filter match, guard, focus
+  choice, next item); 14 suites, 769 checks, all exit 0. REST flow test on a throwaway local
+  MariaDB: 193 of 193 (the 123 of 0.5.0 plus 70 new: for Activity 1, Activity 2 and Stage 1,
+  before and after reviews, every filter across all pages lists only its status, totals match
+  the counts and add up to All, waiting oldest first; Verify moves the oldest card to Verified
+  and the next becomes first; Ask to revise and Reopen move cards to Revise requested). Headless
+  Edge teacher suite with a mock API and synthetic learners: 74 of 74 at 1440, 1024, 390 and
+  full width (Verify one card: confirmation in sight, next waiting card focused at once, counts
+  at once; card still there at about 1.7 s, gone at 2 s, listed under Verified, focused card did
+  not move; Ask to revise; Reopen; 4 s conflict; a wrong-status card from the server dropped;
+  "All caught up" with the right Next button and no item switch; fresh open on Activity 1 /
+  Waiting; filter guard after every action). The same driver fails against 0.5.0's `review.js`
+  (the card stays under Waiting). Feedback 14/14, activity 144/144, preview 13/13, notready 4/4,
+  project 115/7/3/42 unchanged.
 - 0.5.0, outside the repo unless named: `php -l` on all PHP files, `node --check` on all 10 JS
   files. Unit tests (in the repo): new `ReviewRulesTest` 98 and `review.test.js` 30; updated
   `AccessPolicyTest` 91 (review rules) and `MigratorReadyTest` 46 (migrations 1-10,
@@ -719,6 +762,20 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Teacher dashboard fix (0.5.1):
+
+- After the update, as the course instructor on Activity 1 with Waiting selected: Verify one
+  learner; the confirmation shows about 2 seconds, the card leaves, focus is in the next
+  learner's comment box, and Waiting / Verified counts, the left list and the tiles change
+  without a reload; the learner appears under Verified. Same for Ask to revise and Reopen
+  (Revise requested).
+- Review the last waiting card of an item: "All caught up on this item" with the Next button;
+  the item does not change by itself; Next opens the named item on Waiting.
+- Leave the dashboard and open it again: first item with waiting work, on Waiting.
+- Two browsers (two teachers) on the same card: the second sees the message about 4 seconds,
+  then the card leaves Waiting.
+- With a screen reader, the confirmation is read out.
+
 Teacher dashboard (0.5.0):
 
 - After the update: `tq_db_version` = 10, table `tq_reviews` exists, Environment shows
@@ -890,6 +947,13 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Teacher dashboard fix (0.5.1) known risks:
+
+- After cards leave, a page can show fewer than 20 cards until the teacher changes page or
+  filter (the page reloads by itself only when it becomes empty).
+- Counts for other items in the left list come from the last load (or the last review); work
+  submitted meanwhile shows after the dashboard is opened again.
+
 Teacher dashboard (0.5.0) known risks:
 
 - Large courses: each item request reads every enrolled learner's row for that item and pages in
@@ -1028,6 +1092,11 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.5.1 release: on staging, check `tq_db_version` = 10 and run the 0.5.1 NOT RUN list
+(it covers the staging bug), then the rest of the 0.5.0 list, with test accounts (an
+instructor, an administrator with and without private access, two or three test learners with
+synthetic email addresses).
 
 After the 0.5.0 release: on staging, check `tq_db_version` = 10 and run the 0.5.0 NOT RUN list
 with test accounts (an instructor, an administrator with and without private access, two or

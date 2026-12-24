@@ -7,6 +7,11 @@
  *   chosen item as stacked cards, with filters, name search, paging (oldest waiting first) and a
  *   review box on each card: comment + Verify / Ask to revise (verified work: Reopen for revision).
  *   Saving one card moves focus to the next card without leaving the page.
+ *   0.5.1: a filter only ever lists cards with its status. A reviewed card shows its confirmation
+ *   for about 2 seconds, then leaves a filter it no longer matches; focus goes straight to the next
+ *   waiting card. An item with nothing left waiting shows "All caught up" with a button for the
+ *   next item that has waiting work (never switched on its own). Each fresh open of the dashboard
+ *   starts on the first item with waiting work, on the Waiting filter.
  * - #tq-learner-N: one learner's whole chapter, with the same inline review card per item.
  * The server decides who may review (course instructor; administrator with private access) and
  * which learners are listed. Comments being typed stay in memory only (never localStorage or
@@ -18,9 +23,93 @@
 	var LEARNER_RE = /^learner-(\d+)$/;
 	var STAGE_RE = /^stage-(\d+)$/;
 	var FILTERS = ['waiting', 'revision', 'verified', 'all', 'not_started'];
+	/** The card state each filter lists (0.5.1); 'all' lists every state. */
+	var FILTER_STATE = { waiting: 'submitted', revision: 'revision', verified: 'verified', not_started: 'not_started' };
+	/** The filter a card in each state belongs to. */
+	var STATE_FILTER = { submitted: 'waiting', revision: 'revision', verified: 'verified', not_started: 'not_started' };
+	/** How long a reviewed card stays before it leaves the filter (ms): confirmation, conflict. */
+	var LEAVE_OK = 2000;
+	var LEAVE_ERROR = 4000;
+	var FADE = 300;
 
 	/** Pure helpers, exported for tests. */
 	var Pure = {
+		/** Does the card belong in the filter? Unknown filters list nothing. */
+		matches: function (filter, card) {
+			if (!card) {
+				return false;
+			}
+			if (filter === 'all') {
+				return true;
+			}
+			return Object.prototype.hasOwnProperty.call(FILTER_STATE, filter) && card.state === FILTER_STATE[filter];
+		},
+		/** Only the cards that belong in the filter (the guard on every list shown). */
+		keep: function (filter, cards) {
+			return (cards || []).filter(function (card) {
+				return Pure.matches(filter, card);
+			});
+		},
+		/** The filter a card in this state belongs to ('' when unknown). */
+		filterOf: function (state) {
+			return STATE_FILTER[state] || '';
+		},
+		/** Items in the order of the left list: activities, then project stages. */
+		ordered: function (items) {
+			var list = items || [];
+			return list.filter(function (item) {
+				return /^activity-/.test(item.key);
+			}).concat(list.filter(function (item) {
+				return STAGE_RE.test(item.key);
+			}));
+		},
+		/** The next item below key (wrapping to the top) with work waiting; null when none. */
+		nextItem: function (items, key) {
+			var list = Pure.ordered(items);
+			var at = -1;
+			for (var i = 0; i < list.length; i++) {
+				if (list[i].key === key) {
+					at = i;
+				}
+			}
+			for (var step = 1; step <= list.length; step++) {
+				var item = list[(at + step + list.length) % list.length];
+				if (item && item.key !== key && item.counts && item.counts.waiting > 0) {
+					return item;
+				}
+			}
+			return null;
+		},
+		/**
+		 * Where focus goes after card i was reviewed. states: one entry per card shown, in order;
+		 * null for a card that is leaving. The next waiting card after i, else the first waiting
+		 * card before it; else (no waiting card) the next card after i, else the one before.
+		 * Returns { index, waiting } or null when no other card is left.
+		 */
+		pickNext: function (states, i) {
+			var j;
+			for (j = i + 1; j < states.length; j++) {
+				if (states[j] === 'submitted') {
+					return { index: j, waiting: true };
+				}
+			}
+			for (j = 0; j < i && j < states.length; j++) {
+				if (states[j] === 'submitted') {
+					return { index: j, waiting: true };
+				}
+			}
+			for (j = i + 1; j < states.length; j++) {
+				if (states[j]) {
+					return { index: j, waiting: false };
+				}
+			}
+			for (j = Math.min(i, states.length) - 1; j >= 0; j--) {
+				if (states[j]) {
+					return { index: j, waiting: false };
+				}
+			}
+			return null;
+		},
 		/** "Showing 1–20 of 34" numbers: first, last, total (0, 0, 0 when empty). */
 		range: function (page, perPage, total) {
 			if (!total) {
@@ -28,15 +117,6 @@
 			}
 			var first = (page - 1) * perPage + 1;
 			return [first, Math.min(total, first + perPage - 1), total];
-		},
-		/** Index of the next card still waiting for review after index i (-1 when none). */
-		nextWaiting: function (cards, i) {
-			for (var j = i + 1; j < cards.length; j++) {
-				if (cards[j] && cards[j].state === 'submitted') {
-					return j;
-				}
-			}
-			return -1;
 		},
 		/** Totals of the dashboard metrics from the item counts. */
 		totals: function (items) {
@@ -49,7 +129,7 @@
 		},
 		/** The item to open first: the first with work waiting, else the first item. */
 		firstKey: function (items) {
-			var list = items || [];
+			var list = Pure.ordered(items);
 			for (var i = 0; i < list.length; i++) {
 				if (list[i].counts && list[i].counts.waiting > 0) {
 					return list[i].key;
@@ -100,6 +180,8 @@
 					drafts: {},
 					flash: {},
 					reopen: {},
+					timers: [],
+					keep: false,
 					token: 0
 				};
 			}
@@ -182,6 +264,8 @@
 				if (r.status !== 200 || !r.json || !Array.isArray(r.json.cards)) {
 					throw r;
 				}
+				// 0.5.1 guard: a filter never shows a card with a different status.
+				r.json.cards = Pure.keep(r.json.filter, r.json.cards);
 				s.list = r.json;
 				s.page = r.json.page;
 				return r.json;
@@ -215,8 +299,32 @@
 			s.token++;
 			s.drafts = {};
 			s.reopen = {};
+			this.revStopTimers();
 			var m = LEARNER_RE.exec(key);
-			return m ? this.renderLearnerView(parseInt(m[1], 10), s.token) : this.renderItemView(s.token);
+			if (m) {
+				s.keep = false;
+				return this.renderLearnerView(parseInt(m[1], 10), s.token);
+			}
+			if (!s.keep) {
+				// 0.5.1: a fresh open starts on the first item with work waiting, on Waiting.
+				// "← All items" from a learner and "Try again" keep the item and filter.
+				s.key = null;
+				s.filter = 'waiting';
+				s.search = '';
+				s.page = 1;
+				s.list = null;
+			}
+			s.keep = false;
+			return this.renderItemView(s.token);
+		};
+
+		/** Cancels the pending "card leaves the filter" removals. */
+		App.prototype.revStopTimers = function () {
+			var s = this.rev();
+			s.timers.forEach(function (timer) {
+				clearTimeout(timer);
+			});
+			s.timers = [];
 		};
 
 		/** The screen is still the one that started a request. */
@@ -303,7 +411,8 @@
 			refs.revShowing = el('p', { className: 'tq-rev__showing', 'aria-live': 'polite', tabindex: '-1' });
 			refs.revCards = el('div', { className: 'tq-rev__cards' });
 			refs.revPager = el('nav', { className: 'tq-rev__pager', 'aria-label': r.pagesLabel });
-			append(refs.revMain, [refs.revItemHead, el('div', { className: 'tq-rev__tools' }, [refs.revFilters, form]), refs.revShowing, refs.revCards, refs.revPager]);
+			refs.revAnnounce = el('p', { className: 'tq-work__sr', role: 'status', 'aria-live': 'polite' });
+			append(refs.revMain, [refs.revItemHead, el('div', { className: 'tq-rev__tools' }, [refs.revFilters, form]), refs.revShowing, refs.revAnnounce, refs.revCards, refs.revPager]);
 
 			inner.appendChild(el('div', { className: 'tq-rev__layout' }, [nav, refs.revMain]));
 			refs.revShowing.textContent = r.loading;
@@ -352,6 +461,7 @@
 				el('p', { text: text }),
 				el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: r.tryAgain, onclick: function () {
 					if (self.revLive(token)) {
+						self.rev().keep = true;
 						self.render(self.current, 'title');
 					}
 				} })
@@ -429,6 +539,7 @@
 			var self = this;
 			var r = this.t.review || {};
 			var refs = this.refs;
+			this.revStopTimers(); // The new list comes from the server: nothing left to remove.
 			if (refs.revShowing) {
 				refs.revShowing.textContent = r.loading;
 			}
@@ -495,25 +606,82 @@
 				refs.revClear.hidden = !s.search;
 			}
 
-			var range = Pure.range(list.page, list.per_page, list.total);
-			refs.revShowing.textContent = list.total ? fmt(r.showing, range[0], range[1], range[2]) : '';
+			this.revPaintShowing();
 
 			refs.revCards.removeAttribute('aria-busy');
 			refs.revCards.textContent = '';
 			if (!list.cards.length) {
-				var learners = s.overview && s.overview.metrics ? s.overview.metrics.learners : 0;
-				var empty = !learners ? r.noLearners : (s.search ? r.noneFound : (list.filter === 'waiting' ? r.noneWaiting : r.noneFound));
-				refs.revCards.appendChild(el('p', { className: 'tq-rev__empty', text: empty }));
+				this.revPaintEmpty();
 			}
 			list.cards.forEach(function (card, i) {
-				refs.revCards.appendChild(self.revCard(card, {
-					index: i,
-					onReviewed: function (fresh, node, flash, kind) {
-						self.revReplaced(fresh, node, i, flash, kind);
-					}
-				}));
+				refs.revCards.appendChild(self.revCard(card, self.revCtx(card, i)));
 			});
 			this.revPaintPager();
+		};
+
+		/** The item view's card context: the review callback finds its card by id, not index. */
+		App.prototype.revCtx = function (card, i) {
+			var self = this;
+			var id = cardId(card);
+			return {
+				index: i,
+				onReviewed: function (fresh, node, flash, kind) {
+					self.revReplaced(fresh, node, id, flash, kind);
+				}
+			};
+		};
+
+		App.prototype.revPaintShowing = function () {
+			var r = this.t.review || {};
+			var list = this.rev().list;
+			var range = Pure.range(list.page, list.per_page, list.total);
+			if (list.total && list.cards.length) {
+				range[1] = Math.min(range[1], range[0] + list.cards.length - 1); // After cards left this page.
+			}
+			this.refs.revShowing.textContent = list.total ? fmt(r.showing, range[0], range[1], range[2]) : '';
+		};
+
+		/**
+		 * The empty list. Waiting with no search: "All caught up on this item", with a button for
+		 * the next item that has work waiting (the teacher chooses; nothing switches on its own).
+		 * Returns the node to focus, or null.
+		 */
+		App.prototype.revPaintEmpty = function () {
+			var self = this;
+			var r = this.t.review || {};
+			var s = this.rev();
+			var list = s.list;
+			var host = this.refs.revCards;
+			var learners = s.overview && s.overview.metrics ? s.overview.metrics.learners : 0;
+			if (!learners || s.search || list.filter !== 'waiting') {
+				var p = el('p', { className: 'tq-rev__empty', tabindex: '-1', text: !learners ? r.noLearners : r.noneFound });
+				host.appendChild(p);
+				return p;
+			}
+			var title = el('h4', { className: 'tq-rev__caught-title', tabindex: '-1', text: r.caughtUp });
+			var next = Pure.nextItem(s.overview ? s.overview.items : [], s.key);
+			var action;
+			if (next) {
+				action = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-work__btn--cyan tq-rev__next-item', 'data-tq-rev-next': next.key, text: fmt(r.nextItem, this.revItemTitle(next.key), next.counts.waiting) });
+				action.addEventListener('click', function () {
+					self.teacherGuard(function () {
+						s.filter = 'waiting';
+						s.search = '';
+						if (self.refs.revSearchInput) {
+							self.refs.revSearchInput.value = '';
+						}
+						self.revChoose(next.key);
+					}, action);
+				});
+			} else {
+				action = el('p', { className: 'tq-rev__muted', text: r.nothingWaiting });
+			}
+			host.appendChild(el('div', { className: 'tq-rev__empty tq-rev__caught' }, [
+				el('span', { className: 'tq-rev__caught-icon', 'aria-hidden': 'true', text: '✓' }),
+				title,
+				action
+			]));
+			return title;
 		};
 
 		App.prototype.revPaintPager = function () {
@@ -548,47 +716,163 @@
 			append(pager, [prev, el('span', { className: 'tq-rev__page', text: fmt(r.pageOf, list.page, list.pages) }), next]);
 		};
 
-		/** After a review (or a refusal) in the item view: new card in place, counts, next card. */
-		App.prototype.revReplaced = function (fresh, node, i, flash, kind) {
+		/**
+		 * After a review (or a refusal) in the item view. The card is redrawn with its message.
+		 * 0.5.1: when its new state no longer matches the filter it shows the message only, leaves
+		 * after LEAVE_OK (LEAVE_ERROR for a refusal) and focus moves at once to the next waiting
+		 * card. Counts were already updated by revCounts().
+		 */
+		App.prototype.revReplaced = function (fresh, node, id, flash, kind) {
 			var self = this;
+			var r = this.t.review || {};
 			var s = this.rev();
-			if (!s.list) {
+			var list = s.list;
+			if (!list) {
+				return;
+			}
+			var i = indexOfCard(list.cards, id);
+			if (i < 0) {
 				return;
 			}
 			if (fresh) {
-				s.list.cards[i] = fresh;
+				list.cards[i] = fresh;
 			}
-			var card = s.list.cards[i];
-			s.flash[cardId(card)] = { text: flash, kind: kind };
-			var replacement = this.revCard(card, {
-				index: i,
-				onReviewed: function (f, n, fl, k) {
-					self.revReplaced(f, n, i, fl, k);
-				}
-			});
+			var card = list.cards[i];
+			var leaving = !Pure.matches(list.filter, card);
+			var text = flash;
+			if (leaving && kind === 'ok') {
+				text += ' ' + fmt(r.movedTo, (r.filters || {})[Pure.filterOf(card.state)] || card.state);
+			}
+			s.flash[id] = { text: text, kind: kind };
+			var ctx = this.revCtx(card, i);
+			ctx.leaving = leaving;
+			var replacement = this.revCard(card, ctx);
 			if (node && node.parentNode) {
 				node.parentNode.replaceChild(replacement, node);
 			}
-			delete s.flash[cardId(card)];
-			if (kind !== 'ok') {
-				var again = replacement.querySelector('.tq-rev__flash');
-				if (again) {
-					again.focus();
+			delete s.flash[id];
+			if (leaving && this.refs.revAnnounce) {
+				this.refs.revAnnounce.textContent = text; // Focus moves on: the message is read out here.
+			}
+			var own = replacement.querySelector('.tq-rev__flash');
+			if (!leaving) {
+				if (kind !== 'ok') {
+					if (own) {
+						own.focus();
+					}
+					return;
+				}
+				// Only the "All" filter keeps a reviewed card: on to the next waiting card.
+				if (!this.revFocusNext(replacement, true) && own) {
+					own.focus();
 				}
 				return;
 			}
-			var j = Pure.nextWaiting(s.list.cards, i);
-			var nextNode = j >= 0 ? this.refs.revCards.querySelector('[data-tq-card-index="' + j + '"] textarea') : null;
-			if (nextNode) {
-				if (nextNode.scrollIntoView) {
-					nextNode.closest('.tq-rev__card').scrollIntoView({ block: 'start' });
+			replacement.classList.add('tq-rev__card--leaving');
+			this.revScrollTo(replacement); // The message stays in sight above the next card.
+			if (!this.revFocusNext(replacement, false, true) && own) {
+				own.focus(); // Nothing else on the page: the message keeps focus until the card leaves.
+			}
+			var token = s.token;
+			var delay = kind === 'ok' ? LEAVE_OK : LEAVE_ERROR;
+			s.timers.push(setTimeout(function () {
+				if (self.revLive(token) && self.rev().list === list) {
+					replacement.classList.add('tq-rev__card--fading');
 				}
-				nextNode.focus({ preventScroll: true });
-			} else {
-				var done = replacement.querySelector('.tq-rev__flash');
-				if (done) {
-					done.focus();
+			}, Math.max(0, delay - FADE)));
+			s.timers.push(setTimeout(function () {
+				if (self.revLive(token) && self.rev().list === list) {
+					self.revRemove(replacement, id);
 				}
+			}, delay));
+		};
+
+		function indexOfCard(cards, id) {
+			for (var i = 0; i < cards.length; i++) {
+				if (cards[i] && cardId(cards[i]) === id) {
+					return i;
+				}
+			}
+			return -1;
+		}
+
+		/**
+		 * Focuses the card that comes next after node (Pure.pickNext): a waiting card's comment box,
+		 * else that card's name; stay: do not scroll to it. Returns false when no other card is left.
+		 */
+		App.prototype.revFocusNext = function (node, waitingOnly, stay) {
+			var nodes = Array.prototype.slice.call(this.refs.revCards.querySelectorAll('.tq-rev__card'));
+			var states = nodes.map(function (n) {
+				return n.classList.contains('tq-rev__card--leaving') ? null : n.getAttribute('data-tq-state');
+			});
+			var pick = Pure.pickNext(states, nodes.indexOf(node));
+			if (!pick || (waitingOnly && !pick.waiting)) {
+				return false;
+			}
+			var target = nodes[pick.index].querySelector(pick.waiting ? 'textarea' : '.tq-rev__name');
+			if (!target) {
+				return false;
+			}
+			if (!stay) {
+				this.revScrollTo(nodes[pick.index]);
+			}
+			target.focus({ preventScroll: true });
+			return true;
+		};
+
+		/** Scrolls a card to the top of the screen, below the sticky top bar (its height varies). */
+		App.prototype.revScrollTo = function (node) {
+			if (!node || !node.scrollIntoView) {
+				return;
+			}
+			node.scrollIntoView({ block: 'start' });
+			var bar = this.screen ? this.screen.querySelector('.tq-topbar') : null;
+			if (bar && this.screen) {
+				var overlap = bar.getBoundingClientRect().bottom + 12 - node.getBoundingClientRect().top;
+				if (overlap > 0) {
+					this.screen.scrollTop -= overlap;
+				}
+			}
+		};
+
+		/** Takes a reviewed card off the list it no longer belongs to, keeping the page still. */
+		App.prototype.revRemove = function (node, id) {
+			var s = this.rev();
+			var list = s.list;
+			var i = indexOfCard(list.cards, id);
+			if (i >= 0 && !Pure.matches(list.filter, list.cards[i])) {
+				list.cards.splice(i, 1);
+				list.total = Math.max(0, list.total - 1);
+				list.pages = Math.max(1, Math.ceil(list.total / list.per_page));
+			}
+			var active = document.activeElement;
+			var hadFocus = !active || active === document.body || node.contains(active);
+			var anchor = !hadFocus && this.refs.revCards.contains(active) ? active : null;
+			var before = anchor ? anchor.getBoundingClientRect().top : 0;
+			if (node.parentNode) {
+				node.parentNode.removeChild(node);
+			}
+			if (anchor && this.screen) {
+				this.screen.scrollTop += anchor.getBoundingClientRect().top - before;
+			}
+			this.revPaintShowing();
+			this.revPaintPager();
+			var focus = null;
+			if (!list.cards.length) {
+				if (list.total > 0) {
+					// This page is empty but later pages are not: load the page again to fill it.
+					this.revRefresh(s.token, hadFocus ? 'showing' : null);
+					return;
+				}
+				this.refs.revCards.textContent = '';
+				focus = this.revPaintEmpty();
+			} else if (hadFocus) {
+				var rest = this.refs.revCards.querySelectorAll('.tq-rev__card');
+				var near = rest[Math.min(Math.max(i, 0), rest.length - 1)];
+				focus = (near && near.querySelector('textarea, .tq-rev__name')) || this.refs.revShowing;
+			}
+			if (focus && hadFocus) {
+				focus.focus();
 			}
 		};
 
@@ -627,7 +911,7 @@
 			var s = this.rev();
 			var id = cardId(card);
 			var base = 'tq-rev-' + card.key + '-' + card.user_id;
-			var node = el('article', { className: 'tq-rev__card tq-rev__card--' + card.state, 'aria-labelledby': base + '-name', 'data-tq-card-index': ctx.learnerView ? null : String(ctx.index), 'data-tq-card': id });
+			var node = el('article', { className: 'tq-rev__card tq-rev__card--' + card.state, 'aria-labelledby': base + '-name', 'data-tq-card-index': ctx.learnerView ? null : String(ctx.index), 'data-tq-card': id, 'data-tq-state': card.state });
 
 			var meta = [];
 			if (card.submitted_at) {
@@ -638,12 +922,12 @@
 			}
 			var head = el('header', { className: 'tq-rev__card-head' }, [
 				el('div', { className: 'tq-rev__who' }, [
-					el('h4', { id: base + '-name', className: 'tq-rev__name', text: ctx.learnerView ? this.revItemTitle(card.key) : card.name }),
+					el('h4', { id: base + '-name', className: 'tq-rev__name', tabindex: '-1', text: ctx.learnerView ? this.revItemTitle(card.key) : card.name }),
 					meta.length ? el('p', { className: 'tq-rev__meta', text: meta.join(' · ') }) : null
 				]),
 				this.revPill(card.state),
 				card.draft ? el('span', { className: 'tq-rev__pill tq-rev__pill--draft', text: r.draftInProgress }) : null,
-				ctx.learnerView ? null : el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-rev__open', text: r.openLearner, 'aria-label': r.openLearner.replace(/\s*→\s*$/, '') + ': ' + card.name, onclick: function (event) {
+				ctx.learnerView || ctx.leaving ? null : el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-rev__open', text: r.openLearner, 'aria-label': r.openLearner.replace(/\s*→\s*$/, '') + ': ' + card.name, onclick: function (event) {
 					var opener = event.currentTarget;
 					self.teacherGuard(function () {
 						self.goTo('learner-' + card.user_id);
@@ -651,6 +935,13 @@
 				} })
 			]);
 			node.appendChild(head);
+
+			if (ctx.leaving) {
+				// 0.5.1: a card leaving its filter shows its message only, no buttons, until it goes.
+				var gone = s.flash[id];
+				node.appendChild(el('p', { className: 'tq-rev__flash tq-rev__flash--' + (gone ? gone.kind : 'ok'), tabindex: '-1', text: gone ? gone.text : '' }));
+				return node;
+			}
 
 			if (card.state === 'not_started') {
 				node.appendChild(el('div', { className: 'tq-rev__waiting' }, [
@@ -958,6 +1249,7 @@
 			inner.appendChild(el('nav', { className: 'tq-rev__back' }, el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: r.backToItems, onclick: function (event) {
 				var opener = event.currentTarget;
 				self.teacherGuard(function () {
+					self.rev().keep = true;
 					self.goTo('teacher');
 				}, opener);
 			} })));

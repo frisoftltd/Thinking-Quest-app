@@ -2394,6 +2394,66 @@
 	text-align: center;
 }
 
+.tq-work.tq-work--teacher .tq-rev__caught {
+	display: grid;
+	gap: 10px;
+	justify-items: center;
+	border-style: solid;
+	border-color: #bfe8cd;
+	background: #f2fbf5;
+	color: #14764e;
+}
+
+.tq-work.tq-work--teacher .tq-rev__caught-icon {
+	display: grid;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: #e2f8e8;
+	font-size: 20px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-rev__caught-title {
+	margin: 0;
+	color: #14764e;
+	font-size: 17px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-rev__caught-title:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__next-item {
+	white-space: normal;
+}
+
+/* 0.5.1: a reviewed card that no longer matches the filter shows its message, then leaves. */
+.tq-work.tq-work--teacher .tq-rev__card--leaving {
+	transition: opacity 0.3s ease;
+}
+
+.tq-work.tq-work--teacher .tq-rev__card--fading {
+	opacity: 0;
+}
+
+.tq-work.tq-work--teacher .tq-rev__name:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__name:focus-visible {
+	outline: 3px solid #0e8aa8;
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.tq-work.tq-work--teacher .tq-rev__card--leaving {
+		transition: none;
+	}
+}
+
 .tq-work.tq-work--teacher .tq-rev__problem {
 	display: grid;
 	gap: 10px;
