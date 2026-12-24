@@ -14,9 +14,11 @@ namespace Tangnest\ThinkingQuest\Admin;
 use Tangnest\ThinkingQuest\Access\Capabilities;
 use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
+use Tangnest\ThinkingQuest\Domain\ResponseValidator;
 use Tangnest\ThinkingQuest\Domain\MappingService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -333,7 +335,7 @@ final class SettingsPage {
 		<p class="description">
 			<?php
 			/* translators: %s: environment type, such as staging. */
-			printf( esc_html__( 'Shown because the site environment is "%s". Use it to test the Final Project before teacher review exists. Only submitted activities can be marked verified; only verified activities can be set back to submitted. Every use is logged.', 'tangnest-thinking-quest' ), esc_html( wp_get_environment_type() ) );
+			printf( esc_html__( 'Shown because the site environment is "%s". Use it to test the Final Project and the Teacher dashboard. "Submit all activities" submits the learner\'s draft or revision activities (a draft that is not complete is replaced by test text), so they wait for review. Only submitted activities can be marked verified; only verified activities can be set back to submitted. Every use is logged.', 'tangnest-thinking-quest' ), esc_html( wp_get_environment_type() ) );
 			?>
 		</p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -343,6 +345,7 @@ final class SettingsPage {
 				<?php esc_html_e( 'Learner user ID', 'tangnest-thinking-quest' ); ?>
 				<input type="number" name="user_id" min="1" step="1" class="small-text" required>
 			</label>
+			<button type="submit" name="tq_mode" value="submit" class="button button-secondary"><?php esc_html_e( 'Submit all activities', 'tangnest-thinking-quest' ); ?></button>
 			<button type="submit" name="tq_mode" value="verify" class="button button-secondary"><?php esc_html_e( 'Mark activities verified', 'tangnest-thinking-quest' ); ?></button>
 			<button type="submit" name="tq_mode" value="reset" class="button button-secondary"><?php esc_html_e( 'Set back to submitted', 'tangnest-thinking-quest' ); ?></button>
 		</form>
@@ -531,11 +534,14 @@ final class SettingsPage {
 		}
 		$user_id = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
 		$mode    = isset( $_POST['tq_mode'] ) ? sanitize_key( wp_unslash( $_POST['tq_mode'] ) ) : '';
-		if ( ! in_array( $mode, array( 'verify', 'reset' ), true ) ) {
+		if ( ! in_array( $mode, array( 'submit', 'verify', 'reset' ), true ) ) {
 			$this->finish( 'error', __( 'Choose an action.', 'tangnest-thinking-quest' ) );
 		}
 		if ( 0 === $user_id || ! get_userdata( $user_id ) ) {
 			$this->finish( 'error', __( 'No user found with that ID.', 'tangnest-thinking-quest' ) );
+		}
+		if ( 'submit' === $mode ) {
+			$this->test_submit_activities( $user_id );
 		}
 		$from    = 'verify' === $mode ? ItemRules::STATUS_SUBMITTED : ItemRules::STATUS_VERIFIED;
 		$to      = 'verify' === $mode ? ItemRules::STATUS_VERIFIED : ItemRules::STATUS_SUBMITTED;
@@ -560,6 +566,46 @@ final class SettingsPage {
 				/* translators: 1: number of activities, 2: user ID. */
 				_n( '%1$d activity changed for user #%2$d.', '%1$d activities changed for user #%2$d.', $changed, 'tangnest-thinking-quest' ),
 				$changed,
+				$user_id
+			)
+		);
+	}
+
+	/**
+	 * Staging test tool (0.5.0): submits the learner's draft or revision activities so the
+	 * Teacher dashboard has work to review. A draft that would not pass the submit check is
+	 * replaced by fixed test text. Logged with ids and counts only. Ends the request.
+	 *
+	 * @param int $user_id Learner.
+	 */
+	private function test_submit_activities( $user_id ) {
+		$validator = new ResponseValidator();
+		$content   = new ContentRepository();
+		$done      = 0;
+		foreach ( $this->items->submittable_activities( $user_id ) as $item ) {
+			$check = $validator->validate( null !== $item['draft'] ? $item['draft'] : array(), ResponseValidator::MODE_SUBMIT );
+			$value = $check['valid'] ? $check['value'] : array(
+				'answers'  => array( __( 'Test answer for staging (1).', 'tangnest-thinking-quest' ), __( 'Test answer for staging (2).', 'tangnest-thinking-quest' ) ),
+				'evidence' => __( 'Test evidence for staging.', 'tangnest-thinking-quest' ),
+				'route'    => array(),
+			);
+			$chapter = $this->chapters->find( (int) $item['chapter_id'] );
+			$version = $chapter ? $content->published_for( $chapter ) : null;
+			$result  = $this->items->submit( $item['id'], $user_id, $item['lock_version'], ContentRepository::encode( $value ), 'test-' . wp_generate_uuid4(), $version ? (int) $version['id'] : 0 );
+			if ( ItemRepository::SUBMIT_OK === $result ) {
+				$done++;
+			}
+		}
+		if ( 0 === $done ) {
+			$this->finish( 'error', __( 'Nothing changed: this learner has no draft or revision activities. The learner must open the chapter once first.', 'tangnest-thinking-quest' ) );
+		}
+		$this->audit->log( get_current_user_id(), 'test_activities_submitted', 'user', $user_id, null, ItemRules::STATUS_SUBMITTED . ' x' . $done );
+		$this->finish(
+			'success',
+			sprintf(
+				/* translators: 1: number of activities, 2: user ID. */
+				_n( '%1$d activity submitted for user #%2$d.', '%1$d activities submitted for user #%2$d.', $done, 'tangnest-thinking-quest' ),
+				$done,
 				$user_id
 			)
 		);

@@ -73,6 +73,12 @@ final class Tables {
 		return $wpdb->prefix . 'tq_submission_files';
 	}
 
+	/** @return string Teacher reviews, one row per review; rows are never changed (0.5.0). */
+	public static function reviews() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_reviews';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

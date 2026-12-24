@@ -1,7 +1,7 @@
 <?php
 /**
  * Plain PHP unit test for the 0.3.1 schema guard (Migrator::work_ready) and the programme
- * rename (Migration007), the 0.3.6 file guard and the 0.4.0 Final Project guard (project_ready). WordPress is replaced by two tiny stand-ins: get_option() and a
+ * rename (Migration007), the 0.3.6 file guard, the 0.4.0 Final Project guard (project_ready) and the 0.5.0 review guard (review_ready). WordPress is replaced by two tiny stand-ins: get_option() and a
  * $wpdb that records queries. No database needed.
  *
  * Run: php tests/Unit/MigratorReadyTest.php
@@ -77,8 +77,10 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 9 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 9', 9, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 10 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 10', 10, Migrator::target_version() );
+tq_check( 'migration 10 is teacher reviews', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration010Reviews', Migrator::migrations()[10] );
+tq_check( 'teacher reviews need schema 10', 10, Migrator::REVIEW_SCHEMA );
 tq_check( 'migration 9 is the Final Project', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration009FinalProject', Migrator::migrations()[9] );
 tq_check( 'the Final Project needs schema 9', 9, Migrator::PROJECT_SCHEMA );
 tq_check( 'migration 8 is evidence files', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration008EvidenceFiles', Migrator::migrations()[8] );
@@ -117,6 +119,15 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 6' => array( 
 }
 $tq_options = array( Migrator::OPTION => 9 );
 tq_check( 'schema 9: files_ready too', true, Migrator::files_ready() );
+
+echo '--- Review guard (0.5.0)' . PHP_EOL;
+foreach ( array( 'option missing' => array( null, false ), 'schema 6' => array( 6, false ), 'schema 9 (0.4.0)' => array( 9, false ), 'schema 10' => array( 10, true ), 'string "10"' => array( '10', true ), 'string "9"' => array( '9', false ), 'junk value' => array( 'abc', false ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': review_ready', $case[1], Migrator::review_ready() );
+}
+$tq_options = array( Migrator::OPTION => 10 );
+tq_check( 'schema 10: project_ready too', true, Migrator::project_ready() );
+tq_check( 'schema 10: work_ready too', true, Migrator::work_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

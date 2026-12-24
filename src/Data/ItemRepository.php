@@ -238,6 +238,30 @@ final class ItemRepository {
 	}
 
 	/**
+	 * Staging test tool (0.5.0): a learner's activity items that can be submitted (draft or
+	 * revision), in every chapter.
+	 *
+	 * @param int $user_id Learner.
+	 * @return array[]
+	 */
+	public function submittable_activities( $user_id ) {
+		global $wpdb;
+		$table    = Tables::items();
+		$keys     = ItemRules::ITEM_KEYS;
+		$statuses = ItemRules::statuses_for( ItemRules::ACTION_SUBMIT );
+		$in_keys  = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		$in_stat  = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		$rows     = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE user_id = %d AND item_key IN ({$in_keys}) AND status IN ({$in_stat}) ORDER BY id",
+				array_merge( array( (int) $user_id ), $keys, $statuses )
+			),
+			ARRAY_A
+		);
+		return array_map( array( $this, 'normalise' ), (array) $rows );
+	}
+
+	/**
 	 * @param int    $item_id    Item id.
 	 * @param string $request_id Client request id.
 	 * @return array|null

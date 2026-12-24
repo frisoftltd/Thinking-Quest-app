@@ -20,6 +20,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration006LearnerWork;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration007ProgrammeTitle;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration008EvidenceFiles;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration009FinalProject;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration010Reviews;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -40,6 +41,9 @@ final class Migrator {
 	/** The Final Project needs migration 9 (content version 2, slot file tables). 0.4.0 */
 	const PROJECT_SCHEMA = 9;
 
+	/** Teacher reviews need migration 10 (tq_reviews). 0.5.0 */
+	const REVIEW_SCHEMA = 10;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -56,6 +60,7 @@ final class Migrator {
 			7 => Migration007ProgrammeTitle::class,
 			8 => Migration008EvidenceFiles::class,
 			9 => Migration009FinalProject::class,
+			10 => Migration010Reviews::class,
 		);
 	}
 
@@ -94,6 +99,16 @@ final class Migrator {
 	 */
 	public static function project_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::PROJECT_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has the review table (0.5.0). Below 10 the Teacher tab stays
+	 * "Opening soon" and the review routes answer 503.
+	 *
+	 * @return bool
+	 */
+	public static function review_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::REVIEW_SCHEMA;
 	}
 
 	/**

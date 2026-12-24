@@ -18,6 +18,7 @@ use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
+use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\MappingService;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Frontend\ChapterShortcode;
@@ -27,6 +28,7 @@ use Tangnest\ThinkingQuest\Integration\CompletionGuard;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Rest\FileController;
 use Tangnest\ThinkingQuest\Rest\RestController;
+use Tangnest\ThinkingQuest\Rest\ReviewController;
 use Tangnest\ThinkingQuest\Rest\WorkController;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -77,6 +79,7 @@ final class Plugin {
 		( new RestController( $adapter, $chapters, $progress, $access, $mapping ) )->register();
 		( new WorkController( $chapters, $content, $items, $access, $work ) )->register();
 		( new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit ) )->register();
+		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();
 

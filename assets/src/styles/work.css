@@ -2017,3 +2017,825 @@
 		padding: 18px;
 	}
 }
+
+/* ==========================================================================
+ * 0.5.0: learner side, the V1.5 feedback box (".quest-success") with the teacher's
+ * comment, for both "reviewed" and "suggestion"; earlier comments under it.
+ * ========================================================================== */
+.tq-work.tq-work--activity .tq-work__banner--revision.tq-feedback {
+	justify-items: center;
+	padding: 25px;
+	border: 2px solid #2bb49a;
+	border-radius: 20px;
+	background: linear-gradient(120deg, #dcfff1, #e7f8ff);
+	color: #103852;
+	text-align: center;
+}
+
+.tq-work.tq-work .tq-feedback__comment {
+	max-width: 62ch;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work .tq-feedback__note {
+	font-size: 15px;
+	font-weight: 700;
+}
+
+.tq-work .tq-feedback__earlier {
+	margin: 12px 0;
+	padding: 12px 16px;
+	border: 1px solid #d5e4eb;
+	border-radius: 14px;
+	background: #ffffff;
+	color: #20364f;
+}
+
+.tq-work .tq-feedback__earlier summary {
+	min-height: 44px;
+	display: flex;
+	align-items: center;
+	font-weight: 800;
+	cursor: pointer;
+}
+
+.tq-work.tq-work .tq-feedback__list {
+	display: grid;
+	gap: 8px;
+	margin-top: 6px;
+}
+
+.tq-work .tq-feedback__item {
+	padding: 9px 12px;
+	border: 1px solid #b7d1ef;
+	border-radius: 12px;
+	background: #e3f0ff;
+	color: #153a69;
+}
+
+.tq-work .tq-feedback__item small {
+	display: block;
+	font-size: 12px;
+	font-weight: 800;
+	opacity: 0.8;
+}
+
+.tq-work.tq-work .tq-feedback__item p {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+ * 0.5.0: Teacher dashboard (#tq-teacher, #tq-learner-N). V1.5 teacher values
+ * (.sectionhead, .panel, .metric-grid, .pill colours, .prompt-card, .bubble,
+ * .teacher-review-item), with 44px controls. Everything is scoped to .tq-work--teacher.
+ * ========================================================================== */
+.tq-work.tq-work--teacher {
+	background: linear-gradient(180deg, #f1faf9 0, #f7f9fd 400px, #f5f8fb 100%);
+}
+
+.tq-work.tq-work--teacher .tq-rev {
+	max-width: 1140px;
+	padding: 25px 18px 70px;
+	color: #20364f;
+	font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+	font-size: 16px;
+	line-height: 1.5;
+}
+
+.tq-work.tq-work--teacher .tq-rev__head {
+	margin: 28px 0 14px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__eyebrow {
+	display: block;
+	color: #0c7988;
+	font-size: 12px;
+	font-weight: 950;
+	letter-spacing: 0.11em;
+	text-transform: uppercase;
+}
+
+.tq-work.tq-work--teacher .tq-work__title.tq-rev__title {
+	margin: 2px 0 0;
+	color: #132241;
+	font-size: 27px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.tq-work.tq-work--teacher .tq-rev__intro {
+	margin-top: 6px;
+	color: #5e7284;
+	font-size: 14px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__panel {
+	margin-bottom: 18px;
+	padding: 20px 24px;
+	border: 1px solid #e0e9f0;
+	border-radius: 22px;
+	background: #ffffff;
+	box-shadow: 0 5px 22px rgba(30, 57, 85, 0.045);
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-rev__metrics {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__metrics--two {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tq-work.tq-work--teacher .tq-rev__metric {
+	padding: 14px;
+	border: 1px solid #deebf1;
+	border-radius: 17px;
+	background: #f4fafc;
+}
+
+.tq-work.tq-work--teacher .tq-rev__metric strong {
+	display: block;
+	color: #132241;
+	font-size: 26px;
+	line-height: 1.2;
+}
+
+.tq-work.tq-work--teacher .tq-rev__metric span {
+	color: #5e7284;
+	font-size: 12px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__layout {
+	display: grid;
+	grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
+	gap: 18px;
+	align-items: start;
+}
+
+/* Left: the items. */
+.tq-work.tq-work--teacher .tq-rev__items {
+	position: sticky;
+	top: 12px;
+	padding: 16px;
+	border: 1px solid #e0e9f0;
+	border-radius: 22px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work--teacher .tq-rev__h3 {
+	margin-bottom: 8px;
+	color: #132241;
+	font-size: 19px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-rev__group {
+	margin: 12px 0 6px;
+	color: #0c7988;
+	font-size: 12px;
+	font-weight: 900;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item-list {
+	display: grid;
+	gap: 6px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item {
+	display: grid;
+	gap: 2px;
+	width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 9px 12px;
+	border: 2px solid #dbe7ee;
+	border-radius: 14px;
+	background: #ffffff;
+	color: #20364f;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item:hover {
+	border-color: #9fd8dc;
+	background: #f4fafc;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item--current {
+	border-color: #0c7988;
+	background: #e9f7fb;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item-title {
+	color: #132241;
+	font-size: 15px;
+	font-weight: 800;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item-counts {
+	color: #5e7284;
+	font-size: 12.5px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item--waiting .tq-rev__item-counts {
+	color: #825e05;
+	font-weight: 700;
+}
+
+/* The phone item picker replaces the list. */
+.tq-work.tq-work--teacher .tq-rev__select-wrap {
+	display: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__label {
+	display: block;
+	margin-bottom: 6px;
+	color: #20364f;
+	font-size: 15px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-rev__select,
+.tq-work.tq-work--teacher .tq-rev__search-input {
+	width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 8px 12px;
+	border: 2px solid #cbdce6;
+	border-radius: 12px;
+	background: #ffffff;
+	color: #20364f;
+	font: inherit;
+	font-size: 16px;
+}
+
+/* Right: the chosen item. */
+.tq-work.tq-work--teacher .tq-rev__main {
+	min-width: 0;
+	padding: 20px 24px;
+	border: 1px solid #e0e9f0;
+	border-radius: 22px;
+	background: #ffffff;
+	box-shadow: 0 5px 22px rgba(30, 57, 85, 0.045);
+	scroll-margin-top: 12px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 12px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item-head .tq-rev__eyebrow {
+	flex-basis: 100%;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item-name {
+	color: #132241;
+	font-size: 24px;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+.tq-work.tq-work--teacher .tq-rev__item-name:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__tools {
+	display: grid;
+	gap: 12px;
+	margin: 16px 0 6px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid #e0eaf0;
+}
+
+.tq-work.tq-work--teacher .tq-rev__filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__chip {
+	min-height: 44px;
+	margin: 0;
+	padding: 8px 14px;
+	border: 2px solid #cbdce6;
+	border-radius: 999px;
+	background: #ffffff;
+	color: #20364f;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 800;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--teacher .tq-rev__chip:hover {
+	background: #f4fafc;
+}
+
+.tq-work.tq-work--teacher .tq-rev__chip--on {
+	border-color: #132241;
+	background: #132241;
+	color: #ffffff;
+}
+
+.tq-work.tq-work--teacher .tq-rev__chip--on:hover {
+	background: #132241;
+}
+
+.tq-work.tq-work--teacher .tq-rev__search-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__search-input {
+	flex: 1 1 220px;
+	width: auto;
+}
+
+.tq-work.tq-work--teacher .tq-rev__showing {
+	min-height: 1.5em;
+	margin: 8px 0;
+	color: #5e7284;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work--teacher .tq-rev__showing:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__cards {
+	display: grid;
+	gap: 14px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__empty,
+.tq-work.tq-work--teacher .tq-rev__muted {
+	color: #5e7284;
+	font-size: 14px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__empty {
+	padding: 20px;
+	border: 1px dashed #cbdce6;
+	border-radius: 16px;
+	text-align: center;
+}
+
+.tq-work.tq-work--teacher .tq-rev__problem {
+	display: grid;
+	gap: 10px;
+	justify-items: start;
+	padding: 14px;
+	border: 1px solid #f0dfb4;
+	border-radius: 15px;
+	background: #fef9ec;
+	color: #6f5719;
+}
+
+/* One learner's card (V1.5 .roster-card / .prompt-card). */
+.tq-work.tq-work--teacher .tq-rev__card {
+	display: grid;
+	gap: 12px;
+	padding: 18px;
+	border: 2px solid #dbe7ee;
+	border-radius: 18px;
+	background: #ffffff;
+	scroll-margin-top: 12px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__card--submitted {
+	border-color: #efd599;
+}
+
+.tq-work.tq-work--teacher .tq-rev__card-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__who {
+	flex: 1 1 200px;
+	min-width: 0;
+}
+
+.tq-work.tq-work--teacher .tq-rev__name {
+	color: #132241;
+	font-size: 18px;
+	font-weight: 800;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-rev__meta {
+	color: #5e7284;
+	font-size: 13px;
+}
+
+/* V1.5 .pill and tagStatus colours. */
+.tq-work.tq-work--teacher .tq-rev__pill {
+	display: inline-block;
+	padding: 7px 12px;
+	border-radius: 99px;
+	background: #e9f7fb;
+	color: #186779;
+	font-size: 12px;
+	font-weight: 900;
+	white-space: nowrap;
+}
+
+.tq-work.tq-work--teacher .tq-rev__pill--submitted { background: #fff0c8; color: #825e05; }
+.tq-work.tq-work--teacher .tq-rev__pill--revision { background: #f0eafa; color: #6145ab; }
+.tq-work.tq-work--teacher .tq-rev__pill--verified { background: #e2f8e8; color: #14764e; }
+.tq-work.tq-work--teacher .tq-rev__pill--not_started { background: #f1f5f8; color: #4a5f74; }
+.tq-work.tq-work--teacher .tq-rev__pill--draft { background: #fef9ec; color: #6f5719; }
+
+.tq-work.tq-work--teacher .tq-rev__waiting {
+	padding: 14px;
+	border-radius: 14px;
+	background: #f4fafc;
+	color: #20364f;
+}
+
+.tq-work.tq-work--teacher .tq-rev__submission,
+.tq-work.tq-work--teacher .tq-rev__history {
+	display: grid;
+	gap: 10px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__h5 {
+	margin: 0;
+	color: #132241;
+	font-size: 17px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-rev__prompt,
+.tq-work.tq-work--teacher .tq-rev__route {
+	padding: 14px 16px;
+	border: 1px solid #dfe9f0;
+	border-radius: 17px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work--teacher .tq-rev__prompt b,
+.tq-work.tq-work--teacher .tq-rev__route b {
+	display: block;
+	color: #132241;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-rev__answer {
+	margin-top: 4px;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-rev__answer--none {
+	color: #5e7284;
+	font-style: italic;
+}
+
+.tq-work.tq-work--teacher .tq-rev__q {
+	margin-top: 8px;
+	color: #52677d;
+	font-size: 13px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-rev__blocks {
+	display: grid;
+	gap: 6px;
+	margin: 10px 0;
+}
+
+.tq-work.tq-work--teacher .tq-rev__blocks .tq-route__block {
+	padding: 8px 14px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__map {
+	max-width: 420px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__map--castle {
+	max-width: none;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 14px;
+	align-items: start;
+}
+
+.tq-work.tq-work--teacher .tq-proj__castle {
+	display: block;
+	width: 100%;
+	max-width: 420px;
+	margin: 10px 0;
+	border-radius: 14px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work--teacher .tq-proj__small {
+	color: #5e7284;
+	font-size: 13px;
+}
+
+.tq-work.tq-work--teacher .tq-proj__steps {
+	display: grid;
+	gap: 6px;
+	margin-top: 10px;
+}
+
+.tq-work.tq-work--teacher .tq-proj__command {
+	padding: 10px;
+	border-left: 6px solid #0878ba;
+	border-radius: 12px;
+	background: #f0f7fb;
+	font-size: 15px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__files {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.tq-work.tq-work--teacher .tq-work__btn.tq-rev__file {
+	flex-wrap: wrap;
+	justify-content: flex-start;
+	text-align: left;
+}
+
+.tq-work.tq-work--teacher .tq-rev__test .tq-rev__file {
+	margin-top: 10px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__file-name {
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-rev__file-msg:empty {
+	display: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__file-msg {
+	color: #a12d2d;
+	font-weight: 700;
+}
+
+/* V1.5 .bubble (teacher). */
+.tq-work.tq-work--teacher .tq-rev__bubbles {
+	display: grid;
+	gap: 9px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__bubble {
+	width: fit-content;
+	max-width: 90%;
+	padding: 11px 15px;
+	border: 1px solid #b7d1ef;
+	border-radius: 16px 16px 16px 5px;
+	background: #e3f0ff;
+	color: #153a69;
+	line-height: 1.6;
+}
+
+.tq-work.tq-work--teacher .tq-rev__bubble--verified {
+	border-color: #a7dfbd;
+	background: #e2f8e8;
+	color: #0f5a3b;
+}
+
+.tq-work.tq-work--teacher .tq-rev__bubble small {
+	display: block;
+	font-size: 12px;
+	font-weight: 850;
+	opacity: 0.8;
+}
+
+.tq-work.tq-work--teacher .tq-rev__bubble p {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* The review box. */
+.tq-work.tq-work--teacher .tq-rev__box {
+	display: grid;
+	gap: 8px;
+	padding: 14px 16px;
+	border: 1px solid #efd599;
+	border-left: 5px solid #dba22c;
+	border-radius: 13px;
+	background: #fff7df;
+}
+
+.tq-work.tq-work--teacher .tq-rev__comment {
+	width: 100%;
+	min-height: 88px;
+	margin: 0;
+	padding: 10px 12px;
+	border: 2px solid #cbdce6;
+	border-radius: 12px;
+	background: #ffffff;
+	color: #20364f;
+	font: inherit;
+	font-size: 16px;
+	resize: vertical;
+}
+
+.tq-work.tq-work--teacher .tq-rev__comment[aria-invalid="true"] {
+	border-color: #c0392b;
+}
+
+.tq-work.tq-work--teacher .tq-rev__note {
+	color: #5e7284;
+	font-size: 13px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.tq-work.tq-work--teacher .tq-work__btn.tq-rev__verify {
+	border-color: #048c90;
+	background: #05bfc5;
+	color: #102b38;
+}
+
+.tq-work.tq-work--teacher .tq-work__btn.tq-rev__verify:hover:not(:disabled) {
+	background: #04acb1;
+}
+
+.tq-work.tq-work--teacher .tq-work__btn.tq-rev__revise,
+.tq-work.tq-work--teacher .tq-work__btn.tq-rev__reopen-send {
+	border-color: #6145ab;
+	color: #4a3290;
+}
+
+.tq-work.tq-work--teacher .tq-rev__flash {
+	font-size: 14px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-rev__flash:empty {
+	display: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__flash:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__flash--ok {
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: #e2f8e8;
+	color: #14764e;
+}
+
+.tq-work.tq-work--teacher .tq-rev__flash--error {
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: #fdecec;
+	color: #8f2020;
+}
+
+.tq-work.tq-work--teacher .tq-rev__pager {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	margin-top: 18px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__pager[hidden] {
+	display: none;
+}
+
+.tq-work.tq-work--teacher .tq-rev__page {
+	color: #5e7284;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+/* Per-learner view: V1.5 .teacher-review-item rows. */
+.tq-work.tq-work--teacher .tq-rev__back {
+	margin-bottom: 4px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__rows {
+	display: grid;
+}
+
+.tq-work.tq-work--teacher .tq-rev__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	padding: 13px 0;
+	border-bottom: 1px solid #e0eaf0;
+}
+
+.tq-work.tq-work--teacher .tq-rev__row-text {
+	display: grid;
+	flex: 1 1 220px;
+	min-width: 0;
+}
+
+.tq-work.tq-work--teacher .tq-rev__row-status {
+	color: #5e7284;
+	font-size: 13px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__row-card {
+	padding: 12px 0 16px;
+}
+
+.tq-work.tq-work--teacher .tq-rev__row-card[hidden] {
+	display: none;
+}
+
+@container (max-width: 900px) {
+	.tq-work.tq-work--teacher .tq-rev__layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__items {
+		position: static;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__items .tq-rev__h3,
+	.tq-work.tq-work--teacher .tq-rev__items-list {
+		display: none;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__select-wrap {
+		display: block;
+	}
+}
+
+@container (max-width: 760px) {
+	.tq-work.tq-work--teacher .tq-rev {
+		padding: 14px 12px 45px;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__head {
+		margin-top: 14px;
+	}
+
+	.tq-work.tq-work--teacher .tq-work__title.tq-rev__title {
+		font-size: 23px;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__panel,
+	.tq-work.tq-work--teacher .tq-rev__main,
+	.tq-work.tq-work--teacher .tq-rev__items {
+		padding: 14px;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__metrics {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 8px;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__metric {
+		display: flex;
+		align-items: baseline;
+		gap: 10px;
+		padding: 10px 14px;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__metric strong {
+		font-size: 22px;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__card {
+		padding: 14px;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__map--castle {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__bubble {
+		max-width: 100%;
+	}
+
+	.tq-work.tq-work--teacher .tq-rev__actions .tq-work__btn {
+		flex: 1 1 140px;
+	}
+}

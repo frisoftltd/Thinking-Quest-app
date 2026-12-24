@@ -22,6 +22,12 @@
  *   that has not been withdrawn (an administrator's view of someone else's file is logged).
  *   Upload and remove follow can_work_on_item (only the enrolled owner).
  *
+ * Rules added in 0.5.0 (teacher review; the rules above are unchanged):
+ * - Review (open the Teacher dashboard, read submitted work, verify, ask to revise, reopen):
+ *   the course instructor; an administrator only with tq_view_private_records (logged).
+ *   Everyone else, including an administrator without that capability, gets nothing.
+ * - A review always concerns a learner enrolled in that course, and never the reviewer's own work.
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -136,6 +142,41 @@ final class AccessPolicy {
 			return $own ? self::ALLOW : self::ALLOW_LOGGED;
 		}
 		return self::DENY;
+	}
+
+	/**
+	 * May the subject review work in the course (Teacher dashboard)? (0.5.0)
+	 *
+	 * @param Subject $subject Subject for the course.
+	 * @return string One of DENY, ALLOW, ALLOW_LOGGED.
+	 */
+	public function review_decision( Subject $subject ) {
+		if ( $subject->is_guest() || ! $subject->tutor_available ) {
+			return self::DENY;
+		}
+		if ( $subject->is_instructor ) {
+			return self::ALLOW;
+		}
+		if ( $subject->is_admin && $subject->can_view_private ) {
+			return self::ALLOW_LOGGED;
+		}
+		return self::DENY;
+	}
+
+	/**
+	 * May the subject review one learner's work in the course? (0.5.0)
+	 *
+	 * @param Subject $subject        Subject for the course.
+	 * @param int     $owner_id       The learner.
+	 * @param bool    $owner_enrolled The learner is enrolled in the course (checked on this request).
+	 * @return string One of DENY, ALLOW, ALLOW_LOGGED.
+	 */
+	public function review_learner_decision( Subject $subject, $owner_id, $owner_enrolled ) {
+		$owner_id = (int) $owner_id;
+		if ( $owner_id <= 0 || ! $owner_enrolled || $owner_id === $subject->user_id ) {
+			return self::DENY;
+		}
+		return $this->review_decision( $subject );
 	}
 
 	/**

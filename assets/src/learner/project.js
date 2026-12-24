@@ -243,9 +243,12 @@
 					el('p', { className: 'tq-proj__success-small', text: p.reviewNow })
 				]));
 			} else if (item && (item.status === 'verified' || item.status === 'revision')) {
-				var reviewed = el('h3', { className: 'tq-proj__success-title', tabindex: '-1', text: item.status === 'revision' ? p.suggestion : p.reviewed });
-				this.refs.banner = reviewed;
-				inner.appendChild(el('div', { className: 'tq-proj__success', role: 'status' }, [reviewed, el('p', { text: p.readReview })]));
+				// 0.5.0: work.js's V1.5 feedback box, with the teacher's latest comment.
+				inner.appendChild(this.feedbackBox(item, 'tq-proj__success', 'tq-proj__success-title'));
+			}
+			var earlier = item && this.earlierComments ? this.earlierComments(item) : null;
+			if (earlier) {
+				inner.appendChild(earlier);
 			}
 			if (e.unsaved) {
 				var boxId = 'tq-unsaved-' + key;

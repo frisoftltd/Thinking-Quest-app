@@ -1,6 +1,6 @@
 <?php
 /**
- * Plain PHP unit test for AccessPolicy. No WordPress needed.
+ * Plain PHP unit test for AccessPolicy (0.5.0: teacher review rules added). No WordPress needed.
  *
  * Run: php tests/Unit/AccessPolicyTest.php
  * Exits with code 1 when any check fails.
@@ -141,6 +141,32 @@ tq_check( 'file (not submitted): administrator with private cap', AccessPolicy::
 tq_check( 'file (submitted): administrator with private cap is logged', AccessPolicy::ALLOW_LOGGED, $policy->file_decision( $admin_priv, $other, true ) );
 tq_check( 'file (submitted): admin+instructor (instructor right, not logged)', AccessPolicy::ALLOW, $policy->file_decision( $admin_instr, $other, true ) );
 tq_check( 'file: owner 0', AccessPolicy::DENY, $policy->file_decision( $admin_priv, 0, true ) );
+
+echo '--- Teacher review (0.5.0)' . PHP_EOL;
+$instr_learn = new Subject( $me, false, false, true, true, true ); // Instructor who is also enrolled.
+tq_check( 'review: guest', AccessPolicy::DENY, $policy->review_decision( $guest ) );
+tq_check( 'review: enrolled learner', AccessPolicy::DENY, $policy->review_decision( $learner ) );
+tq_check( 'review: not enrolled user', AccessPolicy::DENY, $policy->review_decision( $not_enrolled ) );
+tq_check( 'review: course instructor', AccessPolicy::ALLOW, $policy->review_decision( $instructor ) );
+tq_check( 'review: instructor of another course', AccessPolicy::DENY, $policy->review_decision( $unrelated ) );
+tq_check( 'review: administrator without private cap', AccessPolicy::DENY, $policy->review_decision( $admin ) );
+tq_check( 'review: administrator with private cap is logged', AccessPolicy::ALLOW_LOGGED, $policy->review_decision( $admin_priv ) );
+tq_check( 'review: admin+instructor (instructor right, not logged)', AccessPolicy::ALLOW, $policy->review_decision( $admin_instr ) );
+tq_check( 'review: enrolled administrator without private cap', AccessPolicy::DENY, $policy->review_decision( $admin_learn ) );
+tq_check( 'review: private cap without administrator', AccessPolicy::DENY, $policy->review_decision( $priv_only ) );
+tq_check( 'review: no tutor, instructor', AccessPolicy::DENY, $policy->review_decision( new Subject( $me, false, false, false, true, false ) ) );
+tq_check( 'review: no tutor, admin with private cap', AccessPolicy::DENY, $policy->review_decision( $no_tutor_a ) );
+tq_check( 'review learner: instructor, enrolled learner', AccessPolicy::ALLOW, $policy->review_learner_decision( $instructor, $other, true ) );
+tq_check( 'review learner: instructor, learner not enrolled', AccessPolicy::DENY, $policy->review_learner_decision( $instructor, $other, false ) );
+tq_check( 'review learner: instructor, own work', AccessPolicy::DENY, $policy->review_learner_decision( $instr_learn, $me, true ) );
+tq_check( 'review learner: instructor, learner 0', AccessPolicy::DENY, $policy->review_learner_decision( $instructor, 0, true ) );
+tq_check( 'review learner: admin with private cap is logged', AccessPolicy::ALLOW_LOGGED, $policy->review_learner_decision( $admin_priv, $other, true ) );
+tq_check( 'review learner: admin with private cap, not enrolled', AccessPolicy::DENY, $policy->review_learner_decision( $admin_priv, $other, false ) );
+tq_check( 'review learner: admin without private cap', AccessPolicy::DENY, $policy->review_learner_decision( $admin, $other, true ) );
+tq_check( 'review learner: enrolled learner, other learner', AccessPolicy::DENY, $policy->review_learner_decision( $learner, $other, true ) );
+tq_check( 'review learner: guest', AccessPolicy::DENY, $policy->review_learner_decision( $guest, $other, true ) );
+tq_check( 'review learner: no tutor', AccessPolicy::DENY, $policy->review_learner_decision( new Subject( $me, false, false, false, true, false ), $other, true ) );
+tq_check( 'existing rule unchanged: instructor still may not work on learner item', false, $policy->can_work_on_item( $instructor, $other ) );
 
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

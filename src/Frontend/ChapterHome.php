@@ -66,9 +66,10 @@ final class ChapterHome {
 	 * @param bool  $show_teacher Course instructor or administrator.
 	 * @param int   $total        Number of activities.
 	 * @param bool  $has_content  Tool Vault available.
+	 * @param bool  $teacher_open 0.5.0: the Teacher tab opens the dashboard (else "Opening soon").
 	 * @return array<string, mixed>
 	 */
-	public static function topbar_config( $chapter, $show_teacher, $total, $has_content ) {
+	public static function topbar_config( $chapter, $show_teacher, $total, $has_content, $teacher_open = false ) {
 		return array(
 			'label'       => __( 'Thinking Quest sections', 'tangnest-thinking-quest' ),
 			'chapter'     => (int) $chapter['position'] > 0
@@ -83,6 +84,7 @@ final class ChapterHome {
 			/* translators: 1: number verified, 2: number of activities. */
 			'verified'    => __( '%1$s / %2$s verified', 'tangnest-thinking-quest' ),
 			'showTeacher' => (bool) $show_teacher,
+			'teacherOpen' => (bool) $show_teacher && (bool) $teacher_open,
 			'hasVault'    => (bool) $has_content,
 			'total'       => (int) $total,
 		);
@@ -134,7 +136,9 @@ final class ChapterHome {
 				</li>
 				<li><?php $this->locked_tab( '📝', $bar['exam'], $bar['soon'] ); ?></li>
 				<li><?php $this->locked_tab( '🏅', $bar['badges'], $bar['soon'] ); ?></li>
-				<?php if ( $bar['showTeacher'] ) : ?>
+				<?php if ( $bar['showTeacher'] && ! empty( $bar['teacherOpen'] ) ) : ?>
+					<li><a class="tq-tab" href="<?php echo esc_attr( self::hash_for( 'teacher' ) ); ?>" data-tq-teacher-tab><span aria-hidden="true">👩‍🏫 </span><?php echo esc_html( $bar['teacher'] ); ?></a></li>
+				<?php elseif ( $bar['showTeacher'] ) : ?>
 					<li><?php $this->locked_tab( '👩‍🏫', $bar['teacher'], $bar['soon'] ); ?></li>
 				<?php endif; ?>
 			</ul>
@@ -571,6 +575,151 @@ final class ChapterHome {
 			'toolWhy'         => __( 'Why?', 'tangnest-thinking-quest' ),
 			// Final Project (0.4.0), V1.5 wording.
 			'project'         => self::project_strings(),
+			// 0.5.0: the teacher's feedback on the learner's screens (V1.5 feedback box).
+			'reviewedTitle'   => __( 'Your teacher reviewed your work!', 'tangnest-thinking-quest' ),
+			'suggestionTitle' => __( 'Your teacher has a suggestion', 'tangnest-thinking-quest' ),
+			'reviseNote'      => __( 'You can improve your work and submit it again.', 'tangnest-thinking-quest' ),
+			'stageVerified'   => __( 'Your teacher has verified this stage.', 'tangnest-thinking-quest' ),
+			'stageRevision'   => __( 'Your teacher asked you to improve this stage.', 'tangnest-thinking-quest' ),
+			'earlierComments' => __( 'Earlier teacher comments', 'tangnest-thinking-quest' ),
+			'decisionNames'   => self::decision_names(),
+			// 0.5.0: Teacher dashboard.
+			'review'          => self::review_strings(),
+		);
+	}
+
+	/**
+	 * Names of review decisions, as shown in the review history (0.5.0).
+	 *
+	 * @return array<string, string>
+	 */
+	public static function decision_names() {
+		return array(
+			'verified' => __( 'Verified', 'tangnest-thinking-quest' ),
+			'revision' => __( 'Revision requested', 'tangnest-thinking-quest' ),
+			'reopen'   => __( 'Reopened for revision', 'tangnest-thinking-quest' ),
+		);
+	}
+
+	/**
+	 * Words of the Teacher dashboard (0.5.0); V1.5 wording where V1.5 has it.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function review_strings() {
+		return array(
+			/* translators: %s: chapter label, for example "Chapter 1". Shown in capitals. */
+			'eyebrow'        => __( 'Teacher review · %s', 'tangnest-thinking-quest' ),
+			'title'          => __( 'My Students & Reviews', 'tangnest-thinking-quest' ),
+			'intro'          => __( 'Choose an item to see every learner’s work for it on one screen. Reviews are formative: there are no numerical marks.', 'tangnest-thinking-quest' ),
+			'metricLearners' => __( 'Assigned learners', 'tangnest-thinking-quest' ),
+			'metricWaiting'  => __( 'Items awaiting review', 'tangnest-thinking-quest' ),
+			'metricVerified' => __( 'Items verified', 'tangnest-thinking-quest' ),
+			'itemsTitle'     => __( 'Items', 'tangnest-thinking-quest' ),
+			'chooseItem'     => __( 'Item to review', 'tangnest-thinking-quest' ),
+			'learnGroup'     => __( 'Learn & Practice', 'tangnest-thinking-quest' ),
+			'projectGroup'   => __( 'My Final Project', 'tangnest-thinking-quest' ),
+			/* translators: %s: activity number. */
+			'activityN'      => __( 'Activity %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: stage number. */
+			'stageN'         => __( 'Stage %s', 'tangnest-thinking-quest' ),
+			/* translators: 1: waiting, 2: verified, 3: not started. */
+			'itemCounts'     => __( '%1$s waiting · %2$s verified · %3$s not started', 'tangnest-thinking-quest' ),
+			'activityReview' => __( 'Activity review', 'tangnest-thinking-quest' ),
+			'projectReview'  => __( 'My Final Project review', 'tangnest-thinking-quest' ),
+			'activityPill'   => __( 'Two formative questions', 'tangnest-thinking-quest' ),
+			'stagePill'      => __( 'One project stage', 'tangnest-thinking-quest' ),
+			'filtersLabel'   => __( 'Show', 'tangnest-thinking-quest' ),
+			'filters'        => array(
+				'waiting'     => __( 'Waiting for review', 'tangnest-thinking-quest' ),
+				'revision'    => __( 'Revise requested', 'tangnest-thinking-quest' ),
+				'verified'    => __( 'Verified', 'tangnest-thinking-quest' ),
+				'all'         => __( 'All', 'tangnest-thinking-quest' ),
+				'not_started' => __( 'Not started', 'tangnest-thinking-quest' ),
+			),
+			/* translators: 1: filter name, 2: number of learners. */
+			'filterCount'    => __( '%1$s (%2$s)', 'tangnest-thinking-quest' ),
+			'search'         => __( 'Search by learner name', 'tangnest-thinking-quest' ),
+			'searchButton'   => __( 'Search', 'tangnest-thinking-quest' ),
+			'clearSearch'    => __( 'Clear', 'tangnest-thinking-quest' ),
+			/* translators: 1: first shown, 2: last shown, 3: total. */
+			'showing'        => __( 'Showing %1$s–%2$s of %3$s', 'tangnest-thinking-quest' ),
+			'noneWaiting'    => __( 'No work is waiting for review.', 'tangnest-thinking-quest' ),
+			'noneFound'      => __( 'No learners match.', 'tangnest-thinking-quest' ),
+			'noLearners'     => __( 'No learners are enrolled in this course yet.', 'tangnest-thinking-quest' ),
+			'previous'       => __( '← Previous', 'tangnest-thinking-quest' ),
+			'next'           => __( 'Next →', 'tangnest-thinking-quest' ),
+			/* translators: 1: page, 2: number of pages. */
+			'pageOf'         => __( 'Page %1$s of %2$s', 'tangnest-thinking-quest' ),
+			'loading'        => __( 'Loading…', 'tangnest-thinking-quest' ),
+			'loadFailed'     => __( 'The review list could not be loaded. Check your connection and try again.', 'tangnest-thinking-quest' ),
+			'tryAgain'       => __( 'Try again', 'tangnest-thinking-quest' ),
+			'states'         => array(
+				'submitted'   => __( 'Awaiting teacher', 'tangnest-thinking-quest' ),
+				'revision'    => __( 'Needs revision', 'tangnest-thinking-quest' ),
+				'verified'    => __( 'Verified', 'tangnest-thinking-quest' ),
+				'not_started' => __( 'Not started', 'tangnest-thinking-quest' ),
+			),
+			'draftInProgress' => __( 'Draft in progress', 'tangnest-thinking-quest' ),
+			/* translators: %s: date and time. */
+			'submittedAt'    => __( 'Submitted %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: attempt number. */
+			'attempt'        => __( 'Attempt %s', 'tangnest-thinking-quest' ),
+			'openLearner'    => __( 'View learner →', 'tangnest-thinking-quest' ),
+			'waitingTitle'   => __( 'Waiting for submission', 'tangnest-thinking-quest' ),
+			'waitingText'    => __( 'This learner has not submitted this item yet.', 'tangnest-thinking-quest' ),
+			'submission'     => __( 'Student submission', 'tangnest-thinking-quest' ),
+			'notAnswered'    => __( 'Not answered', 'tangnest-thinking-quest' ),
+			'evidence'       => __( 'Evidence observation', 'tangnest-thinking-quest' ),
+			'none'           => __( 'None', 'tangnest-thinking-quest' ),
+			'stageResponse'  => __( 'Stage response', 'tangnest-thinking-quest' ),
+			'route'          => __( 'Route blocks', 'tangnest-thinking-quest' ),
+			'noRoute'        => __( 'No route blocks.', 'tangnest-thinking-quest' ),
+			'evidenceFile'   => __( '⬇ Inspect attached evidence', 'tangnest-thinking-quest' ),
+			/* translators: 1: experiment number, 2: file name. */
+			'testFile'       => __( 'Experiment %1$s · %2$s', 'tangnest-thinking-quest' ),
+			'fileFailed'     => __( 'The file could not be downloaded.', 'tangnest-thinking-quest' ),
+			'conversation'   => __( 'Conversation on this item', 'tangnest-thinking-quest' ),
+			'noComments'     => __( 'No comments yet.', 'tangnest-thinking-quest' ),
+			'teacher'        => __( 'Teacher', 'tangnest-thinking-quest' ),
+			'commentLabel'   => __( 'Teacher comment or question', 'tangnest-thinking-quest' ),
+			'commentHint'    => __( 'Ask a specific question or provide actionable feedback...', 'tangnest-thinking-quest' ),
+			'commentNote'    => __( 'Optional when you verify. Needed when you ask the learner to revise.', 'tangnest-thinking-quest' ),
+			'verify'         => __( 'Verify', 'tangnest-thinking-quest' ),
+			'revise'         => __( 'Ask to revise', 'tangnest-thinking-quest' ),
+			'reopen'         => __( 'Reopen for revision', 'tangnest-thinking-quest' ),
+			'reopenNote'     => __( 'Verified work is final for the learner. Reopen it only if it needs more work; your comment tells the learner why.', 'tangnest-thinking-quest' ),
+			'reopenConfirm'  => __( 'Reopen and send', 'tangnest-thinking-quest' ),
+			'cancel'         => __( 'Cancel', 'tangnest-thinking-quest' ),
+			'needComment'    => __( 'Write a comment first: the learner needs to know what to improve.', 'tangnest-thinking-quest' ),
+			'tooLong'        => __( 'The comment is too long.', 'tangnest-thinking-quest' ),
+			'saving'         => __( 'Saving…', 'tangnest-thinking-quest' ),
+			/* translators: %s: learner name. */
+			'sharedVerified' => __( 'Verified. Review shared with %s.', 'tangnest-thinking-quest' ),
+			/* translators: %s: learner name. */
+			'sharedRevision' => __( 'Revision requested. Review shared with %s.', 'tangnest-thinking-quest' ),
+			'conflict'       => __( 'Someone else changed this work (another teacher, or the learner). The latest version is shown; nothing was saved.', 'tangnest-thinking-quest' ),
+			'notReviewable'  => __( 'This work can no longer be reviewed in this way. Its latest state is shown; nothing was saved.', 'tangnest-thinking-quest' ),
+			'signIn'         => __( 'You seem to be signed out. Sign in again in another tab, then try again. Nothing was saved.', 'tangnest-thinking-quest' ),
+			'gone'           => __( 'This work is no longer available to you.', 'tangnest-thinking-quest' ),
+			'failed'         => __( 'The review could not be saved. Check your connection and try again.', 'tangnest-thinking-quest' ),
+			'revisionWait'   => __( 'Waiting for the learner to improve and resubmit.', 'tangnest-thinking-quest' ),
+			'learnerEyebrow' => __( 'Individual learner', 'tangnest-thinking-quest' ),
+			/* translators: 1: learner name, 2: chapter label. */
+			'learnerTitle'   => __( '%1$s — %2$s', 'tangnest-thinking-quest' ),
+			'backToItems'    => __( '← All items', 'tangnest-thinking-quest' ),
+			/* translators: %s: number of activities. */
+			'learnSection'   => __( 'Learn & Practice · %s activities', 'tangnest-thinking-quest' ),
+			/* translators: %s: number of stages. */
+			'projectSection' => __( 'My Final Project · %s thinking stages', 'tangnest-thinking-quest' ),
+			'metricActivities' => __( 'Activities verified', 'tangnest-thinking-quest' ),
+			'metricStages'   => __( 'Project stages verified', 'tangnest-thinking-quest' ),
+			'pagesLabel'     => __( 'Pages', 'tangnest-thinking-quest' ),
+			'reviewRow'      => __( 'Review →', 'tangnest-thinking-quest' ),
+			'hideRow'        => __( 'Close review', 'tangnest-thinking-quest' ),
+			'leaveConfirm'   => __( 'Your comment has not been sent. Leave without sending it?', 'tangnest-thinking-quest' ),
+			'leave'          => __( 'Leave', 'tangnest-thinking-quest' ),
+			'stay'           => __( 'Stay', 'tangnest-thinking-quest' ),
 		);
 	}
 

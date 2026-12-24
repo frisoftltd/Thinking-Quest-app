@@ -67,6 +67,33 @@ final class TutorAdapter {
 	}
 
 	/**
+	 * User ids with a completed enrolment in the course (0.5.0, Teacher dashboard).
+	 *
+	 * Reads Tutor's own enrolment records (post type tutor_enrolled, parent = course, author =
+	 * learner, status completed: the same records EnrollmentModel::is_enrolled() reads). Read only.
+	 *
+	 * @param int $course_id Course id.
+	 * @return int[]
+	 */
+	public function enrolled_user_ids( $course_id ) {
+		$course_id = (int) $course_id;
+		if ( $course_id <= 0 || ! $this->is_available() ) {
+			return array();
+		}
+		global $wpdb;
+		$type = function_exists( 'tutor' ) && isset( tutor()->enrollment_post_type ) ? (string) tutor()->enrollment_post_type : 'tutor_enrolled';
+		$ids  = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT DISTINCT p.post_author FROM {$wpdb->posts} p INNER JOIN {$wpdb->users} u ON u.ID = p.post_author WHERE p.post_type = %s AND p.post_parent = %d AND p.post_status = %s",
+				$type,
+				$course_id,
+				'completed'
+			)
+		);
+		return array_values( array_filter( array_map( 'intval', (array) $ids ) ) );
+	}
+
+	/**
 	 * Approved instructor (or co-instructor) of the course.
 	 *
 	 * @param int $user_id   User id.

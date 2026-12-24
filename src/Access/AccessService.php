@@ -136,6 +136,61 @@ final class AccessService {
 	}
 
 	/**
+	 * May the current user open the Teacher dashboard of this chapter? Logs an administrator's
+	 * access (ids only) when $log is true. (0.5.0)
+	 *
+	 * @param array $chapter Chapter.
+	 * @param bool  $log     Write the administrator's access to the audit log.
+	 * @return bool
+	 */
+	public function can_review_chapter( $chapter, $log = false ) {
+		if ( ! ChapterRepository::is_mapped( $chapter ) ) {
+			return false;
+		}
+		$subject  = $this->subject_for_chapter( $chapter );
+		$decision = $this->policy->review_decision( $subject );
+		if ( $log && AccessPolicy::ALLOW_LOGGED === $decision ) {
+			$this->audit->log( $subject->user_id, 'private_reviews_viewed', 'chapter', (int) $chapter['id'] );
+		}
+		return AccessPolicy::DENY !== $decision;
+	}
+
+	/**
+	 * May the current user review this learner's work in the chapter? Enrolment of the learner
+	 * is checked again on this call. (0.5.0)
+	 *
+	 * @param array $chapter Chapter (must be mapped).
+	 * @param int   $user_id The learner.
+	 * @return bool
+	 */
+	public function can_review_learner( $chapter, $user_id ) {
+		if ( ! ChapterRepository::is_mapped( $chapter ) ) {
+			return false;
+		}
+		$course  = (int) $chapter['tutor_course_id'];
+		$subject = $this->subject_for_course( $course );
+		if ( AccessPolicy::DENY === $this->policy->review_decision( $subject ) ) {
+			return false; // No enrolment lookup for someone who may not review at all.
+		}
+		return AccessPolicy::DENY !== $this->policy->review_learner_decision( $subject, (int) $user_id, $this->adapter->is_enrolled( $course, (int) $user_id ) );
+	}
+
+	/**
+	 * May the current user review this item? Same as can_review_learner() for its owner, and the
+	 * item must belong to the chapter's mapped course. (0.5.0)
+	 *
+	 * @param array $item    Item.
+	 * @param array $chapter The item's chapter.
+	 * @return bool
+	 */
+	public function can_review_item( $item, $chapter ) {
+		if ( ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] || (int) $chapter['id'] !== (int) $item['chapter_id'] ) {
+			return false;
+		}
+		return $this->can_review_learner( $chapter, (int) $item['user_id'] );
+	}
+
+	/**
 	 * Translated role label, e.g. "Administrator, Course instructor".
 	 *
 	 * @param Subject $subject Subject.

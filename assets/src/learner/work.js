@@ -6,6 +6,8 @@
  *   address hash (#tq-activity-1, #tq-vault) so Back and reload keep the learner's place.
  * - 0.4.0: the Final Project screens (#tq-project, #tq-stage-1 … 7) come from project.js,
  *   loaded first; the stages use the same saving, submitting and conflict code.
+ * - 0.5.0: the Teacher dashboard (#tq-teacher, #tq-learner-N) comes from teacher/review.js,
+ *   loaded first. The learner's screens show the teacher's comment in the V1.5 feedback box.
  * - Saves drafts on the server only (never localStorage or IndexedDB: computers are shared):
  *   1.5 s after typing stops, when leaving the screen and with "Save draft"; one request at a
  *   time; the label only says "Saved" after the server confirms.
@@ -138,6 +140,19 @@
 			return date.toLocaleTimeString(document.documentElement.lang || undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
 		} catch (e) {
 			return ('0' + date.getHours()).slice(-2) + ':' + ('0' + date.getMinutes()).slice(-2);
+		}
+	}
+
+	/** 0.5.0: date and time for review history and submission times. */
+	function localDate(iso) {
+		var date = new Date(iso);
+		if (isNaN(date.getTime())) {
+			return '';
+		}
+		try {
+			return date.toLocaleString(document.documentElement.lang || undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false });
+		} catch (e) {
+			return date.toISOString().slice(0, 16).replace('T', ' ');
 		}
 	}
 
@@ -336,7 +351,7 @@
 		return Object.keys(this.edit).some(function (key) {
 			var e = self.edit[key];
 			return self.canSave(key) && (e.dirty || !!e.fileBusy || Object.keys(e.slotBusy || {}).length > 0);
-		});
+		}) || !!(this.teacherUnsent && this.teacherUnsent()); // 0.5.0: a teacher comment not sent yet.
 	};
 
 	/* ---------------- Saving ---------------- */
@@ -747,7 +762,7 @@
 	/* ---------------- Routing and the screen ---------------- */
 
 	App.prototype.hashKey = function () {
-		var match = /^#tq-(activity-\d+|vault|project|stage-\d+)$/.exec(window.location.hash || '');
+		var match = /^#tq-(activity-\d+|vault|project|stage-\d+|teacher|learner-\d+)$/.exec(window.location.hash || '');
 		return match ? match[1] : null;
 	};
 
@@ -770,6 +785,18 @@
 			return;
 		}
 		var isProject = this.isProjectKey && this.isProjectKey(key);
+		if (this.isTeacherKey && this.isTeacherKey(key)) {
+			if (!this.teacherOn()) { // 0.5.0: only for those who may review.
+				this.clearHash();
+				return;
+			}
+			this.open(key);
+			return;
+		}
+		if (/^(teacher|learner-\d+)$/.test(key)) {
+			this.clearHash();
+			return;
+		}
 		if (this.loaded && key !== 'vault' && (isProject ? !this.projectKeyValid(key) : !this.activity(key))) {
 			this.clearHash();
 			return;
@@ -823,6 +850,9 @@
 			if (!target && key && this.isProjectKey && this.isProjectKey(key)) {
 				target = this.root.querySelector('a[href="#tq-project"]');
 			}
+			if (!target && key && this.isTeacherKey && this.isTeacherKey(key)) {
+				target = document.querySelector('a[href="#tq-teacher"]');
+			}
 		}
 		this.returnFocus = null;
 		if (!fromHash) {
@@ -850,6 +880,8 @@
 			event.preventDefault();
 			if (this.dialog) {
 				this.closeDialog(); // A confirmation dialog closes first.
+			} else if (this.teacherLeave) {
+				this.teacherLeave(); // 0.5.0: asks first when a comment was not sent.
 			} else {
 				this.close(false);
 			}
@@ -905,6 +937,8 @@
 			inner = this.renderVault();
 		} else if (key === 'project') {
 			inner = this.renderProject();
+		} else if (this.isTeacherKey && this.isTeacherKey(key)) {
+			inner = this.renderTeacher(key);
 		} else if (this.isStageKey && this.isStageKey(key)) {
 			inner = this.renderStage(key);
 		} else {
@@ -913,9 +947,11 @@
 		this.screen.textContent = '';
 		// 0.3.5: an activity screen has the V1.5 header alone; the Tool Vault keeps the top bar.
 		// 0.4.0: the project screens use the activity frame (V1.5 overlay) too.
-		var isActivity = key !== 'vault';
+		// 0.5.0: the Teacher dashboard keeps the top bar, like the Tool Vault.
+		var isTeacher = !!(this.isTeacherKey && this.isTeacherKey(key));
+		var isActivity = key !== 'vault' && !isTeacher;
 		var isProject = this.isProjectKey && this.isProjectKey(key);
-		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : (this.loaded ? ' tq-work--vault' : '')) + (isProject ? ' tq-work--project' : '');
+		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : (isTeacher ? ' tq-work--teacher' : (this.loaded ? ' tq-work--vault' : ''))) + (isProject ? ' tq-work--project' : '');
 		this.placeScreen();
 		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
@@ -983,6 +1019,15 @@
 				el('span', { 'aria-hidden': 'true', text: icon + ' ' }), label, lockIcon(), el('span', { className: 'tq-tab__sr', text: ', ' + b.soon })
 			]));
 		}
+		var onTeacher = !!(this.isTeacherKey && this.isTeacherKey(key));
+		var teacherTab = null;
+		if (b.showTeacher && b.teacherOpen) {
+			teacherTab = el('li', null, onTeacher
+				? el('button', { type: 'button', className: 'tq-tab tq-tab--current', 'aria-current': 'page', onclick: function () { self.goTo('teacher'); } }, [el('span', { 'aria-hidden': 'true', text: '👩‍🏫 ' }), b.teacher])
+				: el('button', { type: 'button', className: 'tq-tab', onclick: function () { self.goTo('teacher'); } }, [el('span', { 'aria-hidden': 'true', text: '👩‍🏫 ' }), b.teacher]));
+		} else if (b.showTeacher) {
+			teacherTab = soonTab('👩‍🏫', b.teacher);
+		}
 		var vaultTab = key === 'vault'
 			? el('button', { type: 'button', className: 'tq-tab tq-tab--current', 'aria-current': 'page' }, [el('span', { 'aria-hidden': 'true', text: '🎒 ' }), b.vault])
 			: el('button', { type: 'button', className: 'tq-tab', onclick: function () { self.goTo('vault'); } }, [el('span', { 'aria-hidden': 'true', text: '🎒 ' }), b.vault]);
@@ -999,11 +1044,17 @@
 				el('span', { className: 'tq-topbar__brand-text' }, [' TANGNEST ', el('span', { className: 'tq-topbar__brand-accent', text: 'THINKING QUEST' })])
 			]),
 			el('ul', { className: 'tq-topbar__tabs' }, [
-				el('li', null, el('button', { type: 'button', className: 'tq-tab', onclick: function () { self.close(false); } }, [el('span', { 'aria-hidden': 'true', text: '🏠 ' }), b.chapter])),
+				el('li', null, el('button', { type: 'button', className: 'tq-tab', onclick: function () {
+					if (self.teacherLeave) {
+						self.teacherLeave();
+					} else {
+						self.close(false);
+					}
+				} }, [el('span', { 'aria-hidden': 'true', text: '🏠 ' }), b.chapter])),
 				el('li', null, vaultTab),
 				soonTab('📝', b.exam),
 				soonTab('🏅', b.badges),
-				b.showTeacher ? soonTab('👩‍🏫', b.teacher) : null
+				teacherTab
 			]),
 			xp
 		]);
@@ -1229,15 +1280,13 @@
 				el('p', { text: t.submittedText }),
 				edit
 			]));
-		} else if (item && item.status === 'verified') {
-			var verified = el('h3', { className: 'tq-work__banner-title', tabindex: '-1', text: t.verifiedTitle });
-			this.refs.banner = verified;
-			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--verified', role: 'status' }, [
-				el('span', { className: 'tq-work__banner-icon', 'aria-hidden': 'true', text: '✅' }),
-				verified
-			]));
-		} else if (item && item.status === 'revision') {
-			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--revision', role: 'status' }, el('h3', { className: 'tq-work__banner-title', text: t.revisionTitle })));
+		} else if (item && (item.status === 'verified' || item.status === 'revision')) {
+			// 0.5.0: the V1.5 feedback box with the teacher's latest comment.
+			parts.push(this.feedbackBox(item, 'tq-work__banner tq-work__banner--' + item.status, 'tq-work__banner-title'));
+		}
+		var earlier = this.earlierComments(item);
+		if (earlier) {
+			parts.push(earlier);
 		}
 		if (e.unsaved) {
 			var boxId = 'tq-unsaved-' + key;
@@ -1246,6 +1295,61 @@
 			parts.push(el('div', { className: 'tq-work__unsaved' }, [el('label', { className: 'tq-work__label', 'for': boxId, text: t.unsavedBox }), box]));
 		}
 		return parts.length ? el('div', { className: 'tq-work__banners' }, parts) : null;
+	};
+
+	/**
+	 * 0.5.0: V1.5 feedback box. Verified: "Your teacher reviewed your work!"; revision: "Your
+	 * teacher has a suggestion". Then the teacher's latest comment (as text, line breaks kept), or,
+	 * without a comment, the plain status sentence.
+	 */
+	App.prototype.feedbackBox = function (item, boxClass, titleClass) {
+		var t = this.t;
+		var revision = item.status === 'revision';
+		var latest = this.latestReview(item);
+		var title = el('h3', { className: titleClass, tabindex: '-1', text: revision ? t.suggestionTitle : t.reviewedTitle });
+		this.refs.banner = title;
+		var comment = latest && latest.comment ? latest.comment : '';
+		var activity = /^activity-/.test(item.key);
+		var fallback = activity ? (revision ? t.revisionTitle : t.verifiedTitle) : (revision ? t.stageRevision : t.stageVerified);
+		return el('div', { className: boxClass + ' tq-feedback', role: 'status' }, [
+			title,
+			el('p', { className: 'tq-feedback__comment' + (comment ? '' : ' tq-feedback__comment--none'), text: comment || fallback }),
+			revision ? el('p', { className: 'tq-feedback__note', text: t.reviseNote }) : null
+		]);
+	};
+
+	/** The newest review that set the item's current status (null when there is none). */
+	App.prototype.latestReview = function (item) {
+		var list = (item && Array.isArray(item.reviews)) ? item.reviews : [];
+		return list.length ? list[list.length - 1] : null;
+	};
+
+	/**
+	 * 0.5.0: older teacher comments under the feedback box (all of them while the work is
+	 * submitted again and waiting). Null when there are none.
+	 */
+	App.prototype.earlierComments = function (item) {
+		var t = this.t;
+		var list = (item && Array.isArray(item.reviews)) ? item.reviews.slice() : [];
+		if (item && (item.status === 'verified' || item.status === 'revision')) {
+			list.pop(); // The latest is in the box.
+		}
+		list = list.filter(function (r) {
+			return r.comment;
+		});
+		if (!list.length) {
+			return null;
+		}
+		var names = t.decisionNames || {};
+		return el('details', { className: 'tq-feedback__earlier' }, [
+			el('summary', { text: t.earlierComments + ' (' + list.length + ')' }),
+			el('ol', { className: 'tq-feedback__list' }, list.reverse().map(function (r) {
+				return el('li', { className: 'tq-feedback__item' }, [
+					el('small', { text: (names[r.decision] || '') + (r.created_at ? ' · ' + localDate(r.created_at) : '') }),
+					el('p', { text: r.comment })
+				]);
+			}))
+		]);
 	};
 
 	App.prototype.unsavedText = function (key, values) {
@@ -1986,6 +2090,22 @@
 			isBlank: isBlank,
 			sizeText: sizeText,
 			fileProblem: fileProblem
+		});
+	}
+
+	/* ---------------- Teacher dashboard (0.5.0, teacher/review.js) ---------------- */
+
+	if (window.TQReview && typeof window.TQReview.install === 'function') {
+		window.TQReview.install(App, {
+			el: el,
+			fmt: fmt,
+			svgEl: svgEl,
+			clone: clone,
+			isBlank: isBlank,
+			localDate: localDate,
+			sizeText: sizeText,
+			visible: visible,
+			focusable: FOCUSABLE
 		});
 	}
 

@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool).
-- Previous: 0.3.7 (Tool Vault screen an exact copy of V1.5's),
+- Released: 0.5.0 (Teacher dashboard: review by item, learner feedback box).
+- Previous: 0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool),
+  0.3.7 (Tool Vault screen an exact copy of V1.5's),
   0.3.6 (real evidence file upload; sticky save bar lined up with the cards, last on the screen),
   0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar),
   0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred),
@@ -13,7 +14,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 10 with 0.5.0 (migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -24,8 +25,9 @@
   checked on staging.
 - Phase 2: three learner activities, Tool Vault, saved drafts and submissions, Final Project — released (0.3.0-0.4.0),
   not tested on staging.
-- Not started (do not build yet): teacher screens (the evidence upload was added in 0.3.6), other file uploads, chat, marking work as verified
-  (only the staging test tool), exam, badges.
+- Phase 3: teacher review (Teacher dashboard, learner feedback box) — released (0.5.0),
+  not tested on staging.
+- Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
 
@@ -476,8 +478,84 @@
   16px side padding, cards, notice, hint, stage cards, planner, experiments); container query at
   760px stacks the planner; controls stay at least 44px tall (V1.5's are 33-41px).
 
+### Teacher dashboard (0.5.0)
+
+- Built from V1.5's teacher screens (read locally, never copied): "My Students & Reviews",
+  metrics, pills, submission cards, conversation bubbles, review box and the learner feedback
+  box. Main change from V1.5 (brief): the teacher reviews BY ITEM, not by student.
+- Who: the course instructor, and administrators with private access (logged
+  `private_reviews_viewed`). Administrators without private access see no Teacher tab unless
+  they are the instructor (decision 8). Learners never see it; `#tq-teacher` is cleared for them.
+- Item view (`#tq-teacher`): item list on the left (activities, then stages) with
+  "n waiting · n verified · n not started" (a select menu instead below 900px of panel width);
+  on the right every enrolled learner's card for the item: name (WordPress display name,
+  decision 6), status pill, submitted time, attempt number, answers, route blocks and drawing
+  (activities), castle map / steps / experiments with prompts (stages), evidence file buttons,
+  conversation history, and the review box. Filters Waiting (default), Revise requested,
+  Verified, All, Not started (the filter stays when the item changes); name search (60
+  characters); oldest waiting first; 20 per page with Previous / Next.
+- Review: one comment per review, past reviews kept as history (decision 1). "Verify" (comment
+  optional) or "Ask to revise" (comment required, decision 2). Saving replaces the card in place
+  and moves focus to the next waiting card's comment box. Verified is final for learners; the
+  teacher can "Reopen for revision" with a required comment, audited `item_reopened`
+  (decision 3). No draft reviews (decision 4). Learner drafts appear under Not started with a
+  small "Draft in progress" label and cannot be reviewed (decision 5). An unsent comment asks
+  "Leave without sending?" before leaving the screen or changing item, filter, page or search.
+  Comments live in memory only, never in localStorage or IndexedDB.
+- Per-learner view (`#tq-learner-<id>`, "View learner →"): activities n/3 and stages n/7
+  verified, then the V1.5 teacher rows; "Review →" opens the same card inline.
+- Learner side: verified and revision banners became the V1.5 feedback box ("Your teacher
+  reviewed your work!" / "Your teacher has a suggestion", the latest comment, "You can improve
+  your work and submit it again.") plus "Earlier teacher comments (n)". No teacher name is
+  shown to learners (decision 6). Revise unlocks editing (status revision, as in 0.3.0); three
+  verified activities unlock the project (0.4.0 rule); verified stages count in n/7.
+- Data: migration 10 (schema 10) adds `tq_reviews` (item_id, submission_id, reviewer_id,
+  decision verified / revision / reopen, comment, created_at), append-only: rows are never
+  updated or deleted. A review is one transaction: `tq_items` status and `lock_version` change
+  only if `lock_version`, status and current submission still match, then the review row is
+  inserted. Deviation from the Step A plan: no `tq_items.submitted_at` column; the submitted time
+  comes from the current submission (no backfill).
+- REST (`tangnest-quest/v1`): GET `chapters/{id}/review` (metrics, items with counts), GET
+  `chapters/{id}/review/items/{key}` (filter, search, page, learner), GET
+  `chapters/{id}/review/learners/{user_id}`, POST `items/{id}/review` (decision, comment,
+  lock_version, submission_id). Guest 401; forbidden and missing the same 404; before schema 10
+  503 `tq_not_ready`; 422 `tq_invalid` with fields; 409 `tq_not_reviewable` or `tq_conflict`
+  with the fresh card and counts.
+- Access (new rules only; the existing ones are unchanged): `AccessPolicy::review_decision()`
+  and `review_learner_decision()`; the learner must hold a completed Tutor enrolment in the
+  course (checked again on every request), never the reviewer themselves.
+  `TutorAdapter::enrolled_user_ids()` reads Tutor's enrolment rows (read-only). Audit entries
+  hold ids and statuses only, never comments. Exam and badges are left out (decision 7).
+- Test tools (staging only, same guards as 0.4.0, decision 9): new "Submit all activities" for
+  a learner user ID (valid draft, or fixed test text), audited `test_activities_submitted`.
+- Front end: `assets/src/teacher/review.js` (installed into work.js, loaded before it). CSS in
+  `work.css` scoped to `.tq-work--teacher` and `.tq-feedback`; container queries at 900px and
+  760px; controls at least 44px tall.
+- Notifications (email or other) are not part of 0.5.0 (decision 10: later).
+
 ## Tests run
 
+- 0.5.0, outside the repo unless named: `php -l` on all PHP files, `node --check` on all 10 JS
+  files. Unit tests (in the repo): new `ReviewRulesTest` 98 and `review.test.js` 30; updated
+  `AccessPolicyTest` 91 (review rules) and `MigratorReadyTest` 46 (migrations 1-10,
+  `review_ready`); the others unchanged; 14 suites, 721 checks, all exit 0. REST flow test with
+  the real controllers, repositories, access classes and migrations on a throwaway local MariaDB
+  (synthetic users: 25 learners on one course, 3 on another, a pending enrolment, 2 instructors,
+  2 administrators, an instructor who is also a learner): 123 of 123 (401 / 404 / 503, private
+  access logged, counts, oldest first, paging 20 + 3, search, filters, drafts never sent, verify
+  then verify again 409, revise needs a comment 422, learner sees the comment without a reviewer
+  id and resubmits as attempt 2 with history kept, two-teacher race 409, withdraw and old
+  `lock_version` 409, reopen needs a comment and is audited, project unlocks after 3 verified,
+  evidence download rules, unenrolled and self review refused, no UPDATE / DELETE on
+  `tq_reviews`). Four deliberate breakages (looser lock check, no enrolment check, comment not
+  required, comment in the audit log) were all caught. Headless Edge with a fake REST API:
+  teacher dashboard 47 of 47 at 1440, 1024, 390 and full width; learner feedback box 14 of 14 at
+  the same widths; 0.3.x activity suite 144 of 144 and 0.4.0 project suite all pass at 1280 (the
+  0.4.0 preview check now expects no Teacher tab for an administrator without private access,
+  decision 8). Three older layout checks fail at 800px on 0.4.0 and 0.5.0 alike (they assume
+  wide or phone). Screenshots next to V1.5 (dashboard, review card, per-learner view, feedback
+  boxes) match its layout and wording. One bug found and fixed by the browser test (per-learner
+  title).
 - 0.4.0, outside the repo unless named: `php -l` on all 59 PHP files, `node --check` on all 8 JS
   files. Unit tests (in the repo): new `ProjectRulesTest` 59, `StageValidatorTest` 72,
   `ContentV2Test` 45, `castle-map.test.js` 47; updated `ItemRulesTest` 57 (stage keys),
@@ -641,6 +719,23 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Teacher dashboard (0.5.0):
+
+- After the update: `tq_db_version` = 10, table `tq_reviews` exists, Environment shows
+  "database schema 10/10".
+- As the course instructor: the Teacher tab opens the dashboard; counts match the learners'
+  work; filters, search and paging; Verify, Ask to revise (comment required), Reopen for
+  revision; focus moves to the next card; evidence downloads; per-learner view.
+- As a test learner: Ask to revise unlocks editing and shows the feedback box with the comment;
+  resubmit appears as attempt 2 for the teacher; Verify shows "Your teacher reviewed your
+  work!"; three verified activities unlock the project; verified stages count in n/7.
+- Administrator with private access: dashboard opens, `private_reviews_viewed` in the audit
+  log. Administrator without private access (not the instructor): no Teacher tab, REST 404.
+- An instructor of another course gets 404; an unenrolled or pending learner is not listed.
+- Two teachers on the same card: the second sees "can no longer be reviewed", nothing saved.
+- Staging Test tools: "Submit all activities" for a test learner; hidden on production.
+- Phone (390px) and Tutor's sidebar open / closed: no sideways scrolling.
+
 Final Project (0.4.0):
 
 - After the update: `tq_db_version` = 9, tables `tq_item_files` and `tq_submission_files`
@@ -795,15 +890,25 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Teacher dashboard (0.5.0) known risks:
+
+- Large courses: each item request reads every enrolled learner's row for that item and pages in
+  PHP (fine for classes of tens to a few hundred; not tested with thousands).
+- Learner names are WordPress display names; two learners with the same display name are told
+  apart only by "View learner →".
+- No notification is sent when work is reviewed (decision 10: later); learners see the comment
+  the next time they open the item.
+- A comment typed but not sent is lost on reload (kept in memory only, on purpose).
+- Verified is final for learners; only the teacher can reopen.
+
 Final Project (0.4.0) known risks:
 
 - Controls are at least 44px tall (V1.5: 33-41px), so the step rows, file pickers and planner rows
   are a little taller than V1.5's, and a long step's text wraps beside its buttons.
 - Stage 6 says "Upload your finished .vrblocks project." (V1.5 wording) but also accepts
   `.vrpython`.
-- Teacher review is not built (Phase 3): stages stay "Not yet reviewed" after submitting, the
-  panel always says "Not yet approved", and on live sites the project unlocks only when
-  activities are marked verified, which only the staging test tool can do for now.
+- (0.4.0 only; 0.5.0 adds teacher review) Stages stayed "Not yet reviewed" after submitting and
+  the project unlocked only through the staging test tool.
 - Experiment files whose experiment was deleted without removing the file first, or files left
   behind when a learner never saves, are not cleaned up (no clean-up job, as in 0.3.6).
 - The map is drawn in SVG from the saved steps; the VEXcode VR playground itself may differ
@@ -923,6 +1028,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.5.0 release: on staging, check `tq_db_version` = 10 and run the 0.5.0 NOT RUN list
+with test accounts (an instructor, an administrator with and without private access, two or
+three test learners with synthetic email addresses); then the 0.4.0 list.
 
 After the 0.4.0 release: on staging (environment type staging), check `tq_db_version` = 9 and run
 the 0.4.0 NOT RUN list with test accounts and synthetic files; then the 0.3.7 and 0.3.6 lists.

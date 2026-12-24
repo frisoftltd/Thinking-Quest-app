@@ -16,6 +16,7 @@ use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Install\Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -128,6 +129,29 @@ final class WorkService {
 		);
 		if ( $stage && ProjectRules::TOOL_EXPERIMENTS === $stage['tool'] ) {
 			$out['files'] = (object) $slots; // 0.4.0: experiment files, slot => file (a JSON object).
+		}
+		$out['reviews'] = self::public_reviews( (int) $item['id'] );
+		return $out;
+	}
+
+	/**
+	 * The teacher's reviews of an item as its owner sees them, oldest first: decision, comment
+	 * and time; never who reviewed. Empty below schema 10. (0.5.0)
+	 *
+	 * @param int $item_id Item id.
+	 * @return array[]
+	 */
+	public static function public_reviews( $item_id ) {
+		if ( $item_id <= 0 || ! Migrator::review_ready() ) {
+			return array();
+		}
+		$out = array();
+		foreach ( ReviewRepository::for_item( $item_id ) as $review ) {
+			$out[] = array(
+				'decision'   => $review['decision'],
+				'comment'    => $review['comment'],
+				'created_at' => self::iso( $review['created_at'] ),
+			);
 		}
 		return $out;
 	}
