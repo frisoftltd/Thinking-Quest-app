@@ -85,4 +85,22 @@ final class ContentRepository {
 		}
 		return $keys;
 	}
+
+	/**
+	 * Project stage keys of a content array, in order (0.4.0; empty before content version 2).
+	 *
+	 * @param array $content Content.
+	 * @return string[]
+	 */
+	public static function stage_keys( $content ) {
+		$keys = array();
+		if ( isset( $content['project']['stages'] ) && is_array( $content['project']['stages'] ) ) {
+			foreach ( $content['project']['stages'] as $stage ) {
+				if ( isset( $stage['key'] ) && is_string( $stage['key'] ) ) {
+					$keys[] = $stage['key'];
+				}
+			}
+		}
+		return $keys;
+	}
 }

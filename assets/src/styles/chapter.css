@@ -1568,3 +1568,23 @@ body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-container {
 		font-size: 22px;
 	}
 }
+
+/* ---------- 0.4.0: Final Project card (V1.5 "Explore project" and the unlocked note) ---------- */
+.tq-chapter.tq-chapter .tq-panel p.tq-project-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+}
+
+.tq-chapter.tq-chapter a.tq-btn--secondary {
+	border: 2px solid #cbdce6;
+	background: #ffffff;
+	box-shadow: none;
+	color: #132241;
+}
+
+.tq-chapter.tq-chapter p.tq-soft-note--positive {
+	background: #e4f7ee;
+	color: #166d4a;
+}

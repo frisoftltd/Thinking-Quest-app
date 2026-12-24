@@ -81,7 +81,7 @@ final class Plugin {
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();
 
 		if ( is_admin() ) {
-			( new SettingsPage( $adapter, $chapters, $audit, $mapping ) )->register();
+			( new SettingsPage( $adapter, $chapters, $audit, $mapping, $items ) )->register();
 		}
 	}
 }

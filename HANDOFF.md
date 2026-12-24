@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.3.7 (Phase 2 fix: Tool Vault screen an exact copy of V1.5's).
-- Previous: 0.3.6 (real evidence file upload; sticky save bar lined up with the cards, last on the screen),
+- Released: 0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool).
+- Previous: 0.3.7 (Tool Vault screen an exact copy of V1.5's),
+  0.3.6 (real evidence file upload; sticky save bar lined up with the cards, last on the screen),
   0.3.5 (activity screens in the V1.5 layout; screen starts below the admin bar),
   0.3.4 (lesson bar moved to <body>, full width as in V1.5; content centred),
   0.3.3 (mapped lesson: our bar replaces Tutor's top bar; failed on staging, see
@@ -12,7 +13,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 8 with 0.3.6 and 0.3.7 (migration 8: evidence files; none since); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -21,10 +22,10 @@
 - Phase 1: foundation, course mapping, identities and permissions — released (0.2.0-0.2.4),
   approved on 2026-12-23. The test panel buttons and the learner view of 0.2.4 were NOT
   checked on staging.
-- Phase 2: three learner activities, Tool Vault, saved drafts and submissions — released (0.3.0-0.3.7),
+- Phase 2: three learner activities, Tool Vault, saved drafts and submissions, Final Project — released (0.3.0-0.4.0),
   not tested on staging.
-- Not started (do not build yet): teacher screens (the evidence upload was added in 0.3.6), other file uploads, chat, marking work as verified,
-  final project, exam, badges.
+- Not started (do not build yet): teacher screens (the evidence upload was added in 0.3.6), other file uploads, chat, marking work as verified
+  (only the staging test tool), exam, badges.
 
 ## Decisions
 
@@ -410,7 +411,106 @@
   "Why?"; "What it does" removed. CSS block scoped to `.tq-work.tq-work--vault`; the old vault
   rules are removed.
 
+### Final Project — Castle Explorer (0.4.0)
+
+- Built from V1.5 (read locally, never copied): STAGES, the project list, the stage screens and
+  the home "Phase 2 · My Final Project" card. Wording is V1.5's, word for word (decision in 0.4.0
+  Step A), including stage 6's "Upload your finished .vrblocks project." although `.vrpython` is
+  also accepted (decision 5).
+- Content: `content/chapter-01/v2.php` = v1 unchanged plus a `project` section (eyebrow, title,
+  intro, Castle Explorer hint with the VEXcode VR link, 7 stages: key, name, description, label,
+  placeholder, tool, file). Migration 9 imports it as content version 2 and publishes it only
+  where version 1 (or nothing) was published (decision 1). `v1.php` is unchanged.
+- Home card: locked = V1.5 note "You can explore the stages and save drafts now.", a disabled
+  "Open My Final Project →" and an "Explore project" link; unlocked (all 3 activities verified)
+  = green note and both open the project. "Project stages verified n/7" is live.
+- Project screen (`#tq-project`): V1.5 header (My Final Project · Seven thinking stages), eyebrow,
+  title, intro, preview notice while locked (preview users: "Complete the three activities
+  first."), the hint with "Open VEXcode VR ↗" (new tab), 7 stage cards with V1.5 pills (Draft,
+  Not yet reviewed, Edit & resubmit, Reviewed) and "Open stage →", progress panel "n of 7 stages
+  verified · Not yet approved" (always "Not yet approved" until Phase 3, decision 7).
+- Stage screens (`#tq-stage-1` … `#tq-stage-7`): "← All 7 stages", STAGE n OF 7, title,
+  description box, lock notice, the work card, then the V1.5 save bar (pill, All stages, Save
+  draft, Submit stage / Submit My Algorithm; after submitting: Edit response and Next Thinking
+  Stage →, the last stage "Return to Chapter Overview →"). Submitted / reviewed boxes as in V1.5.
+  - Stages 1, 2, 6, 7: "My thinking" (stage 6 "How my program works"). Stage 2 adds the 0.3.6
+    evidence box (projects and screenshots, optional). Stage 6 adds "Upload My Final Project"
+    (`.vrblocks`, `.vrpython`, Safari `.txt` copies; no screenshots; required; decision 5).
+  - Stage 3: V1.5 route planner: map (grid on/off, 5 castles, START, coloured lines, dashed
+    reverse, numbered visits, labels, robot), 5 moves, amount, line colour, + Add / Update step,
+    Undo, Reset (asks first), step list with Edit ↑ ↓ ×, status line (heading, visits, distance
+    from start, out of the playground), plus "My thinking".
+  - Stage 4: algorithm builder (4 moves, no colour) next to the stage 3 pathway; no text box
+    (as in V1.5).
+  - Stage 5: tip, "See my algorithm", experiments (4 prompts, result Worked as expected / Needs
+    improvement, optional evidence file per experiment, Save / Edit / Remove (asks first),
+    "+ Add experiment"); no text box (as in V1.5).
+- Limits (decision 6): routes and algorithms at most 40 steps, at most 10 experiments, drives
+  1-3000 mm, turns 1-360°, whole numbers only; texts up to 5,000 characters.
+- Rules: drafts can always be saved. Submitting a stage needs all three activities verified,
+  checked on the server on every submit (`409 tq_project_locked` with the item; the browser
+  shows the V1.5 lock text). Submit also needs (V1.5 order): the text, a drive on stage 3, a
+  block on stage 4, at least one experiment, each complete and saved, on stage 5, and the final
+  file on stage 6 (`422`, field `file`). Unknown fields are refused (`422`).
+- Data: stages are items like the activities (`stage-1` … `stage-7`, same drafts, submissions,
+  `lock_version`, Edit response = withdraw, preview, access rules). New `ProjectRules` and
+  `StageValidator` (plain PHP, unit tested); `castle-map.js` holds the map maths (Node tested).
+- Experiment files: one optional file per experiment in a slot `x-` + the experiment id.
+  Deviation from the Step A plan (a `slot` column on `tq_files`): migration 9 adds two link
+  tables instead, `tq_item_files (item_id, slot, file_id)` and `tq_submission_files
+  (submission_id, slot, file_id)`, so the file table is unchanged and a file is frozen with a
+  submission in the same way. Submit copies only the slots the experiments refer to. Upload and
+  remove change `lock_version` like the main file (one transaction). Download rules are the
+  0.3.6 ones (owner; instructor and private-access administrators only while the submission is
+  not withdrawn); `FileRepository` checks the link table too. Places that take no file answer
+  `422` (field `slot`); a screenshot on stage 6 answers `415` "Only VEXcode VR projects
+  (.vrblocks, .vrpython) can be attached here."
+- Test tool (decision 2): Settings shows "Test tools" only when `wp_get_environment_type()` is not
+  `production` (staging, development, local) and the user has `tq_manage`: learner user ID, "Mark
+  activities verified" (submitted → verified) and "Set back to submitted". Nonce, the same check
+  again on the handler (a forged post on production gets 403), audit `test_activities_verified`
+  / `test_activities_reset` with ids and statuses only. Project stages are never changed by it.
+- Migration 9 (schema 9). Before schema 9 the project stays "Opening soon" and experiment slots
+  answer 503. Nothing is stored in the browser; learner text is never logged.
+- CSS scoped to `.tq-work.tq-work--project` (V1.5 computed values: 920px column with 25px top and
+  16px side padding, cards, notice, hint, stage cards, planner, experiments); container query at
+  760px stacks the planner; controls stay at least 44px tall (V1.5's are 33-41px).
+
 ## Tests run
+
+- 0.4.0, outside the repo unless named: `php -l` on all 59 PHP files, `node --check` on all 8 JS
+  files. Unit tests (in the repo): new `ProjectRulesTest` 59, `StageValidatorTest` 72,
+  `ContentV2Test` 45, `castle-map.test.js` 47; updated `ItemRulesTest` 57 (stage keys),
+  `MigratorReadyTest` 35 (migrations 1-9, target 9, `project_ready`); the others unchanged
+  (AccessPolicy 68, ContentFile 38, FileRules 49, ResponseValidator 40, ShortcodeNormalizer 29,
+  route-math 20); all exit 0. REST flow test with WordPress stubbed and the real WorkController,
+  FileController, AccessService, AccessPolicy, FileStore, ItemRepository / FileRepository SQL and
+  the SettingsPage handler, synthetic files only: 98 of 98 (guest 401; other learner, missing,
+  not enrolled 404; drafts before unlock 200; submit before unlock 409 `tq_project_locked` with
+  the item and nothing stored, also with one activity draft / submitted / revision; after
+  unlock submit, Edit response, resubmit revision 2; a verification taken back locks again;
+  stage 3 / 4 / 5 submit rules; stage 6 without file 422 `file`, screenshot and `.txt` 415,
+  `.vrpython` and `.vrblocks.txt` accepted; slots refused where no file belongs (422) and
+  before migration 9 (503); experiment upload, replace, remove, stale lock 409; submit freezes
+  only referenced slots; instructor and private-access administrator download frozen files
+  (administrator logged), not unreferenced ones, and lose access after Edit response; SQL of
+  `set_slot_file`, `submit` with slots, `set_activity_status`, `in_active_submission` /
+  `in_any_submission`; the test tool on staging, refused on production, bad nonce, no
+  capability, unknown user or action). Three deliberate breaks (no server unlock check, stage 6
+  accepting screenshots, the test tool on production) each made the test fail.
+  Plain test page in headless Edge with a new project driver at 1440, 1024 and 390: locked
+  learner 115 of 115 (home card, project screen values, every stage, planner limits and
+  messages, undo / edit / move / delete, map drawing and status, algorithm, experiments with
+  their own file slot, remove, stage 6 type rule, drafts saved in the stage shape, sticky bar,
+  no sideways scrolling, 44px controls, focus back to the project link), unlocked learner 42 of
+  42 (submit checks in V1.5 order, submitted box and focus, Edit response, server lock message,
+  Return to Chapter Overview), preview 7 of 7, schema not ready 3 of 3; nothing stored in the
+  browser. Existing suites with the new scripts: learner 144 of 144 at 1280 and 1024, 143 at 390
+  (the "sticky on a wide window" check does not apply there), preview 13, not ready 4, lesson
+  suite 24 runs unchanged. Screenshots at 1440, 1024 and 390 next to V1.5's own screens
+  rendered locally (scratchpad only): home card, project screen, stages 1, 3 (with steps), 4,
+  5 (new and saved experiment) and 6; positions measured against V1.5 at 1440 match to the pixel
+  except where 44px controls are taller.
 
 - 0.3.7, outside the repo: plain test page in headless Edge: learner 144 of 144 at 1440 and 1024
   and 143 at 390 (the "sticky on a wide window" check does not apply there), with new Tool Vault
@@ -540,6 +640,25 @@
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Final Project (0.4.0):
+
+- After the update: `tq_db_version` = 9, tables `tq_item_files` and `tq_submission_files`
+  exist, Chapter 1 publishes content version 2, Environment shows "database schema 9/9".
+- With the site set to staging (`WP_ENVIRONMENT_TYPE`), as an administrator: Settings → Test
+  tools appears; with a test learner who submitted the three activities, "Mark activities
+  verified" unlocks the project (green note, Submit enabled), "Set back to submitted" locks it
+  again; both appear in the log with ids only. On a production site the box is absent.
+- As an enrolled test learner on Chrome, Edge, Firefox and Safari (macOS and iPad), at 1440, 1024
+  and 390px with the real theme: home card states, project list, each stage; drafts saved
+  before unlock; Submit disabled until unlocked; stage 3 planner and map, stage 4 builder,
+  stage 5 experiments with a file each, stage 6 upload (`.vrblocks`, `.vrpython`, Safari
+  `.txt`; screenshot refused); submit, Edit response, Next.
+- As the course instructor and an administrator with private access: download a submitted
+  stage 6 file and a frozen experiment file; not before submission or after Edit response.
+- Two tabs, lost connection and ended session on a stage (same messages as the activities).
+- Screen readers: stage cards as a list, map described ("Castle pathway, n marked visits"), step
+  buttons named "Edit step 2" etc.
 
 Tool Vault like V1.5 (0.3.7):
 
@@ -676,6 +795,20 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Final Project (0.4.0) known risks:
+
+- Controls are at least 44px tall (V1.5: 33-41px), so the step rows, file pickers and planner rows
+  are a little taller than V1.5's, and a long step's text wraps beside its buttons.
+- Stage 6 says "Upload your finished .vrblocks project." (V1.5 wording) but also accepts
+  `.vrpython`.
+- Teacher review is not built (Phase 3): stages stay "Not yet reviewed" after submitting, the
+  panel always says "Not yet approved", and on live sites the project unlocks only when
+  activities are marked verified, which only the staging test tool can do for now.
+- Experiment files whose experiment was deleted without removing the file first, or files left
+  behind when a learner never saves, are not cleaned up (no clean-up job, as in 0.3.6).
+- The map is drawn in SVG from the saved steps; the VEXcode VR playground itself may differ
+  slightly (V1.5 had the same drawing).
+
 Tool Vault like V1.5 (0.3.7) known risks:
 
 - The 1.5px tool card border is drawn as 1px on standard screens (the browser rounds it; V1.5
@@ -790,6 +923,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.4.0 release: on staging (environment type staging), check `tq_db_version` = 9 and run
+the 0.4.0 NOT RUN list with test accounts and synthetic files; then the 0.3.7 and 0.3.6 lists.
 
 After the 0.3.7 release: run the 0.3.7 NOT RUN list (Tool Vault) next to the 0.3.6 one.
 

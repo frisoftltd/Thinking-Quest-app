@@ -67,6 +67,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.3.5   | 2026-12-24 | Activity screens look like V1.5: V1.5 header alone (← Back, Activity N, title; Tool Vault keeps the Thinking Quest bar), small V1.5 buttons with a faded locked Next, heading without a card, mission card, idea rows with a check, a card per question (pill, bold question, hint, placeholder), route with the map on the left from the start and controls on the right (stacks on phones), evidence note, save bar with a status pill and "Submit for teacher review". The screen now starts below the WordPress admin bar, so it is no longer hidden under it. Saving, submit, lock and preview logic unchanged. No database change. |
 | 0.3.6   | 2026-12-24 | Phase 2 fix: real evidence file upload in the V1.5 "📎 Evidence" box (VEXcode VR `.vrblocks` / `.vrpython`, also Safari's `.txt` copies, and `.png` / `.jpg` screenshots; max 5 MB; one file per activity, replace or remove until submitted; type, contents and size checked on the server); files kept in a protected folder (`tq-private`, or `TQ_PRIVATE_DIR`) under random names and sent only through an authenticated REST route to the learner, and after submission to the course instructor and administrators with private access (logged); Settings checks the folder protection. Save bar sticky at the bottom, lined up with the cards, white with a shadow, 44px buttons; Activities/Next row moved above it. Migration 8 (schema 8): `tq_files`, `file_id` on items and submissions. |
 | 0.3.7   | 2026-12-24 | Phase 2 fix: the Tool Vault screen is an exact copy of V1.5's: no "← Activities" buttons or header card; eyebrow "MY CODING TOOLS · CHAPTER 1" and the title; one white card with the intro, the 3 tools side by side (icon, name, grey text, divider, "Try it:" / "Why?"; stacked on phones) and the turquoise "Open official VEXcode VR ↗" button; V1.5 width (1140px), sizes, colours and background. Top bar unchanged. Screen titles no longer show a focus ring when a screen opens. No database change. |
+| 0.4.0   | 2026-12-24 | Final Project (Castle Explorer): home card (locked / unlocked), project screen with the 7 stage cards and progress panel, and the seven V1.5 stage screens: text stages, stage 2 evidence file, stage 3 route planner with the castle map, stage 4 algorithm builder, stage 5 experiments with an optional file each, stage 6 required final project file (.vrblocks / .vrpython). Drafts always save; submitting needs all 3 activities verified, checked on the server. Staging-only Settings test tool marks a learner's activities verified or back (audited). Migration 9 (schema 9): Chapter 1 content version 2, tables `tq_item_files` and `tq_submission_files`. |
 
 ## Database migrations
 
@@ -112,3 +113,13 @@ see or download their files under 0.3.5. Do not lower `tq_db_version` by hand.
 
 From 0.3.7 back to 0.3.6: install the 0.3.6 zip. Only the Tool Vault screen's look and wording
 change (CSS, markup, JS, strings) and the title's focus ring; no database or option change.
+
+From 0.4.0 back to 0.3.7: install the 0.3.7 zip. Migration 9 (schema 9) added the tables
+`tq_item_files` and `tq_submission_files`, content version 2 of Chapter 1 and its publication;
+they stay in place: 0.3.7's migrations stop at 8 and `tq_db_version` (9) is already higher, so
+nothing runs and nothing is deleted. 0.3.7 shows the activities from content version 2 as before
+(the project section is ignored) and the project card says "Opening soon"; stage drafts,
+submissions and experiment files stay in the database and the protected folder and appear again
+when 0.4.0 is installed again. 0.3.7 counts every item of a learner, so a learner who has
+submitted project stages may see higher "submitted" / "verified" numbers on the chapter home until
+0.4.0 is installed again (display only). Do not lower `tq_db_version` by hand.

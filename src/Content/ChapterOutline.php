@@ -56,6 +56,9 @@ final class ChapterOutline {
 						'title' => __( 'Mission: Castle Explorer', 'tangnest-thinking-quest' ),
 						'text'  => __( 'On the Castle Crasher Playground, visit three, four or five castles without touching them, then return to the starting position facing your original direction. Use only connected Drive For and Turn For blocks. The precise safe stopping points must be checked in VEXcode VR.', 'tangnest-thinking-quest' ),
 						'note'  => __( '🔒 Complete teacher verification of all three activities to unlock the chapter project.', 'tangnest-thinking-quest' ),
+						// 0.4.0, V1.5 wording once the project screens exist.
+						'note_explore' => __( '🔒 Complete teacher verification of all three activities to unlock the chapter project. You can explore the stages and save drafts now.', 'tangnest-thinking-quest' ),
+						'note_open'    => __( '🔓 All three activities have been verified. Your seven-stage project is available.', 'tangnest-thinking-quest' ),
 					),
 					'exam'       => array(
 						'pill' => __( '10 questions · 100 marks', 'tangnest-thinking-quest' ),

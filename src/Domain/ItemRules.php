@@ -1,6 +1,7 @@
 <?php
 /**
- * What may happen to an activity item in each status. Plain PHP, no WordPress calls.
+ * What may happen to an item (an activity or, since 0.4.0, a project stage) in each status.
+ * Plain PHP, no WordPress calls.
  *
  * Statuses: draft, submitted, revision, verified. Phase 2 reaches only draft and submitted;
  * revision (editable) and verified (fully locked) are set by Phase 3, and already handled here.
@@ -31,6 +32,9 @@ final class ItemRules {
 
 	/** @var string[] The Learn & Practice items of a chapter, in order. */
 	const ITEM_KEYS = array( 'activity-1', 'activity-2', 'activity-3' );
+
+	/** @var string[] The Final Project stages, in order (0.4.0). */
+	const STAGE_KEYS = array( 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6', 'stage-7' );
 
 	/**
 	 * @param string $status Item status.
@@ -118,6 +122,35 @@ final class ItemRules {
 	 * @return bool
 	 */
 	public static function is_item_key( $key ) {
+		return self::is_activity_key( $key ) || self::is_stage_key( $key );
+	}
+
+	/**
+	 * A Learn & Practice activity (activity-1 to activity-3).
+	 *
+	 * @param string $key Item key.
+	 * @return bool
+	 */
+	public static function is_activity_key( $key ) {
 		return in_array( (string) $key, self::ITEM_KEYS, true );
+	}
+
+	/**
+	 * A Final Project stage (stage-1 to stage-7). 0.4.0
+	 *
+	 * @param string $key Item key.
+	 * @return bool
+	 */
+	public static function is_stage_key( $key ) {
+		return in_array( (string) $key, self::STAGE_KEYS, true );
+	}
+
+	/**
+	 * @param string $key Item key.
+	 * @return int Stage number 1-7, 0 when the key is not a stage.
+	 */
+	public static function stage_number( $key ) {
+		$index = array_search( (string) $key, self::STAGE_KEYS, true );
+		return false === $index ? 0 : $index + 1;
 	}
 }

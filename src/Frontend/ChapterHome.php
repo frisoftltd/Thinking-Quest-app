@@ -10,8 +10,10 @@
 
 namespace Tangnest\ThinkingQuest\Frontend;
 
+use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
+use Tangnest\ThinkingQuest\Install\Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -180,6 +182,9 @@ final class ChapterHome {
 		$total      = $activities ? count( $activities ) : count( $outline['activities'] );
 		$counts     = WorkService::counts( $items, $total );
 		$id         = (string) $chapter['id'];
+		// 0.4.0: the Final Project opens once content version 2 and schema 9 are in place.
+		$project_on = $content && ContentRepository::stage_keys( $content ) && Migrator::project_ready();
+		$project    = WorkService::project_summary( $items );
 
 		$this->topbar( $v['bar'], $counts['verified'], isset( $v['lesson'] ) ? $v['lesson'] : null );
 
@@ -222,7 +227,7 @@ final class ChapterHome {
 						<ul class="tq-metrics">
 							<li class="tq-metric"><strong><span data-tq-count="verified"><?php echo (int) $counts['verified']; ?></span>/<?php echo (int) $total; ?></strong><span><?php esc_html_e( 'Activities verified', 'tangnest-thinking-quest' ); ?></span></li>
 							<li class="tq-metric"><strong>–</strong><span><?php esc_html_e( 'Exam submitted', 'tangnest-thinking-quest' ); ?></span></li>
-							<li class="tq-metric"><strong>0/7</strong><span><?php esc_html_e( 'Project stages verified', 'tangnest-thinking-quest' ); ?></span></li>
+							<li class="tq-metric"><strong><span data-tq-count="stages"><?php echo (int) $project['verified']; ?></span>/<?php echo (int) $project['total']; ?></strong><span><?php esc_html_e( 'Project stages verified', 'tangnest-thinking-quest' ); ?></span></li>
 						</ul>
 						<p class="tq-small"><?php echo esc_html( $outline['progress']['text'] ); ?></p>
 						<p class="tq-soft-note"><?php echo esc_html( $outline['progress']['note'] ); ?></p>
@@ -269,8 +274,22 @@ final class ChapterHome {
 				<div class="tq-panel">
 					<h4 class="tq-panel__title"><span aria-hidden="true"><?php echo esc_html( $outline['project']['icon'] ); ?> </span><?php echo esc_html( $outline['project']['title'] ); ?></h4>
 					<p><?php echo esc_html( $outline['project']['text'] ); ?></p>
-					<p class="tq-soft-note"><?php echo esc_html( $outline['project']['note'] ); ?></p>
-					<p class="tq-panel__actions"><button type="button" class="tq-btn tq-btn--cyan" disabled><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></button></p>
+					<?php if ( ! $project_on ) : ?>
+						<p class="tq-soft-note"><?php echo esc_html( $outline['project']['note'] ); ?></p>
+						<p class="tq-panel__actions"><button type="button" class="tq-btn tq-btn--cyan" disabled><?php esc_html_e( 'Opening soon', 'tangnest-thinking-quest' ); ?></button></p>
+					<?php elseif ( $project['unlocked'] ) : ?>
+						<p class="tq-soft-note tq-soft-note--positive"><?php echo esc_html( $outline['project']['note_open'] ); ?></p>
+						<p class="tq-panel__actions tq-project-actions">
+							<a class="tq-btn tq-btn--cyan" href="<?php echo esc_attr( self::hash_for( 'project' ) ); ?>"><?php esc_html_e( 'Open My Final Project →', 'tangnest-thinking-quest' ); ?></a>
+							<a class="tq-btn tq-btn--secondary" href="<?php echo esc_attr( self::hash_for( 'project' ) ); ?>"><?php esc_html_e( 'Explore project', 'tangnest-thinking-quest' ); ?></a>
+						</p>
+					<?php else : ?>
+						<p class="tq-soft-note"><?php echo esc_html( $outline['project']['note_explore'] ); ?></p>
+						<p class="tq-panel__actions tq-project-actions">
+							<button type="button" class="tq-btn tq-btn--cyan" disabled><?php esc_html_e( 'Open My Final Project →', 'tangnest-thinking-quest' ); ?></button>
+							<a class="tq-btn tq-btn--secondary" href="<?php echo esc_attr( self::hash_for( 'project' ) ); ?>"><?php esc_html_e( 'Explore project', 'tangnest-thinking-quest' ); ?></a>
+						</p>
+					<?php endif; ?>
 				</div>
 			</section>
 		<?php endif; ?>
@@ -550,6 +569,157 @@ final class ChapterHome {
 			'vaultEyebrow'    => __( 'My Coding Tools · %s', 'tangnest-thinking-quest' ),
 			'toolTry'         => __( 'Try it:', 'tangnest-thinking-quest' ),
 			'toolWhy'         => __( 'Why?', 'tangnest-thinking-quest' ),
+			// Final Project (0.4.0), V1.5 wording.
+			'project'         => self::project_strings(),
+		);
+	}
+
+	/**
+	 * Words of the Final Project screens (0.4.0). The stage texts come from the content.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function project_strings() {
+		return array(
+			'header'        => __( 'My Final Project', 'tangnest-thinking-quest' ),
+			'headerMeta'    => __( 'Seven thinking stages', 'tangnest-thinking-quest' ),
+			'stageMeta'     => __( 'Castle Explorer', 'tangnest-thinking-quest' ),
+			'lockPreview'   => __( 'Preview mode: you may explore and save a draft, but the project cannot be submitted before all three activities are verified.', 'tangnest-thinking-quest' ),
+			'lockFirst'     => __( 'Complete the three activities first.', 'tangnest-thinking-quest' ),
+			'openStage'     => __( 'Open stage →', 'tangnest-thinking-quest' ),
+			'progressTitle' => __( 'Project progress', 'tangnest-thinking-quest' ),
+			/* translators: 1: number of verified stages, 2: "Project approved" or "Not yet approved". */
+			'progressLine'  => __( '%1$s of 7 stages verified · %2$s', 'tangnest-thinking-quest' ),
+			'approved'      => __( 'Project approved', 'tangnest-thinking-quest' ),
+			'notApproved'   => __( 'Not yet approved', 'tangnest-thinking-quest' ),
+			'progressNote'  => __( 'Teacher review, questions, and the final comment are inside each stage, not in a separate conversation feed.', 'tangnest-thinking-quest' ),
+			'cardStates'    => array(
+				ItemRules::STATE_NOT_STARTED => __( 'Draft', 'tangnest-thinking-quest' ),
+				ItemRules::STATUS_DRAFT      => __( 'Draft', 'tangnest-thinking-quest' ),
+				ItemRules::STATUS_SUBMITTED  => __( 'Not yet reviewed', 'tangnest-thinking-quest' ),
+				ItemRules::STATUS_REVISION   => __( 'Edit & resubmit', 'tangnest-thinking-quest' ),
+				ItemRules::STATUS_VERIFIED   => __( 'Reviewed', 'tangnest-thinking-quest' ),
+			),
+			'allStages'     => __( '← All 7 stages', 'tangnest-thinking-quest' ),
+			'allShort'      => __( 'All stages', 'tangnest-thinking-quest' ),
+			'nextStage'     => __( 'Next Thinking Stage →', 'tangnest-thinking-quest' ),
+			/* translators: %s: stage name such as My Goal. */
+			'submitted'     => __( '%s submitted!', 'tangnest-thinking-quest' ),
+			'waiting'       => __( 'Waiting for review', 'tangnest-thinking-quest' ),
+			'reviewNow'     => __( 'Your teacher can now review your work.', 'tangnest-thinking-quest' ),
+			'reviewed'      => __( 'Your teacher reviewed your work!', 'tangnest-thinking-quest' ),
+			'suggestion'    => __( 'Your teacher has a suggestion', 'tangnest-thinking-quest' ),
+			'readReview'    => __( 'Read your review below.', 'tangnest-thinking-quest' ),
+			/* translators: 1: stage number, 2: number of stages. Shown in capitals. */
+			'stageOf'       => __( 'Stage %1$s of %2$s', 'tangnest-thinking-quest' ),
+			'stageLock'     => __( 'Save a draft now. Your teacher needs to verify all three activities before you can submit project stages.', 'tangnest-thinking-quest' ),
+			'submitStage'   => __( 'Submit stage', 'tangnest-thinking-quest' ),
+			'editResponse'  => __( 'Edit response', 'tangnest-thinking-quest' ),
+			'lockedReview'  => __( '🔒 Reviewed', 'tangnest-thinking-quest' ),
+			// Route planner and algorithm builder.
+			'drawPath'      => __( 'Draw my pathway', 'tangnest-thinking-quest' ),
+			'routeControls' => __( 'Route controls', 'tangnest-thinking-quest' ),
+			'savedPath'     => __( 'My saved pathway', 'tangnest-thinking-quest' ),
+			'instructions'  => __( 'My instructions', 'tangnest-thinking-quest' ),
+			'grid'          => __( '100 mm grid', 'tangnest-thinking-quest' ),
+			'mapNote'       => __( 'Map estimates only. Test clearances in Castle Crasher.', 'tangnest-thinking-quest' ),
+			'moves'         => array(
+				__( '↑ Drive forward', 'tangnest-thinking-quest' ),
+				__( '↓ Drive reverse', 'tangnest-thinking-quest' ),
+				__( '↶ Turn left', 'tangnest-thinking-quest' ),
+				__( '↷ Turn right', 'tangnest-thinking-quest' ),
+				__( '⚑ Mark visit', 'tangnest-thinking-quest' ),
+			),
+			'colours'       => array(
+				__( 'Red', 'tangnest-thinking-quest' ),
+				__( 'Green', 'tangnest-thinking-quest' ),
+				__( 'Blue', 'tangnest-thinking-quest' ),
+				__( 'Purple', 'tangnest-thinking-quest' ),
+				__( 'Amber', 'tangnest-thinking-quest' ),
+				__( 'Navy', 'tangnest-thinking-quest' ),
+			),
+			'lineColour'    => __( 'Line colour', 'tangnest-thinking-quest' ),
+			'amount'        => __( 'Movement amount', 'tangnest-thinking-quest' ),
+			'mm'            => __( 'mm', 'tangnest-thinking-quest' ),
+			'degrees'       => __( 'degrees', 'tangnest-thinking-quest' ),
+			'stopHere'      => __( 'Stop here', 'tangnest-thinking-quest' ),
+			'add'           => __( '+ Add', 'tangnest-thinking-quest' ),
+			'markVisit'     => __( 'Mark visit', 'tangnest-thinking-quest' ),
+			'update'        => __( 'Update step', 'tangnest-thinking-quest' ),
+			'undo'          => __( 'Undo', 'tangnest-thinking-quest' ),
+			'reset'         => __( 'Reset', 'tangnest-thinking-quest' ),
+			'stepEdit'      => __( 'Edit', 'tangnest-thinking-quest' ),
+			/* translators: 1: action such as Edit or Move up, 2: step number. */
+			'stepLabel'     => __( '%1$s step %2$s', 'tangnest-thinking-quest' ),
+			'stepActions'   => array(
+				__( 'Edit', 'tangnest-thinking-quest' ),
+				__( 'Move up', 'tangnest-thinking-quest' ),
+				__( 'Move down', 'tangnest-thinking-quest' ),
+				__( 'Delete', 'tangnest-thinking-quest' ),
+			),
+			'noSteps'       => __( 'No steps yet.', 'tangnest-thinking-quest' ),
+			'clearSteps'    => __( 'Clear these steps?', 'tangnest-thinking-quest' ),
+			'limitDrive'    => __( 'Enter a positive value up to 3000 mm', 'tangnest-thinking-quest' ),
+			'limitTurn'     => __( 'Enter a positive value up to 360°', 'tangnest-thinking-quest' ),
+			'stepsFull'     => __( 'You can add up to 40 steps.', 'tangnest-thinking-quest' ),
+			/* translators: 1: heading in degrees, 2: number of marked visits. */
+			'mapStatus'     => __( '2,000 × 2,000 mm · Heading %1$s° · %2$s visits marked', 'tangnest-thinking-quest' ),
+			'mapOut'        => __( '⚠ Your route leaves the playground.', 'tangnest-thinking-quest' ),
+			'mapAtStart'    => __( 'At the start', 'tangnest-thinking-quest' ),
+			/* translators: %s: distance in mm. */
+			'mapFrom'       => __( '%s mm from start', 'tangnest-thinking-quest' ),
+			'mapDashed'     => __( 'Dashed lines mean reverse.', 'tangnest-thinking-quest' ),
+			'mapStart'      => __( 'START', 'tangnest-thinking-quest' ),
+			/* translators: %s: number of marked visits. */
+			'mapLabel'      => __( 'Castle pathway, %s marked visits', 'tangnest-thinking-quest' ),
+			// Experiments.
+			'tipTitle'      => __( 'Test one part of your route at a time.', 'tangnest-thinking-quest' ),
+			'tipText'       => __( 'Start with the first castle. Predict where you’ll stop, then run those blocks. If the robot misses, change just one distance or turn and test again. When it works, keep those blocks, add the next section and run from the start. Test the journey home too.', 'tangnest-thinking-quest' ),
+			'seeAlgorithm'  => __( 'See my algorithm', 'tangnest-thinking-quest' ),
+			'prompts'       => array(
+				__( 'What am I testing?', 'tangnest-thinking-quest' ),
+				__( 'What do I expect?', 'tangnest-thinking-quest' ),
+				__( 'What actually happened?', 'tangnest-thinking-quest' ),
+				__( 'What one thing will I change?', 'tangnest-thinking-quest' ),
+			),
+			'promptHints'   => array(
+				__( 'The trip to my first castle', 'tangnest-thinking-quest' ),
+				__( 'I expect the robot to stop…', 'tangnest-thinking-quest' ),
+				__( 'I observed…', 'tangnest-thinking-quest' ),
+				__( 'If it worked, leave this blank.', 'tangnest-thinking-quest' ),
+			),
+			'result'        => __( 'Result', 'tangnest-thinking-quest' ),
+			'chooseResult'  => __( 'Choose result', 'tangnest-thinking-quest' ),
+			'worked'        => __( 'Worked as expected', 'tangnest-thinking-quest' ),
+			'improve'       => __( 'Needs improvement', 'tangnest-thinking-quest' ),
+			'optional'      => __( 'Optional evidence', 'tangnest-thinking-quest' ),
+			'saveTest'      => __( 'Save experiment', 'tangnest-thinking-quest' ),
+			'removeTest'    => __( 'Remove', 'tangnest-thinking-quest' ),
+			'removeAsk'     => __( 'Remove this experiment?', 'tangnest-thinking-quest' ),
+			'editTest'      => __( 'Edit experiment', 'tangnest-thinking-quest' ),
+			'addTest'       => __( '+ Add experiment', 'tangnest-thinking-quest' ),
+			/* translators: %s: experiment number. */
+			'testN'         => __( 'Experiment %s', 'tangnest-thinking-quest' ),
+			/* translators: 1: test number, 2: result such as Worked as expected. */
+			'testHead'      => __( 'Test %1$s · %2$s', 'tangnest-thinking-quest' ),
+			'testDraft'     => __( 'Draft', 'tangnest-thinking-quest' ),
+			'noChange'      => __( 'No change needed', 'tangnest-thinking-quest' ),
+			'testIncomplete' => __( 'Complete your prediction, observation and result. If it needs improvement, describe one change.', 'tangnest-thinking-quest' ),
+			'testsFull'     => __( 'You can add up to 10 experiments.', 'tangnest-thinking-quest' ),
+			/* translators: %s: file name. */
+			'download'      => __( 'Download %s', 'tangnest-thinking-quest' ),
+			// Submit checks (V1.5 messages).
+			'needText'      => __( 'Write your response first.', 'tangnest-thinking-quest' ),
+			'needRoute'     => __( 'Draw your route with drive commands.', 'tangnest-thinking-quest' ),
+			'needBlocks'    => __( 'Add your first block.', 'tangnest-thinking-quest' ),
+			'needTests'     => __( 'Complete and save each experiment first.', 'tangnest-thinking-quest' ),
+			'needWait'      => __( 'Wait for the file to finish saving.', 'tangnest-thinking-quest' ),
+			'needFile'      => __( 'Upload your final .vrblocks file first.', 'tangnest-thinking-quest' ),
+			// Stage 6 file.
+			'finalHead'     => __( 'Upload My Final Project', 'tangnest-thinking-quest' ),
+			'finalIntro'    => __( 'Upload your finished .vrblocks project.', 'tangnest-thinking-quest' ),
+			'finalType'     => __( 'Choose a .vrblocks project file.', 'tangnest-thinking-quest' ),
+			'ok'            => __( 'OK', 'tangnest-thinking-quest' ),
 		);
 	}
 }

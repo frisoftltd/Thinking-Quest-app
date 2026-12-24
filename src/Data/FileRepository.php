@@ -8,6 +8,8 @@
 
 namespace Tangnest\ThinkingQuest\Data;
 
+use Tangnest\ThinkingQuest\Install\Migrator;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -71,7 +73,15 @@ final class FileRepository {
 	public function in_active_submission( $id ) {
 		global $wpdb;
 		$table = Tables::submissions();
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE file_id = %d AND withdrawn_at IS NULL", (int) $id ) ) > 0;
+		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE file_id = %d AND withdrawn_at IS NULL", (int) $id ) ) > 0 ) {
+			return true;
+		}
+		if ( ! Migrator::project_ready() ) {
+			return false;
+		}
+		// 0.4.0: an experiment file frozen with a submission.
+		$links = Tables::submission_files();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$links} l INNER JOIN {$table} s ON s.id = l.submission_id WHERE l.file_id = %d AND s.withdrawn_at IS NULL", (int) $id ) ) > 0;
 	}
 
 	/**
@@ -83,7 +93,14 @@ final class FileRepository {
 	public function in_any_submission( $id ) {
 		global $wpdb;
 		$table = Tables::submissions();
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE file_id = %d", (int) $id ) ) > 0;
+		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE file_id = %d", (int) $id ) ) > 0 ) {
+			return true;
+		}
+		if ( ! Migrator::project_ready() ) {
+			return false;
+		}
+		$links = Tables::submission_files();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$links} WHERE file_id = %d", (int) $id ) ) > 0;
 	}
 
 	/**
@@ -121,6 +138,35 @@ final class FileRepository {
 			'size' => (int) $row['size_bytes'],
 			'type' => 0 === strpos( (string) $row['mime'], 'image/' ) ? 'image' : 'project',
 		);
+	}
+
+	/**
+	 * What the learner's screen shows about an item's experiment files (0.4.0).
+	 *
+	 * @param int $item_id Item id.
+	 * @return array<string, array> Slot => public_meta().
+	 */
+	public static function slot_meta( $item_id ) {
+		if ( ! Migrator::project_ready() ) {
+			return array();
+		}
+		global $wpdb;
+		$links = Tables::item_files();
+		$table = Tables::files();
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare( "SELECT l.slot, f.id, f.original_name, f.size_bytes, f.mime FROM {$links} l INNER JOIN {$table} f ON f.id = l.file_id WHERE l.item_id = %d AND f.removed_at IS NULL ORDER BY l.slot", (int) $item_id ),
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			$out[ (string) $row['slot'] ] = array(
+				'id'   => (int) $row['id'],
+				'name' => (string) $row['original_name'],
+				'size' => (int) $row['size_bytes'],
+				'type' => 0 === strpos( (string) $row['mime'], 'image/' ) ? 'image' : 'project',
+			);
+		}
+		return $out;
 	}
 
 	/**

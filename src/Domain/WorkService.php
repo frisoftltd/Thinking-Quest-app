@@ -1,7 +1,8 @@
 <?php
 /**
  * Chapter work for the current user: published content plus, for the enrolled learner only,
- * their own three activity items (created when missing). Used by the REST API and the
+ * their own items (three activities and, since 0.4.0, seven project stages; created when
+ * missing). Used by the REST API and the
  * chapter home, so both show the same state.
  *
  * @package Tangnest\ThinkingQuest
@@ -55,7 +56,7 @@ final class WorkService {
 
 		// Only the enrolled learner gets items, and only their own. Everyone else previews.
 		if ( $mapped && $subject->is_enrolled && ! $subject->is_guest() ) {
-			$keys  = $version ? array_values( array_intersect( ContentRepository::activity_keys( $version['content'] ), ItemRules::ITEM_KEYS ) ) : array();
+			$keys  = $version ? self::item_keys( $version['content'] ) : array();
 			$items = $keys ? $this->items->ensure( (int) $chapter['tutor_course_id'], $subject->user_id, (int) $chapter['id'], $keys ) : array();
 			return array(
 				'mode'    => self::MODE_LEARNER,
@@ -72,6 +73,36 @@ final class WorkService {
 	}
 
 	/**
+	 * The item keys a content version needs: its activities and, from schema 9 (0.4.0), the
+	 * project stages when the content has a project.
+	 *
+	 * @param array $content Content.
+	 * @return string[]
+	 */
+	public static function item_keys( $content ) {
+		$keys = array_values( array_intersect( ContentRepository::activity_keys( $content ), ItemRules::ITEM_KEYS ) );
+		if ( Migrator::project_ready() ) {
+			$keys = array_merge( $keys, array_values( array_intersect( ContentRepository::stage_keys( $content ), ItemRules::STAGE_KEYS ) ) );
+		}
+		return $keys;
+	}
+
+	/**
+	 * Project state for the learner's screens (0.4.0). unlocked: stages can be submitted.
+	 *
+	 * @param array<string, array> $items Items keyed by item_key.
+	 * @return array{unlocked: bool, verified: int, total: int}
+	 */
+	public static function project_summary( $items ) {
+		$statuses = ProjectRules::statuses( $items );
+		return array(
+			'unlocked' => ProjectRules::unlocked( $statuses ),
+			'verified' => ProjectRules::verified_stages( $statuses ),
+			'total'    => count( ItemRules::STAGE_KEYS ),
+		);
+	}
+
+	/**
 	 * Item as sent to its owner (never to anyone else).
 	 *
 	 * @param array $item Item.
@@ -79,9 +110,12 @@ final class WorkService {
 	 */
 	public static function public_item( $item ) {
 		$file_id = isset( $item['file_id'] ) ? (int) $item['file_id'] : 0;
-		$saved   = null !== $item['draft'] || $file_id > 0; // 0.3.6: an uploaded file counts as saved work.
-		$draft   = null !== $item['draft'] ? $item['draft'] : ResponseValidator::empty_response();
-		return array(
+		$stage   = ProjectRules::stage( $item['item_key'] );
+		$slots   = $stage && ProjectRules::TOOL_EXPERIMENTS === $stage['tool'] ? FileRepository::slot_meta( (int) $item['id'] ) : array();
+		$saved   = null !== $item['draft'] || $file_id > 0 || $slots; // 0.3.6: an uploaded file counts as saved work.
+		$empty   = $stage ? StageValidator::empty_response( $item['item_key'] ) : ResponseValidator::empty_response();
+		$draft   = null !== $item['draft'] ? $item['draft'] : $empty;
+		$out     = array(
 			'id'            => $item['id'],
 			'key'           => $item['item_key'],
 			'status'        => $item['status'],
@@ -92,6 +126,10 @@ final class WorkService {
 			'saved_at'      => $saved ? self::iso( $item['updated_at'] ) : null,
 			'file'          => $file_id > 0 ? FileRepository::public_meta( $file_id ) : null,
 		);
+		if ( $stage && ProjectRules::TOOL_EXPERIMENTS === $stage['tool'] ) {
+			$out['files'] = (object) $slots; // 0.4.0: experiment files, slot => file (a JSON object).
+		}
+		return $out;
 	}
 
 	/**
@@ -103,6 +141,9 @@ final class WorkService {
 		$submitted = 0;
 		$verified  = 0;
 		foreach ( $items as $item ) {
+			if ( ! ItemRules::is_activity_key( $item['item_key'] ) ) {
+				continue; // 0.4.0: project stages are counted by project_summary().
+			}
 			if ( ItemRules::counts_as_submitted( $item['status'] ) ) {
 				$submitted++;
 			}

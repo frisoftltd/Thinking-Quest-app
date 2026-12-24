@@ -1514,3 +1514,506 @@
 		padding: 16px;
 	}
 }
+
+/* ==========================================================================
+ * 0.4.0: Final Project screens (project list and the seven stages), copied from
+ * V1.5's final CSS (computed values). They use the activity frame (.tq-work--activity:
+ * header, buttons, save bar, evidence box); everything here is scoped to
+ * .tq-work--project.
+ * ======================================================================== */
+
+.tq-work.tq-work--project .tq-proj {
+	color: #172d44;
+	line-height: normal;
+}
+
+/* V1.5 overlay main: 25px top and 16px side padding in the 920px column (11px when narrow). */
+.tq-work.tq-work--project .tq-work__inner {
+	padding-top: 25px;
+	padding-right: 16px;
+	padding-left: 16px;
+}
+
+@container (max-width: 760px) {
+	.tq-work.tq-work--project .tq-work__inner {
+		padding-top: 16px;
+		padding-right: 11px;
+		padding-left: 11px;
+	}
+}
+
+.tq-work.tq-work--project .tq-proj__eyebrow {
+	margin: 0;
+	color: #0c7988;
+	font-size: 12px;
+	font-weight: 950;
+	letter-spacing: 0.11em;
+	line-height: 21px;
+	text-transform: uppercase;
+}
+
+.tq-work.tq-work--project .tq-work__title.tq-proj__title {
+	margin: 21.44px 0;
+	color: #172d44;
+	font-size: 32px;
+	font-weight: 700;
+	line-height: normal;
+}
+
+.tq-work.tq-work--project .tq-work__title.tq-proj__title:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--project .tq-proj__small {
+	margin: 13px 0;
+	color: #576e83;
+	font-size: 13px;
+	line-height: 1.65;
+}
+
+.tq-work.tq-work--project .tq-proj__notice {
+	margin: 13px 0;
+	padding: 13px;
+	border: 1px solid #f0dfb4;
+	border-radius: 15px;
+	background: #fef9ec;
+	color: #6f5719;
+	font-size: 13px;
+	line-height: normal;
+}
+
+/* Castle Explorer mission hint. */
+.tq-work.tq-work--project .tq-proj__hint {
+	margin: 13px 0 0;
+	padding: 13px;
+	border-left: 4px solid #08bac2;
+	border-radius: 12px;
+	background: #eefafc;
+	font-size: 16px;
+}
+
+.tq-work.tq-work--project .tq-proj__hint-title {
+	font-weight: 700;
+}
+
+.tq-work.tq-work--project .tq-proj__hint-text {
+	margin: 16px 0;
+}
+
+.tq-work.tq-work--project .tq-proj__hint-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	margin: -11px 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #0000ee;
+	font: inherit;
+	text-decoration: underline;
+}
+
+/* The seven stage cards. */
+.tq-work.tq-work--project .tq-proj__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+	gap: 13px;
+}
+
+.tq-work.tq-work--project .tq-proj__stage {
+	padding: 15px;
+	border: 1px solid #dce7ee;
+	border-radius: 16px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work--project .tq-proj__stage-name {
+	font-size: 16px;
+	font-weight: 700;
+	line-height: 21px;
+}
+
+.tq-work.tq-work--project .tq-proj__stage-text {
+	margin: 13px 0;
+	color: #6c8090;
+	font-size: 13px;
+	line-height: normal;
+}
+
+.tq-work.tq-work--project .tq-proj__pill {
+	display: inline-block;
+}
+
+.tq-work.tq-work--project .tq-proj__stage-open {
+	margin-top: 10px;
+}
+
+/* Project progress panel and the stage work panel. */
+.tq-work.tq-work--project .tq-proj__panel,
+.tq-work.tq-work--project .tq-proj__work {
+	margin: 20px 0 18px;
+	padding: 24px;
+	border: 1px solid #e0e9f0;
+	border-radius: 22px;
+	background: #ffffff;
+	box-shadow: 0 5px 22px rgba(30, 57, 85, 0.043);
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--project .tq-proj__work {
+	margin-top: 0;
+}
+
+.tq-work.tq-work--project .tq-proj__panel-title,
+.tq-work.tq-work--project .tq-proj__h3 {
+	margin: 17.43px 0;
+	color: #132241;
+	font-size: 21px;
+	font-weight: 700;
+	line-height: normal;
+}
+
+/* Stage screen. */
+.tq-work.tq-work--project .tq-proj__rail {
+	margin: 15px 0;
+}
+
+.tq-work.tq-work--project .tq-proj__desc {
+	margin: 18px 0;
+	padding: 25px;
+	border-left: 5px solid #08b6b7;
+	border-radius: 17px;
+	background: #eaf8f5;
+	font-size: 16px;
+	line-height: 1.6;
+}
+
+.tq-work.tq-work--project .tq-proj__label {
+	display: block;
+	color: #0c7988;
+	font-size: 12px;
+	font-weight: 950;
+	letter-spacing: 0.11em;
+	line-height: 21px;
+	text-transform: uppercase;
+}
+
+.tq-work.tq-work--project .tq-work__text {
+	min-height: 94px;
+	border-width: 1px;
+	line-height: 1.5;
+}
+
+.tq-work.tq-work--project .tq-work__filebox {
+	margin-top: 4px;
+}
+
+/* Submitted / reviewed box (V1.5 quest-success). */
+.tq-work.tq-work--project .tq-proj__success {
+	margin: 16px 0;
+	padding: 25px;
+	border: 2px solid #2bb49a;
+	border-radius: 20px;
+	background: linear-gradient(120deg, #dcfff1, #e7f8ff);
+	color: #103852;
+	text-align: center;
+}
+
+.tq-work.tq-work--project .tq-proj__success-icon {
+	font-size: 40px;
+}
+
+.tq-work.tq-work--project .tq-proj__success-title {
+	margin: 6px 0;
+	font-size: clamp(22px, 4vw, 34px);
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.tq-work.tq-work--project .tq-proj__success-title:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--project .tq-proj__success p {
+	margin: 16px 0;
+}
+
+.tq-work.tq-work--project .tq-proj__success .tq-proj__success-small {
+	margin: 0;
+	color: #576e83;
+	font-size: 13px;
+	line-height: 1.65;
+}
+
+.tq-work.tq-work--project .tq-proj__reviewed {
+	align-self: center;
+	font-weight: 800;
+}
+
+/* Route planner and algorithm builder. */
+.tq-work.tq-work--project .tq-proj__split {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 24px;
+	margin: 0 0 24px;
+}
+
+.tq-work.tq-work--project .tq-proj__split-col {
+	min-width: 0;
+}
+
+.tq-work.tq-work--project .tq-proj__castle {
+	display: block;
+	width: 100%;
+	max-width: 510px;
+	margin: 12px auto;
+	border-radius: 14px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work--project .tq-proj__check {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 44px;
+	font-size: 16px;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--project .tq-proj__check input {
+	width: 18px;
+	height: 18px;
+	margin: 0;
+}
+
+.tq-work.tq-work--project .tq-proj__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin: 14px 0;
+}
+
+.tq-work.tq-work--project .tq-proj__tiny {
+	min-width: 44px;
+	min-height: 44px;
+	margin: 0;
+	padding: 10px;
+	border: 1px solid #bad1de;
+	border-radius: 12px;
+	background: #ffffff;
+	box-shadow: none;
+	color: #132241;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 750;
+	line-height: normal;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--project .tq-proj__tiny:hover:not(:disabled),
+.tq-work.tq-work--project .tq-proj__tiny[aria-pressed="true"] {
+	background: #132241;
+	color: #ffffff;
+}
+
+.tq-work.tq-work--project .tq-proj__tiny:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.tq-work.tq-work--project .tq-proj__tiny:focus-visible,
+.tq-work.tq-work--project .tq-proj__select:focus-visible,
+.tq-work.tq-work--project .tq-proj__amount:focus-visible,
+.tq-work.tq-work--project .tq-proj__details summary:focus-visible {
+	outline: 3px solid #0f8e9a;
+	outline-offset: 3px;
+}
+
+.tq-work.tq-work--project .tq-proj__tiny--step {
+	padding: 6px 10px;
+}
+
+.tq-work.tq-work--project .tq-proj__amount {
+	box-sizing: border-box;
+	width: 100px;
+	min-height: 44px;
+	margin: 0;
+	padding: 13px 15px;
+	border: 1px solid #d7e4ed;
+	border-radius: 12px;
+	background: #ffffff;
+	color: #172d44;
+	font: inherit;
+	font-size: 15px;
+	line-height: 1.5;
+}
+
+.tq-work.tq-work--project .tq-proj__amount[hidden] {
+	display: none;
+}
+
+.tq-work.tq-work--project .tq-proj__unit {
+	font-size: 16px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work--project .tq-proj__select {
+	max-width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 10px;
+	border: 1px solid #bad1de;
+	border-radius: 12px;
+	background: #ffffff;
+	color: #132241;
+	font: inherit;
+	font-size: 16px;
+}
+
+.tq-work.tq-work--project .tq-proj__msg:empty {
+	display: none;
+}
+
+.tq-work.tq-work--project .tq-proj__stack {
+	max-height: 360px;
+	overflow: auto;
+}
+
+.tq-work.tq-work--project .tq-proj__command {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+	margin: 6px 0;
+	padding: 10px;
+	border-left: 6px solid #0878ba;
+	border-radius: 12px;
+	background: #f0f7fb;
+	font-size: 16px;
+}
+
+/* V1.5 keeps the step buttons at the right; with 44px buttons a long step's text wraps instead. */
+.tq-work.tq-work--project .tq-proj__command b {
+	flex: 1 1 120px;
+	min-width: 0;
+}
+
+.tq-work.tq-work--project .tq-proj__command-tools {
+	display: flex;
+	flex: 0 0 auto;
+	flex-wrap: wrap;
+	gap: 5px;
+}
+
+/* Experiments. */
+.tq-work.tq-work--project .tq-proj__tip,
+.tq-work.tq-work--project .tq-proj__details,
+.tq-work.tq-work--project .tq-proj__trial {
+	display: block;
+	margin: 10px 0;
+	padding: 16px;
+	border-radius: 14px;
+	background: #f1f7fa;
+	font-size: 16px;
+}
+
+.tq-work.tq-work--project .tq-proj__tip {
+	border-left: 5px solid #efac1b;
+	background: #fff4cf;
+}
+
+.tq-work.tq-work--project .tq-proj__tip-title {
+	font-size: 21px;
+	font-weight: 700;
+	line-height: normal;
+}
+
+.tq-work.tq-work--project .tq-proj__tip-text {
+	margin: 16px 0;
+}
+
+.tq-work.tq-work--project .tq-proj__details summary {
+	margin: -11px 0;
+	padding: 11px 0;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--project .tq-proj__details[open] summary {
+	margin-bottom: 0;
+}
+
+.tq-work.tq-work--project .tq-proj__trial-title {
+	margin: 18.72px 0;
+	font-size: 18.72px;
+	font-weight: 700;
+	line-height: normal;
+}
+
+.tq-work.tq-work--project .tq-proj__trial-head {
+	font-size: 16px;
+	font-weight: 700;
+	line-height: normal;
+}
+
+.tq-work.tq-work--project .tq-proj__trial-title:focus,
+.tq-work.tq-work--project .tq-proj__trial-head:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--project .tq-proj__trial p {
+	margin: 16px 0;
+}
+
+.tq-work.tq-work--project .tq-proj__trial-label {
+	display: block;
+	font-size: 16px;
+}
+
+.tq-work.tq-work--project .tq-work__text.tq-proj__trial-text {
+	min-height: 74px;
+	margin: 7px 0 14px;
+}
+
+.tq-work.tq-work--project .tq-proj__slot {
+	display: grid;
+	gap: 8px;
+	margin: 16px 0 0;
+}
+
+.tq-work.tq-work--project .tq-proj__trial .tq-proj__slot-head {
+	margin: 0;
+}
+
+.tq-work.tq-work--project .tq-proj__slot .tq-work__filestate:empty {
+	display: none;
+}
+
+.tq-work.tq-work--project .tq-proj__addtest {
+	margin-top: 0;
+	font-size: 16px;
+}
+
+/* Narrow (V1.5: 760 px): the planner stacks and its step list gets shorter. */
+@container (max-width: 760px) {
+	.tq-work.tq-work--project .tq-proj__split {
+		grid-template-columns: 1fr;
+	}
+
+	.tq-work.tq-work--project .tq-proj__stack {
+		max-height: 245px;
+	}
+}
+
+@media (max-width: 600px) {
+	.tq-work.tq-work--project .tq-proj__panel,
+	.tq-work.tq-work--project .tq-proj__work {
+		padding: 16px;
+	}
+
+	.tq-work.tq-work--project .tq-proj__desc {
+		padding: 18px;
+	}
+}

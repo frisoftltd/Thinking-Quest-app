@@ -4,6 +4,8 @@
  * - Reads the published content and the learner's own items from GET /chapters/{id}/work.
  * - Full-screen activity and Tool Vault screens, added directly under <body>, opened by the
  *   address hash (#tq-activity-1, #tq-vault) so Back and reload keep the learner's place.
+ * - 0.4.0: the Final Project screens (#tq-project, #tq-stage-1 … 7) come from project.js,
+ *   loaded first; the stages use the same saving, submitting and conflict code.
  * - Saves drafts on the server only (never localStorage or IndexedDB: computers are shared):
  *   1.5 s after typing stops, when leaving the screen and with "Save draft"; one request at a
  *   time; the label only says "Saved" after the server confirms.
@@ -278,10 +280,18 @@
 			replaceText = true;
 		}
 		if (replaceText) {
-			e.values = normalizeDraft(item.draft);
+			e.values = this.normalize(item.key, item.draft);
 			e.dirty = false;
 		}
 		return e;
+	};
+
+	/** A draft made safe to edit: an activity's shape, or (0.4.0) a project stage's. */
+	App.prototype.normalize = function (key, draft) {
+		if (this.isStageKey && this.isStageKey(key) && this.stageNormalize) {
+			return this.stageNormalize(key, draft);
+		}
+		return normalizeDraft(draft);
 	};
 
 	App.prototype.newEdit = function () {
@@ -307,6 +317,7 @@
 	App.prototype.editFor = function (key) {
 		if (!this.edit[key]) {
 			this.edit[key] = this.newEdit();
+			this.edit[key].values = this.normalize(key, null);
 		}
 		return this.edit[key];
 	};
@@ -323,7 +334,8 @@
 	App.prototype.hasUnsaved = function () {
 		var self = this;
 		return Object.keys(this.edit).some(function (key) {
-			return self.canSave(key) && (self.edit[key].dirty || !!self.edit[key].fileBusy);
+			var e = self.edit[key];
+			return self.canSave(key) && (e.dirty || !!e.fileBusy || Object.keys(e.slotBusy || {}).length > 0);
 		});
 	};
 
@@ -425,6 +437,12 @@
 			this.lockedElsewhere(key, data.item);
 			return false;
 		}
+		if (r.status === 409 && code === 'tq_project_locked') {
+			// 0.4.0: all three activities must be verified first (checked by the server).
+			e.stageMsg = (this.t.project || {}).stageLock;
+			this.setState(key, 'stageNeed');
+			return false;
+		}
 		if (r.status === 409 && data && data.item) {
 			e.conflict = data.item;
 			this.setState(key, 'conflict');
@@ -432,6 +450,10 @@
 			return false;
 		}
 		if (r.status === 422) {
+			if (kind === 'submit' && this.isStageKey && this.isStageKey(key)) {
+				this.stageInvalid(key, data && data.fields);
+				return false;
+			}
 			this.setState(key, kind === 'submit' ? 'needAnswers' : 'invalid');
 			return false;
 		}
@@ -521,19 +543,25 @@
 		if (!this.canSave(key)) {
 			return;
 		}
-		var firstBlank = null;
-		[0, 1].forEach(function (i) {
-			if (!firstBlank && isBlank(e.values.answers[i])) {
-				firstBlank = self.refs['answer' + i];
+		if (this.isStageKey && this.isStageKey(key)) {
+			if (!this.stageCheck(key)) {
+				return; // 0.4.0: the V1.5 project checks; the server checks again.
 			}
-		});
-		if (!firstBlank && isBlank(e.values.evidence)) {
-			firstBlank = this.refs.evidence;
-		}
-		if (firstBlank) {
-			this.setState(key, 'needAnswers');
-			firstBlank.focus();
-			return;
+		} else {
+			var firstBlank = null;
+			[0, 1].forEach(function (i) {
+				if (!firstBlank && isBlank(e.values.answers[i])) {
+					firstBlank = self.refs['answer' + i];
+				}
+			});
+			if (!firstBlank && isBlank(e.values.evidence)) {
+				firstBlank = this.refs.evidence;
+			}
+			if (firstBlank) {
+				this.setState(key, 'needAnswers');
+				firstBlank.focus();
+				return;
+			}
 		}
 		clearTimeout(e.timer);
 		this.setBusy(true);
@@ -719,7 +747,7 @@
 	/* ---------------- Routing and the screen ---------------- */
 
 	App.prototype.hashKey = function () {
-		var match = /^#tq-(activity-\d+|vault)$/.exec(window.location.hash || '');
+		var match = /^#tq-(activity-\d+|vault|project|stage-\d+)$/.exec(window.location.hash || '');
 		return match ? match[1] : null;
 	};
 
@@ -741,7 +769,8 @@
 			}
 			return;
 		}
-		if (this.loaded && key !== 'vault' && !this.activity(key)) {
+		var isProject = this.isProjectKey && this.isProjectKey(key);
+		if (this.loaded && key !== 'vault' && (isProject ? !this.projectKeyValid(key) : !this.activity(key))) {
 			this.clearHash();
 			return;
 		}
@@ -791,6 +820,9 @@
 		var target = this.returnFocus;
 		if (!target || !document.body.contains(target)) {
 			target = key ? this.root.querySelector('a[href="#tq-' + key + '"]') : null;
+			if (!target && key && this.isProjectKey && this.isProjectKey(key)) {
+				target = this.root.querySelector('a[href="#tq-project"]');
+			}
 		}
 		this.returnFocus = null;
 		if (!fromHash) {
@@ -849,8 +881,9 @@
 	App.prototype.setBusy = function (busy) {
 		this.busy = busy;
 		['saveBtn', 'submitBtn'].forEach(function (name) {
-			if (this.refs[name]) {
-				this.refs[name].disabled = busy;
+			var button = this.refs[name];
+			if (button) {
+				button.disabled = busy || button.getAttribute('data-tq-keep-disabled') === '1';
 			}
 		}, this);
 	};
@@ -870,13 +903,19 @@
 			inner = this.renderMessage(this.loadFailed ? this.t.loadFailed : this.t.loading);
 		} else if (key === 'vault') {
 			inner = this.renderVault();
+		} else if (key === 'project') {
+			inner = this.renderProject();
+		} else if (this.isStageKey && this.isStageKey(key)) {
+			inner = this.renderStage(key);
 		} else {
 			inner = this.renderActivity(key);
 		}
 		this.screen.textContent = '';
 		// 0.3.5: an activity screen has the V1.5 header alone; the Tool Vault keeps the top bar.
+		// 0.4.0: the project screens use the activity frame (V1.5 overlay) too.
 		var isActivity = key !== 'vault';
-		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : (this.loaded ? ' tq-work--vault' : ''));
+		var isProject = this.isProjectKey && this.isProjectKey(key);
+		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : (this.loaded ? ' tq-work--vault' : '')) + (isProject ? ' tq-work--project' : '');
 		this.placeScreen();
 		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
@@ -912,12 +951,16 @@
 		var self = this;
 		var t = this.t;
 		var info = this.activity(key);
+		var texts = info ? [fmt(t.activityN, info.index + 1), info.data.title] : ['', ''];
+		if (this.isProjectKey && this.isProjectKey(key) && this.loaded) {
+			texts = this.projectHeader(key); // 0.4.0: "My Final Project" / a stage name.
+		}
 		return el('div', { className: 'tq-work__bar' }, el('div', { className: 'tq-work__bar-inner' }, [
 			el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-work__btn--back', text: t.back, onclick: function () {
 				self.close(false);
 			} }),
-			el('strong', { className: 'tq-work__bar-num', text: info ? fmt(t.activityN, info.index + 1) : '' }),
-			el('span', { className: 'tq-work__bar-title', text: info ? info.data.title : '' })
+			el('strong', { className: 'tq-work__bar-num', text: texts[0] || '' }),
+			el('span', { className: 'tq-work__bar-title', text: texts[1] || '' })
 		]));
 	};
 
@@ -969,7 +1012,7 @@
 	App.prototype.countVerified = function () {
 		var items = this.items;
 		return Object.keys(items).filter(function (key) {
-			return items[key].status === 'verified';
+			return /^activity-/.test(key) && items[key].status === 'verified'; // 0.4.0: stages are counted apart.
 		}).length;
 	};
 
@@ -1281,16 +1324,20 @@
 
 	/* ---------------- Evidence file (0.3.6) ---------------- */
 
-	/** The V1.5 "📎 Evidence" box; null before migration 8 (the note is shown alone). */
-	App.prototype.fileBox = function (key) {
+	/**
+	 * The V1.5 "📎 Evidence" box; null before migration 8 (the note is shown alone).
+	 * opts (0.4.0, stage 6): { head, intro, accept, icon } in place of the evidence texts.
+	 */
+	App.prototype.fileBox = function (key, opts) {
 		var self = this;
 		var t = this.t;
 		var files = this.cfg.files || {};
 		if (!files.ready) {
 			return null;
 		}
+		opts = opts || {};
 		var id = 'tq-file-' + key;
-		var input = el('input', { type: 'file', id: id, className: 'tq-work__file', accept: files.accept || '', 'aria-describedby': id + '-help', disabled: true });
+		var input = el('input', { type: 'file', id: id, className: 'tq-work__file', accept: opts.accept || files.accept || '', 'aria-describedby': id + '-help', disabled: true });
 		input.addEventListener('change', function () {
 			var file = input.files && input.files[0];
 			input.value = '';
@@ -1302,8 +1349,8 @@
 		this.refs.fileState = el('div', { className: 'tq-work__filestate', role: 'status', 'aria-live': 'polite' });
 		this.refs.fileMsg = el('p', { className: 'tq-work__message tq-work__filemsg', 'aria-live': 'polite' });
 		var box = el('div', { className: 'tq-work__filebox' }, [
-			el('p', { className: 'tq-work__filehead' }, [el('span', { 'aria-hidden': 'true', text: '📎 ' }), t.fileHead]),
-			el('p', { className: 'tq-work__note', id: id + '-help', text: t.fileIntro }),
+			el('p', { className: 'tq-work__filehead' }, [opts.icon === '' ? null : el('span', { 'aria-hidden': 'true', text: '📎 ' }), opts.head || t.fileHead]),
+			el('p', { className: 'tq-work__note', id: id + '-help', text: opts.intro || t.fileIntro }),
 			this.preview ? el('p', { className: 'tq-work__preview tq-work__preview--file', role: 'note', text: t.preview }) : null,
 			el('label', { className: 'tq-work__sr', 'for': id, text: t.fileLabel }),
 			input,
@@ -1349,10 +1396,16 @@
 		refs.fileMsg.textContent = e.fileMsg || '';
 	};
 
-	/** Browser-side check (the server checks again): accepted name and size. */
-	function fileProblem(file, max) {
+	/**
+	 * Browser-side check (the server checks again): accepted name and size.
+	 * kinds (0.4.0): ['project'] for stage 6; default projects and screenshots.
+	 */
+	function fileProblem(file, max, kinds) {
 		var name = String(file.name || '').toLowerCase().replace(/\.(vrblocks|vrpython)\.txt$/, '.$1');
-		if (!/\.(vrblocks|vrpython|png|jpe?g)$/.test(name)) {
+		kinds = kinds || ['project', 'image'];
+		var project = kinds.indexOf('project') >= 0 && /\.(vrblocks|vrpython)$/.test(name);
+		var image = kinds.indexOf('image') >= 0 && /\.(png|jpe?g)$/.test(name);
+		if (!project && !image) {
 			return 'type';
 		}
 		if (!file.size) {
@@ -1390,8 +1443,10 @@
 		if (!this.canSave(key) || e.fileBusy) {
 			return;
 		}
-		var problem = fileProblem(file, max);
-		e.fileMsg = problem === 'type' ? t.fileType : (problem === 'size' ? fmt(t.fileTooBig, sizeText(max)) : (problem === 'empty' ? t.fileEmpty : ''));
+		var finalFile = this.isStageKey && this.isStageKey(key) && this.stageSpec(key).file === 'final';
+		var problem = fileProblem(file, max, finalFile ? ['project'] : null);
+		var typeText = finalFile ? (t.project || {}).finalType : t.fileType;
+		e.fileMsg = problem === 'type' ? typeText : (problem === 'size' ? fmt(t.fileTooBig, sizeText(max)) : (problem === 'empty' ? t.fileEmpty : ''));
 		if (!problem && this.authProblem) {
 			e.fileMsg = this.authProblem === 'other' ? t.otherUser : t.signIn; // Never send it to another account.
 		}
@@ -1476,7 +1531,8 @@
 			this.openConflict(key);
 			return;
 		}
-		e.fileMsg = r.status === 413 ? fmt(t.fileTooBig, sizeText((this.cfg.files && this.cfg.files.maxBytes) || 5242880)) : (r.status === 415 ? t.fileType : (r.status === 422 ? t.fileEmpty : t.fileFailed));
+		var typeText = r.json && r.json.message && r.status === 415 ? r.json.message : t.fileType;
+		e.fileMsg = r.status === 413 ? fmt(t.fileTooBig, sizeText((this.cfg.files && this.cfg.files.maxBytes) || 5242880)) : (r.status === 415 ? typeText : (r.status === 422 ? t.fileEmpty : t.fileFailed));
 	};
 
 	/** Downloads the file with the REST nonce; it is kept in memory only, never stored. */
@@ -1561,6 +1617,10 @@
 				message = t.invalid;
 				retry = true;
 				break;
+			case 'stageNeed':
+				message = e.stageMsg || '';
+				label = e.dirty ? t.unsaved : (item && item.saved_at ? fmt(t.savedAt, localTime(item.saved_at)) : '');
+				break;
 			case 'needAnswers':
 				message = t.needAnswers;
 				label = e.dirty ? t.unsaved : (item && item.saved_at ? fmt(t.savedAt, localTime(item.saved_at)) : '');
@@ -1572,6 +1632,9 @@
 		if (this.refs.pill) {
 			// Display only: the item's status as on the chapter home (saved text = Draft).
 			var pillState = !item ? 'not_started' : (item.status !== 'draft' ? item.status : (item.saved_at ? 'draft' : 'not_started'));
+			if (pillState === 'not_started' && this.isStageKey && this.isStageKey(key)) {
+				pillState = 'draft'; // 0.4.0: V1.5 shows "Draft" on a new project stage.
+			}
 			var states = t.states || {};
 			this.refs.pill.textContent = states[pillState] || '';
 			this.refs.pill.className = 'tq-work__pill tq-work__pill--' + pillState;
@@ -1826,10 +1889,11 @@
 			} else if (item.saved_at) {
 				state = 'draft';
 			}
-			if (item.status === 'submitted' || item.status === 'verified') {
+			var isActivity = /^activity-/.test(key); // 0.4.0: stages are counted apart.
+			if (isActivity && (item.status === 'submitted' || item.status === 'verified')) {
 				submitted++;
 			}
-			if (item.status === 'verified') {
+			if (isActivity && item.status === 'verified') {
 				verified++;
 			}
 			var label = self.root.querySelector('[data-tq-status="' + key + '"]');
@@ -1841,6 +1905,10 @@
 		var s = this.root.querySelector('[data-tq-count="submitted"]');
 		if (s) {
 			s.textContent = String(submitted);
+		}
+		var stages = this.root.querySelector('[data-tq-count="stages"]');
+		if (stages && this.stageVerifiedCount) {
+			stages.textContent = String(this.stageVerifiedCount());
 		}
 		// Top bar and progress box on the home, the top bar on an open screen, and the mapped
 		// lesson's bar, which lives in <body> since 0.3.4.
@@ -1905,6 +1973,20 @@
 				window.dispatchEvent(new window.CustomEvent('toggle-sidebar'));
 			});
 		}
+	}
+
+	/* ---------------- Final Project (0.4.0, project.js) ---------------- */
+
+	if (window.TQProject && typeof window.TQProject.install === 'function') {
+		window.TQProject.install(App, {
+			el: el,
+			fmt: fmt,
+			svgEl: svgEl,
+			clone: clone,
+			isBlank: isBlank,
+			sizeText: sizeText,
+			fileProblem: fileProblem
+		});
 	}
 
 	/* ---------------- Start ---------------- */

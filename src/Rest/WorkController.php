@@ -10,6 +10,9 @@
  * Same rules as Phase 1: guest 401; missing or not yours: the same 404; enrolment checked on
  * every request; Cache-Control: no-store (RestController::no_store covers the namespace).
  * 409 when the version is old (with the saved item) or the item is locked; 422 with field names.
+ * 0.4.0: project stages (stage-1 to stage-7) use the same routes. A draft can always be saved;
+ * a stage can be submitted only when all three activities are verified (409 tq_project_locked
+ * otherwise), and stage 6 only with its final project file (422 "file").
  * Learner text is never logged.
  *
  * @package Tangnest\ThinkingQuest
@@ -22,7 +25,9 @@ use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
+use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\ResponseValidator;
+use Tangnest\ThinkingQuest\Domain\StageValidator;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 
@@ -50,6 +55,9 @@ final class WorkController {
 	/** @var ResponseValidator */
 	private $validator;
 
+	/** @var StageValidator */
+	private $stages;
+
 	/** @var array<int, array> Items checked in this request: id => array( item, chapter ). */
 	private $checked = array();
 
@@ -60,6 +68,7 @@ final class WorkController {
 		$this->access    = $access;
 		$this->work      = $work;
 		$this->validator = new ResponseValidator();
+		$this->stages    = new StageValidator();
 	}
 
 	public function register() {
@@ -193,6 +202,7 @@ final class WorkController {
 				'content_version_id' => $context['version'] ? $context['version']['id'] : 0,
 				'content'            => $context['version'] ? $context['version']['content'] : null,
 				'items'              => $items,
+				'project'            => WorkService::project_summary( $context['items'] ),
 			),
 			200
 		);
@@ -210,7 +220,7 @@ final class WorkController {
 		$body   = $this->body( $request );
 		$fields = array();
 		$lock   = $this->int_field( $body, 'lock_version', $fields );
-		$check  = $this->validator->validate( isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_DRAFT );
+		$check  = $this->check( $item, isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_DRAFT );
 		if ( ! array_key_exists( 'response', $body ) ) {
 			$fields[] = 'response';
 		} elseif ( ! $check['valid'] ) {
@@ -253,11 +263,14 @@ final class WorkController {
 			}
 		}
 
-		$check = $this->validator->validate( isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_SUBMIT );
+		$check = $this->check( $item, isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_SUBMIT );
 		if ( ! array_key_exists( 'response', $body ) ) {
 			$fields[] = 'response';
 		} elseif ( ! $check['valid'] ) {
 			$fields = array_merge( $fields, $this->prefixed( $check['fields'] ) );
+		}
+		if ( ProjectRules::file_required( $item['item_key'] ) && $item['file_id'] <= 0 ) {
+			$fields[] = 'file'; // Stage 6: the final project file comes first.
 		}
 		if ( $fields ) {
 			return $this->invalid( $fields );
@@ -265,9 +278,18 @@ final class WorkController {
 		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SUBMIT ) ) {
 			return $this->locked( $item );
 		}
+		$slots = array();
+		if ( ItemRules::is_stage_key( $item['item_key'] ) ) {
+			// Checked here on every submit, never trusted from the browser.
+			$mine = $this->items->for_learner( $item['course_id'], $item['user_id'], $item['chapter_id'] );
+			if ( ! ProjectRules::unlocked( ProjectRules::statuses( $mine ) ) ) {
+				return $this->project_locked( $item );
+			}
+			$slots = ProjectRules::slots_in( $check['value'] );
+		}
 
 		$version = $this->content->published_for( $chapter );
-		$result  = $this->items->submit( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $request_id, $version ? $version['id'] : 0 );
+		$result  = $this->items->submit( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $request_id, $version ? $version['id'] : 0, $slots );
 
 		if ( ItemRepository::SUBMIT_OK === $result || ItemRepository::SUBMIT_DUPLICATE === $result ) {
 			return $this->item_response( $item['id'], $this->items->submission_by_request( $item['id'], $request_id ) );
@@ -309,6 +331,38 @@ final class WorkController {
 	}
 
 	/* ---------------- Helpers ---------------- */
+
+	/**
+	 * Validates a response with the rules of the item's kind (activity or project stage).
+	 *
+	 * @param array  $item     Item.
+	 * @param mixed  $response Decoded JSON.
+	 * @param string $mode     ResponseValidator mode.
+	 * @return array{valid: bool, fields: string[], value: array}
+	 */
+	private function check( $item, $response, $mode ) {
+		if ( ItemRules::is_stage_key( $item['item_key'] ) ) {
+			return $this->stages->validate( $response, $item['item_key'], $mode );
+		}
+		return $this->validator->validate( $response, $mode );
+	}
+
+	/**
+	 * A stage was submitted before all three activities were verified.
+	 *
+	 * @param array $item Item.
+	 * @return \WP_Error
+	 */
+	private function project_locked( $item ) {
+		return new \WP_Error(
+			'tq_project_locked',
+			__( 'Your teacher needs to verify all three activities before you can submit project stages.', 'tangnest-thinking-quest' ),
+			array(
+				'status' => 409,
+				'item'   => WorkService::public_item( $item ),
+			)
+		);
+	}
 
 	/**
 	 * @param \WP_REST_Request $request Request.

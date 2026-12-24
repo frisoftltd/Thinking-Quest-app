@@ -1,6 +1,6 @@
 <?php
 /**
- * Activity items (tq_items) and submissions (tq_submissions).
+ * Items (tq_items: activities and, since 0.4.0, project stages) and submissions (tq_submissions).
  *
  * Every change checks the status and lock_version inside the same UPDATE, so two tabs cannot
  * both succeed. Submit and withdraw run in a transaction (InnoDB): all or nothing.
@@ -152,6 +152,92 @@ final class ItemRepository {
 	}
 
 	/**
+	 * An item's experiment files: slot => file id. (0.4.0)
+	 *
+	 * @param int $id Item id.
+	 * @return array<string, int>
+	 */
+	public function slot_files( $id ) {
+		global $wpdb;
+		$table = Tables::item_files();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT slot, file_id FROM {$table} WHERE item_id = %d ORDER BY slot", (int) $id ), ARRAY_A );
+		$out   = array();
+		foreach ( (array) $rows as $row ) {
+			$out[ (string) $row['slot'] ] = (int) $row['file_id'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Sets (or clears, $file_id 0) one experiment file when the item is still at $lock_version
+	 * and editable. The item's lock_version goes up in the same transaction, so a submit that
+	 * started from the old version is refused and a slot cannot change under a submission.
+	 * (0.4.0)
+	 *
+	 * @param int    $id           Item id.
+	 * @param int    $user_id      Owner.
+	 * @param int    $lock_version Version the learner saw.
+	 * @param string $slot         Slot ("x-" + experiment id), checked by the caller.
+	 * @param int    $file_id      File id, 0 = no file.
+	 * @return bool
+	 */
+	public function set_slot_file( $id, $user_id, $lock_version, $slot, $file_id ) {
+		global $wpdb;
+		$items    = Tables::items();
+		$table    = Tables::item_files();
+		$statuses = ItemRules::statuses_for( ItemRules::ACTION_SAVE );
+		$in       = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		$now      = Tables::now();
+
+		$wpdb->query( 'START TRANSACTION' );
+		$touched = $this->quiet_query(
+			$wpdb->prepare(
+				"UPDATE {$items} SET lock_version = lock_version + 1, updated_at = %s WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
+				array_merge( array( $now, (int) $id, (int) $user_id, (int) $lock_version ), $statuses )
+			)
+		);
+		if ( 1 !== (int) $touched ) {
+			$wpdb->query( 'ROLLBACK' );
+			return false;
+		}
+		if ( $file_id > 0 ) {
+			$done = $wpdb->query( $wpdb->prepare( "REPLACE INTO {$table} (item_id, slot, file_id, created_at) VALUES (%d, %s, %d, %s)", (int) $id, (string) $slot, (int) $file_id, $now ) );
+		} else {
+			$done = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE item_id = %d AND slot = %s", (int) $id, (string) $slot ) );
+		}
+		if ( false === $done ) {
+			$wpdb->query( 'ROLLBACK' );
+			return false;
+		}
+		$wpdb->query( 'COMMIT' );
+		return true;
+	}
+
+	/**
+	 * Staging test tool (0.4.0): moves a learner's three activities from one status to another
+	 * (submitted -> verified, or back), the way a teacher's review will in Phase 3.
+	 * Only activity items in exactly the $from status change. Project stages never change here.
+	 *
+	 * @param int    $user_id Learner.
+	 * @param string $from    Current status.
+	 * @param string $to      New status.
+	 * @return int Rows changed (-1 on a database error).
+	 */
+	public function set_activity_status( $user_id, $from, $to ) {
+		global $wpdb;
+		$table = Tables::items();
+		$keys  = ItemRules::ITEM_KEYS;
+		$in    = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		$done  = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = %s, lock_version = lock_version + 1, updated_at = %s WHERE user_id = %d AND status = %s AND item_key IN ({$in})",
+				array_merge( array( (string) $to, Tables::now(), (int) $user_id, (string) $from ), $keys )
+			)
+		);
+		return false === $done ? -1 : (int) $done;
+	}
+
+	/**
 	 * @param int    $item_id    Item id.
 	 * @param string $request_id Client request id.
 	 * @return array|null
@@ -188,10 +274,11 @@ final class ItemRepository {
 	 * @param int    $lock_version       Version the learner edited.
 	 * @param string $response_json      Validated response, JSON.
 	 * @param string $request_id         Client request id.
-	 * @param int    $content_version_id Published content version.
+	 * @param int      $content_version_id Published content version.
+	 * @param string[] $slots              0.4.0: experiment slots whose files are frozen too.
 	 * @return string One of the SUBMIT_ constants.
 	 */
-	public function submit( $id, $user_id, $lock_version, $response_json, $request_id, $content_version_id ) {
+	public function submit( $id, $user_id, $lock_version, $response_json, $request_id, $content_version_id, $slots = array() ) {
 		global $wpdb;
 		$items       = Tables::items();
 		$submissions = Tables::submissions();
@@ -256,6 +343,23 @@ final class ItemRepository {
 		if ( 1 !== (int) $linked ) {
 			$wpdb->query( 'ROLLBACK' );
 			return self::SUBMIT_ERROR;
+		}
+
+		// 0.4.0: the experiment files the response refers to are frozen with it.
+		if ( $slots && Migrator::project_ready() ) {
+			$item_files = Tables::item_files();
+			$sub_files  = Tables::submission_files();
+			$in_slots   = implode( ', ', array_fill( 0, count( $slots ), '%s' ) );
+			$copied     = $wpdb->query(
+				$wpdb->prepare(
+					"INSERT INTO {$sub_files} (submission_id, slot, file_id) SELECT %d, slot, file_id FROM {$item_files} WHERE item_id = %d AND slot IN ({$in_slots})",
+					array_merge( array( $submission_id, (int) $id ), array_values( $slots ) )
+				)
+			);
+			if ( false === $copied ) {
+				$wpdb->query( 'ROLLBACK' );
+				return self::SUBMIT_ERROR;
+			}
 		}
 
 		$wpdb->query( 'COMMIT' );

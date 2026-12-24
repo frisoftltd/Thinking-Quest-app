@@ -10,6 +10,10 @@
  * checked on every request; upload and remove only by the enrolled owner while the activity is
  * editable (409 otherwise, with the saved item); download per AccessPolicy::file_decision().
  * 413 too big, 415 not an accepted type, 422 missing fields, 503 before migration 8.
+ * 0.4.0: optional "slot" ("x-" + experiment id) for the per-experiment files of stage 5 (503
+ * before migration 9). Accepted kinds per item and slot come from ProjectRules::file_kinds():
+ * activities and stage 2 take projects and screenshots, stage 6 projects only, stage 5 slots
+ * projects and screenshots; anything else is 422 "slot".
  * File names and contents are never logged; the audit log gets ids and sizes only.
  *
  * @package Tangnest\ThinkingQuest
@@ -25,6 +29,7 @@ use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
+use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 
@@ -187,6 +192,14 @@ final class FileController {
 		}
 		$fields = array();
 		$lock   = $this->lock_version( $request, $fields );
+		$slot   = $this->slot( $request, $fields );
+		$kinds  = in_array( 'slot', $fields, true ) ? array() : ProjectRules::file_kinds( $item['item_key'], $slot );
+		if ( ! in_array( 'slot', $fields, true ) && ! $kinds ) {
+			$fields[] = 'slot';
+		}
+		if ( ProjectRules::SLOT_MAIN !== $slot && ! Migrator::project_ready() ) {
+			return $this->not_ready();
+		}
 		$params = $request->get_file_params();
 		$upload = isset( $params['file'] ) && is_array( $params['file'] ) ? $params['file'] : null;
 
@@ -228,7 +241,10 @@ final class FileController {
 			if ( FileRules::ERROR_EMPTY === $check['error'] ) {
 				return $this->invalid( array( 'file' ) );
 			}
-			return $this->wrong_type();
+			return $this->wrong_type( $kinds );
+		}
+		if ( ! in_array( $check['kind'], $kinds, true ) ) {
+			return $this->wrong_type( $kinds ); // For example a screenshot on stage 6.
 		}
 
 		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) ) {
@@ -247,13 +263,17 @@ final class FileController {
 			$this->store->delete( $stored );
 			return $this->server_error();
 		}
-		if ( ! $this->items->set_file( $item['id'], $item['user_id'], $lock, $file_id ) ) {
+		$previous = $this->current_file( $item, $slot );
+		$ok       = ProjectRules::SLOT_MAIN === $slot
+			? $this->items->set_file( $item['id'], $item['user_id'], $lock, $file_id )
+			: $this->items->set_slot_file( $item['id'], $item['user_id'], $lock, $slot, $file_id );
+		if ( ! $ok ) {
 			$this->files->mark_removed( $file_id );
 			$this->store->delete( $stored );
 			return $this->refused( $item['id'] );
 		}
-		if ( $item['file_id'] > 0 ) {
-			$this->retire( $item['file_id'] );
+		if ( $previous > 0 ) {
+			$this->retire( $previous );
 		}
 		$this->audit->log( (int) $item['user_id'], 'file_uploaded', 'file', $file_id, null, (string) $size );
 		return $this->item_response( $item['id'] );
@@ -270,20 +290,28 @@ final class FileController {
 		}
 		$fields = array();
 		$lock   = $this->lock_version( $request, $fields );
+		$slot   = $this->slot( $request, $fields );
 		if ( $fields ) {
 			return $this->invalid( $fields );
+		}
+		if ( ProjectRules::SLOT_MAIN !== $slot && ! Migrator::project_ready() ) {
+			return $this->not_ready();
 		}
 		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) ) {
 			return $this->locked( $item );
 		}
-		if ( $item['file_id'] <= 0 ) {
+		$previous = $this->current_file( $item, $slot );
+		if ( $previous <= 0 ) {
 			return $this->item_response( $item['id'] ); // Nothing to remove.
 		}
-		if ( ! $this->items->set_file( $item['id'], $item['user_id'], $lock, 0 ) ) {
+		$ok = ProjectRules::SLOT_MAIN === $slot
+			? $this->items->set_file( $item['id'], $item['user_id'], $lock, 0 )
+			: $this->items->set_slot_file( $item['id'], $item['user_id'], $lock, $slot, 0 );
+		if ( ! $ok ) {
 			return $this->refused( $item['id'] );
 		}
-		$this->retire( $item['file_id'] );
-		$this->audit->log( (int) $item['user_id'], 'file_removed', 'file', (int) $item['file_id'] );
+		$this->retire( $previous );
+		$this->audit->log( (int) $item['user_id'], 'file_removed', 'file', $previous );
 		return $this->item_response( $item['id'] );
 	}
 
@@ -403,6 +431,40 @@ final class FileController {
 	}
 
 	/**
+	 * "slot" from the form, JSON body or query: '' (the main file) or "x-" + an experiment id.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @param string[]         $fields  Errors (by reference).
+	 * @return string
+	 */
+	private function slot( $request, &$fields ) {
+		$value = $request->get_param( 'slot' );
+		if ( null === $value || '' === $value ) {
+			return ProjectRules::SLOT_MAIN;
+		}
+		if ( ProjectRules::valid_slot( $value ) ) {
+			return $value;
+		}
+		$fields[] = 'slot';
+		return ProjectRules::SLOT_MAIN;
+	}
+
+	/**
+	 * The file the item holds in a slot now (0 = none).
+	 *
+	 * @param array  $item Item.
+	 * @param string $slot Slot.
+	 * @return int
+	 */
+	private function current_file( $item, $slot ) {
+		if ( ProjectRules::SLOT_MAIN === $slot ) {
+			return (int) $item['file_id'];
+		}
+		$files = $this->items->slot_files( $item['id'] );
+		return isset( $files[ $slot ] ) ? (int) $files[ $slot ] : 0;
+	}
+
+	/**
 	 * Was the request body bigger than PHP's post_max_size (PHP then drops it)?
 	 *
 	 * @return bool
@@ -487,9 +549,13 @@ final class FileController {
 	}
 
 	/**
+	 * @param string[] $kinds Kinds accepted here (0.4.0: stage 6 takes projects only).
 	 * @return \WP_Error
 	 */
-	private function wrong_type() {
+	private function wrong_type( $kinds = array( FileRules::KIND_PROJECT, FileRules::KIND_IMAGE ) ) {
+		if ( ! in_array( FileRules::KIND_IMAGE, $kinds, true ) ) {
+			return new \WP_Error( 'tq_file_type', __( 'Only VEXcode VR projects (.vrblocks, .vrpython) can be attached here.', 'tangnest-thinking-quest' ), array( 'status' => 415 ) );
+		}
 		return new \WP_Error( 'tq_file_type', __( 'Only VEXcode VR projects (.vrblocks, .vrpython) and screenshots (.png, .jpg) can be attached.', 'tangnest-thinking-quest' ), array( 'status' => 415 ) );
 	}
 

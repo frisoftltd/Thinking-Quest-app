@@ -82,5 +82,21 @@ tq_check( 'three item keys', array( 'activity-1', 'activity-2', 'activity-3' ), 
 tq_check( 'activity-2 is an item key', true, R::is_item_key( 'activity-2' ) );
 tq_check( 'activity-4 is not an item key', false, R::is_item_key( 'activity-4' ) );
 
+echo '--- Project stage keys (0.4.0)' . PHP_EOL;
+tq_check( 'seven stage keys', array( 'stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6', 'stage-7' ), R::STAGE_KEYS );
+tq_check( 'ITEM_KEYS still lists the activities only', 3, count( R::ITEM_KEYS ) );
+tq_check( 'stage-1 is an item key', true, R::is_item_key( 'stage-1' ) );
+tq_check( 'stage-7 is an item key', true, R::is_item_key( 'stage-7' ) );
+tq_check( 'stage-1 is a stage key', true, R::is_stage_key( 'stage-1' ) );
+tq_check( 'stage-1 is not an activity key', false, R::is_activity_key( 'stage-1' ) );
+tq_check( 'activity-1 is an activity key', true, R::is_activity_key( 'activity-1' ) );
+tq_check( 'activity-1 is not a stage key', false, R::is_stage_key( 'activity-1' ) );
+foreach ( array( 'stage-0', 'stage-8', 'stage-01', 'Stage-1', 'stage-1 ', 'project', '' ) as $key ) {
+	tq_check( '"' . $key . '" is not an item key', false, R::is_item_key( $key ) );
+}
+tq_check( 'stage number 5', 5, R::stage_number( 'stage-5' ) );
+tq_check( 'stage number of an activity', 0, R::stage_number( 'activity-1' ) );
+tq_check( 'stage number of stage-8', 0, R::stage_number( 'stage-8' ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

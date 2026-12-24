@@ -19,6 +19,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration005ImportChapterContent;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration006LearnerWork;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration007ProgrammeTitle;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration008EvidenceFiles;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration009FinalProject;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -36,6 +37,9 @@ final class Migrator {
 	/** Evidence files need migration 8 (tq_files, file_id columns). 0.3.6 */
 	const FILES_SCHEMA = 8;
 
+	/** The Final Project needs migration 9 (content version 2, slot file tables). 0.4.0 */
+	const PROJECT_SCHEMA = 9;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -51,6 +55,7 @@ final class Migrator {
 			6 => Migration006LearnerWork::class,
 			7 => Migration007ProgrammeTitle::class,
 			8 => Migration008EvidenceFiles::class,
+			9 => Migration009FinalProject::class,
 		);
 	}
 
@@ -79,6 +84,16 @@ final class Migrator {
 	 */
 	public static function files_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::FILES_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has the Final Project (0.4.0). Below 9 the project card says
+	 * "Opening soon", no stage items are created and slot uploads are refused.
+	 *
+	 * @return bool
+	 */
+	public static function project_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::PROJECT_SCHEMA;
 	}
 
 	/**

@@ -13,6 +13,7 @@ namespace Tangnest\ThinkingQuest\Frontend;
 use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
@@ -39,6 +40,12 @@ final class ChapterShortcode {
 	const WORK_JS      = 'assets/src/learner/work.js';
 	const ROUTE_HANDLE = 'tq-route-math';
 	const ROUTE_JS     = 'assets/src/shared/route-math.js';
+
+	// 0.4.0 Final Project screens (loaded before work.js, which uses them).
+	const CASTLE_HANDLE  = 'tq-castle-map';
+	const CASTLE_JS      = 'assets/src/shared/castle-map.js';
+	const PROJECT_HANDLE = 'tq-project';
+	const PROJECT_JS     = 'assets/src/learner/project.js';
 
 	/** @var TutorAdapter */
 	private $adapter;
@@ -203,7 +210,9 @@ final class ChapterShortcode {
 		wp_enqueue_style( self::HANDLE, TQ_PLUGIN_URL . self::CSS, array(), TQ_VERSION );
 		wp_enqueue_style( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_CSS, array(), TQ_VERSION );
 		wp_enqueue_script( self::ROUTE_HANDLE, TQ_PLUGIN_URL . self::ROUTE_JS, array(), TQ_VERSION, true );
-		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE ), TQ_VERSION, true );
+		wp_enqueue_script( self::CASTLE_HANDLE, TQ_PLUGIN_URL . self::CASTLE_JS, array(), TQ_VERSION, true );
+		wp_enqueue_script( self::PROJECT_HANDLE, TQ_PLUGIN_URL . self::PROJECT_JS, array( self::CASTLE_HANDLE ), TQ_VERSION, true );
+		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE ), TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
@@ -413,6 +422,12 @@ final class ChapterShortcode {
 				'ready'    => Migrator::files_ready(),
 				'maxBytes' => (int) min( FileRules::MAX_BYTES, function_exists( 'wp_max_upload_size' ) ? max( 1, (int) wp_max_upload_size() ) : FileRules::MAX_BYTES ),
 				'accept'   => FileRules::ACCEPT,
+				// 0.4.0: stage 6 takes VEXcode VR projects only.
+				'finalAccept' => '.vrblocks,.vrpython,.txt',
+			),
+			// 0.4.0: the Final Project screens need schema 9 and content version 2.
+			'project'   => array(
+				'ready' => Migrator::project_ready() && $content && (bool) ContentRepository::stage_keys( $content ),
 			),
 			'i18n'      => ChapterHome::strings(),
 		);
@@ -513,7 +528,7 @@ final class ChapterShortcode {
 		$this->inline_js_printed = true;
 		$out                     = '';
 		if ( ! wp_script_is( self::WORK_HANDLE, 'enqueued' ) && ! wp_script_is( self::WORK_HANDLE, 'done' ) ) {
-			$js   = $this->read_asset( self::ROUTE_JS ) . "\n" . $this->read_asset( self::WORK_JS );
+			$js   = $this->read_asset( self::ROUTE_JS ) . "\n" . $this->read_asset( self::CASTLE_JS ) . "\n" . $this->read_asset( self::PROJECT_JS ) . "\n" . $this->read_asset( self::WORK_JS );
 			$out .= '<script id="tq-work-inline-js">' . $js . '</script>';
 		}
 		if ( Settings::show_test_panel() && ! wp_script_is( self::HANDLE, 'enqueued' ) && ! wp_script_is( self::HANDLE, 'done' ) ) {

@@ -61,6 +61,18 @@ final class Tables {
 		return $wpdb->prefix . 'tq_files';
 	}
 
+	/** @return string A stage's per-experiment files, one per slot (0.4.0). */
+	public static function item_files() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_item_files';
+	}
+
+	/** @return string Slot files frozen with a submission (0.4.0). */
+	public static function submission_files() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_submission_files';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

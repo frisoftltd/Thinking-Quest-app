@@ -1,7 +1,10 @@
 <?php
 /**
  * Admin menu "Thinking Quest" (tq_manage): Chapter 1 mapping, private-records access,
- * test panel switch, environment versions and the latest audit entries.
+ * test panel switch, environment versions and the latest audit entries. On staging and
+ * development sites only (wp_get_environment_type() is not "production"), the 0.4.0 test tool
+ * marks a learner's submitted activities verified (or back), so the Final Project unlock can be
+ * tested before teacher review exists (Phase 3).
  *
  * @package Tangnest\ThinkingQuest
  */
@@ -12,6 +15,8 @@ use Tangnest\ThinkingQuest\Access\Capabilities;
 use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
+use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\MappingService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -37,11 +42,26 @@ final class SettingsPage {
 	/** @var MappingService */
 	private $mapping;
 
-	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, AuditLog $audit, MappingService $mapping ) {
+	/** @var ItemRepository|null */
+	private $items;
+
+	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, AuditLog $audit, MappingService $mapping, ?ItemRepository $items = null ) {
 		$this->adapter  = $adapter;
 		$this->chapters = $chapters;
 		$this->audit    = $audit;
 		$this->mapping  = $mapping;
+		$this->items    = $items;
+	}
+
+	/**
+	 * 0.4.0: the test tool exists only on sites that say they are not production
+	 * (WP_ENVIRONMENT_TYPE staging, development or local). WordPress reports "production" when
+	 * nothing is set, so a live site never shows it.
+	 *
+	 * @return bool
+	 */
+	public static function test_tools_on() {
+		return function_exists( 'wp_get_environment_type' ) && 'production' !== wp_get_environment_type();
 	}
 
 	public function register() {
@@ -53,6 +73,7 @@ final class SettingsPage {
 		add_action( 'admin_post_tq_grant_private', array( $this, 'handle_grant_private' ) );
 		add_action( 'admin_post_tq_revoke_private', array( $this, 'handle_revoke_private' ) );
 		add_action( 'admin_post_tq_check_files', array( $this, 'handle_check_files' ) );
+		add_action( 'admin_post_tq_test_activities', array( $this, 'handle_test_activities' ) );
 	}
 
 	public function menu() {
@@ -111,6 +132,7 @@ final class SettingsPage {
 			<?php $this->render_settings(); ?>
 			<?php $this->render_private_access(); ?>
 			<?php $this->render_files(); ?>
+			<?php $this->render_test_tools(); ?>
 			<?php $this->render_environment(); ?>
 			<?php $this->render_audit(); ?>
 		</div>
@@ -299,6 +321,34 @@ final class SettingsPage {
 		<?php
 	}
 
+	/**
+	 * 0.4.0 staging-only test tool: mark a learner's activities verified, or set them back.
+	 */
+	private function render_test_tools() {
+		if ( ! self::test_tools_on() || ! $this->items || ! Migrator::work_ready() ) {
+			return;
+		}
+		?>
+		<h2><?php esc_html_e( 'Test tools (this site is not production)', 'tangnest-thinking-quest' ); ?></h2>
+		<p class="description">
+			<?php
+			/* translators: %s: environment type, such as staging. */
+			printf( esc_html__( 'Shown because the site environment is "%s". Use it to test the Final Project before teacher review exists. Only submitted activities can be marked verified; only verified activities can be set back to submitted. Every use is logged.', 'tangnest-thinking-quest' ), esc_html( wp_get_environment_type() ) );
+			?>
+		</p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="tq_test_activities">
+			<?php wp_nonce_field( 'tq_test_activities' ); ?>
+			<label>
+				<?php esc_html_e( 'Learner user ID', 'tangnest-thinking-quest' ); ?>
+				<input type="number" name="user_id" min="1" step="1" class="small-text" required>
+			</label>
+			<button type="submit" name="tq_mode" value="verify" class="button button-secondary"><?php esc_html_e( 'Mark activities verified', 'tangnest-thinking-quest' ); ?></button>
+			<button type="submit" name="tq_mode" value="reset" class="button button-secondary"><?php esc_html_e( 'Set back to submitted', 'tangnest-thinking-quest' ); ?></button>
+		</form>
+		<?php
+	}
+
 	private function render_environment() {
 		global $wpdb;
 		$db_server = method_exists( $wpdb, 'db_server_info' ) ? (string) $wpdb->db_server_info() : '';
@@ -469,6 +519,50 @@ final class SettingsPage {
 		$this->guard( 'tq_check_files' );
 		( new FileStore() )->check_protection( true );
 		$this->finish( 'success', __( 'Evidence folder checked.', 'tangnest-thinking-quest' ) );
+	}
+
+	/**
+	 * 0.4.0 staging-only test tool. Logs the user id and the status change only.
+	 */
+	public function handle_test_activities() {
+		$this->guard( 'tq_test_activities' );
+		if ( ! self::test_tools_on() || ! $this->items || ! Migrator::work_ready() ) {
+			wp_die( esc_html__( 'This test tool is not available on this site.', 'tangnest-thinking-quest' ), 403 );
+		}
+		$user_id = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
+		$mode    = isset( $_POST['tq_mode'] ) ? sanitize_key( wp_unslash( $_POST['tq_mode'] ) ) : '';
+		if ( ! in_array( $mode, array( 'verify', 'reset' ), true ) ) {
+			$this->finish( 'error', __( 'Choose an action.', 'tangnest-thinking-quest' ) );
+		}
+		if ( 0 === $user_id || ! get_userdata( $user_id ) ) {
+			$this->finish( 'error', __( 'No user found with that ID.', 'tangnest-thinking-quest' ) );
+		}
+		$from    = 'verify' === $mode ? ItemRules::STATUS_SUBMITTED : ItemRules::STATUS_VERIFIED;
+		$to      = 'verify' === $mode ? ItemRules::STATUS_VERIFIED : ItemRules::STATUS_SUBMITTED;
+		$changed = $this->items->set_activity_status( $user_id, $from, $to );
+		if ( $changed < 0 ) {
+			$this->finish( 'error', __( 'The database could not be updated. Try again.', 'tangnest-thinking-quest' ) );
+		}
+		if ( $changed > 0 ) {
+			$this->audit->log( get_current_user_id(), 'verify' === $mode ? 'test_activities_verified' : 'test_activities_reset', 'user', $user_id, $from, $to . ' x' . $changed );
+		}
+		if ( 0 === $changed ) {
+			$this->finish(
+				'error',
+				'verify' === $mode
+					? __( 'Nothing changed: this learner has no submitted activities.', 'tangnest-thinking-quest' )
+					: __( 'Nothing changed: this learner has no verified activities.', 'tangnest-thinking-quest' )
+			);
+		}
+		$this->finish(
+			'success',
+			sprintf(
+				/* translators: 1: number of activities, 2: user ID. */
+				_n( '%1$d activity changed for user #%2$d.', '%1$d activities changed for user #%2$d.', $changed, 'tangnest-thinking-quest' ),
+				$changed,
+				$user_id
+			)
+		);
 	}
 
 	public function handle_grant_private() {
