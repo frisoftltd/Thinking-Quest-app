@@ -79,6 +79,12 @@ final class Tables {
 		return $wpdb->prefix . 'tq_reviews';
 	}
 
+	/** @return string Private chapter files (answers, rubrics, teacher probes); admin only (0.7.0). */
+	public static function private_content() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_private_content';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

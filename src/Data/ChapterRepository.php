@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class ChapterRepository {
 
+	const STATUS_PUBLISHED   = 'published';
+	const STATUS_UNPUBLISHED = 'unpublished';
+
 	// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names come from Tables.
 
 	/**
@@ -149,7 +152,29 @@ final class ChapterRepository {
 			'published_version_id' => empty( $row['published_version_id'] ) ? 0 : (int) $row['published_version_id'],
 			// 0.6.0 column; missing before Migration011 has run.
 			'activity_version_id'  => empty( $row['activity_version_id'] ) ? 0 : (int) $row['activity_version_id'],
+			// 0.7.0 column; missing before Migration012 has run (then every chapter is published).
+			'status'               => ( isset( $row['status'] ) && self::STATUS_UNPUBLISHED === $row['status'] ) ? self::STATUS_UNPUBLISHED : self::STATUS_PUBLISHED,
 		);
+	}
+
+	/**
+	 * 0.7.0: false for the placeholder chapters (2 to 6). The server refuses every request for
+	 * an unpublished chapter (AccessService), not only the menu.
+	 *
+	 * @param array $chapter Normalised chapter.
+	 * @return bool
+	 */
+	public static function is_published( $chapter ) {
+		return ! isset( $chapter['status'] ) || self::STATUS_UNPUBLISHED !== $chapter['status'];
+	}
+
+	/**
+	 * 0.7.0: published chapters only, in order (Settings and the lesson editor button).
+	 *
+	 * @return array[]
+	 */
+	public function published() {
+		return array_values( array_filter( $this->all(), array( self::class, 'is_published' ) ) );
 	}
 
 	/**

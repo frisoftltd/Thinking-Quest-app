@@ -55,7 +55,8 @@ final class LessonEditorButton {
 		}
 
 		$chapters = array();
-		foreach ( $this->chapters->all() as $chapter ) {
+		// 0.7.0: published chapters only (the placeholders for chapters 2 to 6 are left out).
+		foreach ( $this->chapters->published() as $chapter ) {
 			$chapters[] = array(
 				'title'     => $chapter['title'],
 				'shortcode' => $this->shortcode->shortcode_for( $chapter ),

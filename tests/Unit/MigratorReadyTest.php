@@ -1,7 +1,7 @@
 <?php
 /**
  * Plain PHP unit test for the 0.3.1 schema guard (Migrator::work_ready) and the programme
- * rename (Migration007), the 0.3.6 file guard, the 0.4.0 Final Project guard (project_ready) and the 0.5.0 review guard (review_ready) and the 0.6.0 activities guard (activities_v3_ready). WordPress is replaced by two tiny stand-ins: get_option() and a
+ * rename (Migration007), the 0.3.6 file guard, the 0.4.0 Final Project guard (project_ready) and the 0.5.0 review guard (review_ready) and the 0.6.0 activities guard (activities_v3_ready) and the 0.7.0 workspace guard (workspace_ready). WordPress is replaced by two tiny stand-ins: get_option() and a
  * $wpdb that records queries. No database needed.
  *
  * Run: php tests/Unit/MigratorReadyTest.php
@@ -77,8 +77,10 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 11 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 11', 11, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 12 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 12', 12, Migrator::target_version() );
+tq_check( 'migration 12 is the learner workspace', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration012Workspace', Migrator::migrations()[12] );
+tq_check( 'the learner workspace needs schema 12', 12, Migrator::WORKSPACE_SCHEMA );
 tq_check( 'migration 11 is the redesigned activities', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration011ActivitiesV3', Migrator::migrations()[11] );
 tq_check( 'the redesigned activities need schema 11', 11, Migrator::ACTIVITIES_V3_SCHEMA );
 tq_check( 'migration 10 is teacher reviews', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration010Reviews', Migrator::migrations()[10] );
@@ -138,6 +140,15 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 10 (0.5.1)' =
 }
 $tq_options = array( Migrator::OPTION => 11 );
 tq_check( 'schema 11: review_ready too', true, Migrator::review_ready() );
+
+echo '--- Workspace guard (0.7.0)' . PHP_EOL;
+foreach ( array( 'option missing' => array( null, false ), 'schema 11 (0.6.0)' => array( 11, false ), 'schema 12' => array( 12, true ), 'string "12"' => array( '12', true ), 'string "11"' => array( '11', false ), 'junk value' => array( 'abc', false ), 'schema 5 (not ready)' => array( 5, false ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': workspace_ready', $case[1], Migrator::workspace_ready() );
+}
+$tq_options = array( Migrator::OPTION => 12 );
+tq_check( 'schema 12: activities_v3_ready too', true, Migrator::activities_v3_ready() );
+tq_check( 'schema 12: review_ready too', true, Migrator::review_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

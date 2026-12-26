@@ -22,6 +22,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration008EvidenceFiles;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration009FinalProject;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration010Reviews;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration011ActivitiesV3;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration012Workspace;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -48,6 +49,9 @@ final class Migrator {
 	/** The redesigned activities need migration 11 (content version 3, item version pins). 0.6.0 */
 	const ACTIVITIES_V3_SCHEMA = 11;
 
+	/** The learner workspace needs migration 12 (resume place, chapter status, private content). 0.7.0 */
+	const WORKSPACE_SCHEMA = 12;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -66,6 +70,7 @@ final class Migrator {
 			9 => Migration009FinalProject::class,
 			10 => Migration010Reviews::class,
 			11 => Migration011ActivitiesV3::class,
+			12 => Migration012Workspace::class,
 		);
 	}
 
@@ -124,6 +129,16 @@ final class Migrator {
 	 */
 	public static function activities_v3_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::ACTIVITIES_V3_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has the workspace columns and tables (0.7.0). Below 12 the
+	 * plugin behaves as 0.6.0: the old top bar, no menu, no resume, no private upload.
+	 *
+	 * @return bool
+	 */
+	public static function workspace_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::WORKSPACE_SCHEMA;
 	}
 
 	/**

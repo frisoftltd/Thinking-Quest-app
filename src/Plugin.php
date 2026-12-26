@@ -10,6 +10,7 @@ namespace Tangnest\ThinkingQuest;
 use Tangnest\ThinkingQuest\Access\AccessPolicy;
 use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Admin\LessonEditorButton;
+use Tangnest\ThinkingQuest\Admin\PrivateContentPage;
 use Tangnest\ThinkingQuest\Admin\SettingsPage;
 use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
@@ -17,6 +18,7 @@ use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Data\PrivateContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\MappingService;
@@ -27,6 +29,7 @@ use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\CompletionGuard;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Rest\FileController;
+use Tangnest\ThinkingQuest\Rest\PositionController;
 use Tangnest\ThinkingQuest\Rest\RestController;
 use Tangnest\ThinkingQuest\Rest\ReviewController;
 use Tangnest\ThinkingQuest\Rest\WorkController;
@@ -80,11 +83,14 @@ final class Plugin {
 		( new WorkController( $chapters, $content, $items, $access, $work ) )->register();
 		( new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit, $work ) )->register();
 		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
+		( new PositionController( $chapters, $progress, $access, $work ) )->register(); // 0.7.0
+		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();
 
 		if ( is_admin() ) {
 			( new SettingsPage( $adapter, $chapters, $audit, $mapping, $items ) )->register();
+			( new PrivateContentPage( $chapters, new PrivateContentRepository(), $access, $audit ) )->register(); // 0.7.0
 		}
 	}
 }

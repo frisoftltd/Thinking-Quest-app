@@ -17,11 +17,13 @@ use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Data\PrivateContentRepository;
 use Tangnest\ThinkingQuest\Domain\ActivityV3Validator;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
-use Tangnest\ThinkingQuest\Domain\ResponseValidator;
 use Tangnest\ThinkingQuest\Domain\MappingService;
+use Tangnest\ThinkingQuest\Domain\PrivateContentValidator;
+use Tangnest\ThinkingQuest\Domain\ResponseValidator;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Settings;
@@ -148,7 +150,7 @@ final class SettingsPage {
 	 * @return array|null
 	 */
 	private function first_chapter() {
-		$all = $this->chapters->all();
+		$all = $this->chapters->published(); // 0.7.0: never a placeholder chapter.
 		return $all ? $all[0] : null;
 	}
 
@@ -403,12 +405,25 @@ final class SettingsPage {
 			'Tutor LMS Pro: ' . ( '' !== $this->adapter->pro_version() ? $this->adapter->pro_version() : 'not active' ),
 			'Multisite: ' . ( is_multisite() ? 'yes' : 'no' ),
 			'Evidence files: ' . ( Migrator::files_ready() ? ( new FileStore() )->check_protection() : 'not ready' ) . ', PHP upload limit ' . size_format( wp_max_upload_size() ),
+			// 0.7.0: the two PHP settings behind that limit, and the private content upload.
+			'PHP upload_max_filesize: ' . (string) ini_get( 'upload_max_filesize' ) . ', post_max_size: ' . (string) ini_get( 'post_max_size' ),
+			'Private content: ' . ( Migrator::workspace_ready() ? $this->private_line() : 'not ready (schema 12)' ),
 		);
 		?>
 		<h2><?php esc_html_e( 'Environment', 'tangnest-thinking-quest' ); ?></h2>
 		<p class="description"><?php esc_html_e( 'Copy these lines into your report.', 'tangnest-thinking-quest' ); ?></p>
 		<textarea readonly rows="<?php echo esc_attr( (string) count( $lines ) ); ?>" class="large-text code" onclick="this.select()"><?php echo esc_textarea( implode( "\n", $lines ) ); ?></textarea>
 		<?php
+	}
+
+	/**
+	 * 0.7.0: upload limit and stored versions (counts only, never content).
+	 *
+	 * @return string
+	 */
+	private function private_line() {
+		$counts = ( new PrivateContentRepository() )->counts();
+		return 'upload limit ' . size_format( min( PrivateContentValidator::MAX_BYTES, max( 1, (int) wp_max_upload_size() ) ) ) . ', ' . (int) $counts['stored'] . ' stored version(s), ' . (int) $counts['pending'] . ' pending';
 	}
 
 	private function render_audit() {

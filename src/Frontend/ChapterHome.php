@@ -174,6 +174,7 @@ final class ChapterHome {
 	 *     @type string     $name      Learner's first name ('' in preview).
 	 *     @type array      $bar       topbar_config().
 	 *     @type array|null $lesson    lesson_bar() on the mapped lesson, else null (optional).
+	 *     @type array|null $workspace 0.7.0: menu and resume panel (LearnerMenu), or null below schema 12.
 	 * }
 	 */
 	public function render( $v ) {
@@ -190,7 +191,13 @@ final class ChapterHome {
 		$project_on = $content && ContentRepository::stage_keys( $content ) && Migrator::project_ready();
 		$project    = WorkService::project_summary( $items );
 
-		$this->topbar( $v['bar'], $counts['verified'], isset( $v['lesson'] ) ? $v['lesson'] : null );
+		// 0.7.0: with schema 12 the learner menu replaces the top bar; below 12, the 0.6.0 bar.
+		$ws = ! empty( $v['workspace'] ) ? $v['workspace'] : null;
+		if ( $ws ) {
+			( new LearnerMenu() )->render( $ws['menu'] );
+		} else {
+			$this->topbar( $v['bar'], $counts['verified'], isset( $v['lesson'] ) ? $v['lesson'] : null );
+		}
 
 		if ( $preview ) :
 			?>
@@ -200,7 +207,7 @@ final class ChapterHome {
 		<header class="tq-pagehead">
 			<div class="tq-pagehead__text">
 				<p class="tq-eyebrow"><?php echo esc_html( $this->eyebrow( $v['programme'], $chapter ) ); ?></p>
-				<h2 class="tq-chapter__title"><?php echo esc_html( $chapter['title'] ); ?></h2>
+				<h2 class="tq-chapter__title"<?php echo $ws ? ' id="tq-home-title-' . esc_attr( $id ) . '" tabindex="-1" data-tq-home-title' : ''; ?>><?php echo esc_html( $chapter['title'] ); ?></h2>
 				<?php if ( '' !== $outline['tagline'] ) : ?>
 					<p class="tq-pagehead__line"><?php echo esc_html( $outline['tagline'] ); ?></p>
 				<?php endif; ?>
@@ -209,6 +216,12 @@ final class ChapterHome {
 				<span class="tq-pill tq-pill--purple"><?php echo esc_html( $outline['ages'] ); ?></span>
 			<?php endif; ?>
 		</header>
+
+		<?php
+		if ( $ws ) {
+			( new LearnerMenu() )->resume_panel( $ws['hero'] );
+		}
+		?>
 
 		<?php if ( $outline['start'] || $outline['progress'] ) : ?>
 			<div class="tq-intro">
@@ -562,7 +575,7 @@ final class ChapterHome {
 			'addBlock'        => __( '+ Add block', 'tangnest-thinking-quest' ),
 			'runRoute'        => __( '▶ Run route', 'tangnest-thinking-quest' ),
 			'clear'           => __( 'Clear', 'tangnest-thinking-quest' ),
-			/* translators: %s: a block such as "Drive For forward 200 mm". */
+			/* translators: %s: the label of one route block, with its direction and amount. */
 			'removeBlock'     => __( 'Remove block: %s', 'tangnest-thinking-quest' ),
 			'routeFull'       => __( 'The route can hold up to 20 blocks.', 'tangnest-thinking-quest' ),
 			/* translators: 1: smallest whole number, 2: largest whole number. */

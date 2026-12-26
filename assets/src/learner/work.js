@@ -231,6 +231,11 @@
 			self.placeScreen();
 		});
 
+		// 0.7.0: the learner menu, resume and Tool Vault (workspace.js; only with schema 12).
+		if (this.wsInit) {
+			this.wsInit();
+		}
+
 		this.load().then(function () {
 			self.route();
 		}, function () {
@@ -806,7 +811,8 @@
 	/* ---------------- Routing and the screen ---------------- */
 
 	App.prototype.hashKey = function () {
-		var match = /^#tq-(activity-\d+|vault|project|stage-\d+|teacher|learner-\d+)$/.exec(window.location.hash || '');
+		// 0.7.0: home (My chapter) and activities (My activities) are workspace routes.
+		var match = /^#tq-(activity-\d+|vault|project|stage-\d+|teacher|learner-\d+|home|activities)$/.exec(window.location.hash || '');
 		return match ? match[1] : null;
 	};
 
@@ -827,7 +833,13 @@
 			if (this.current) {
 				this.close(true);
 			}
+			if (this.wsMark) {
+				this.wsMark(null);
+			}
 			return;
+		}
+		if (this.wsRoute && this.wsRoute(key)) {
+			return; // 0.7.0: My chapter and My activities.
 		}
 		var isProject = this.isProjectKey && this.isProjectKey(key);
 		if (this.isTeacherKey && this.isTeacherKey(key)) {
@@ -862,7 +874,11 @@
 			this.save(this.current);
 		}
 		if (!this.screen) {
-			this.screen = el('div', { className: 'tq-work', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tq-work-title' });
+			// 0.7.0: with the learner menu beside it, the screen is a region (the menu stays usable),
+			// not a modal dialog.
+			this.screen = this.ws
+				? el('div', { className: 'tq-work', role: 'region', 'aria-labelledby': 'tq-work-title' })
+				: el('div', { className: 'tq-work', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'tq-work-title' });
 			document.body.appendChild(this.screen);
 			this.prevOverflow = document.documentElement.style.overflow;
 			document.documentElement.style.overflow = 'hidden';
@@ -889,6 +905,10 @@
 		}
 		this.current = null;
 		this.refs = {};
+		if (this.ws) {
+			this.wsPlace(); // 0.7.0: the menu goes back to its place.
+			this.wsMark(null);
+		}
 		var target = this.returnFocus;
 		if (!target || !document.body.contains(target)) {
 			target = key ? this.root.querySelector('a[href="#tq-' + key + '"]') : null;
@@ -921,6 +941,9 @@
 		if (!this.screen) {
 			return;
 		}
+		if (this.ws && (this.ws.drawer || this.ws.lessons)) {
+			return; // 0.7.0: workspace.js handles the keys of the open drawer or course list.
+		}
 		if (event.key === 'Escape' || event.key === 'Esc') {
 			event.preventDefault();
 			if (this.dialog) {
@@ -934,6 +957,9 @@
 		}
 		if (event.key !== 'Tab') {
 			return;
+		}
+		if (this.ws && !this.dialog) {
+			return; // 0.7.0: no focus trap in the screen; the learner menu beside it stays reachable.
 		}
 		var scope = this.dialog ? this.dialog.node : this.screen;
 		var nodes = Array.prototype.filter.call(scope.querySelectorAll(FOCUSABLE), visible);
@@ -979,7 +1005,9 @@
 		if (!this.loaded) {
 			inner = this.renderMessage(this.loadFailed ? this.t.loadFailed : this.t.loading);
 		} else if (key === 'vault') {
-			inner = this.renderVault();
+			inner = this.ws && this.wsRenderVault ? this.wsRenderVault() : this.renderVault(); // 0.7.0
+		} else if (key === 'activities' && this.ws) {
+			inner = this.wsRenderActivities(); // 0.7.0: My activities.
 		} else if (key === 'project') {
 			inner = this.renderProject();
 		} else if (this.isTeacherKey && this.isTeacherKey(key)) {
@@ -998,9 +1026,12 @@
 		var isTeacher = !!(this.isTeacherKey && this.isTeacherKey(key));
 		// 0.6.0: the version 3 activity screen keeps the Thinking Quest top bar (V4 layout).
 		var isAct3 = this.loaded && !!(this.isV3Key && this.isV3Key(key));
-		var isActivity = key !== 'vault' && !isTeacher && !isAct3;
+		var isActivity = key !== 'vault' && key !== 'activities' && !isTeacher && !isAct3;
 		var isProject = this.isProjectKey && this.isProjectKey(key);
 		this.screen.className = 'tq-work' + (isAct3 ? ' tq-work--act3' : (isActivity ? ' tq-work--activity' : (isTeacher ? ' tq-work--teacher' : (this.loaded ? ' tq-work--vault' : '')))) + (isProject ? ' tq-work--project' : '');
+		if (key === 'activities' && this.ws) {
+			this.screen.className = 'tq-work tq-work--act3 tq-work--acts'; // 0.7.0: the activity screen look.
+		}
 		this.placeScreen();
 		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
@@ -1011,6 +1042,9 @@
 		var target = (focus && this.refs[focus]) || this.refs.title;
 		if (target) {
 			target.focus();
+		}
+		if (this.wsAfterRender) {
+			this.wsAfterRender(key); // 0.7.0: menu mark, resume step and field, place.
 		}
 	};
 
@@ -1052,8 +1086,8 @@
 	/** 0.3.1: the same navy top bar as on the chapter home (Chapter 1 closes the screen). */
 	App.prototype.topbar = function (key) {
 		var b = this.cfg.topbar;
-		if (!b) {
-			return null;
+		if (!b || this.ws) {
+			return null; // 0.7.0: the learner menu replaces the top bar.
 		}
 		var self = this;
 		function lockIcon() {
@@ -2172,6 +2206,18 @@
 			isBlank: isBlank,
 			localDate: localDate,
 			sizeText: sizeText,
+			visible: visible,
+			focusable: FOCUSABLE
+		});
+	}
+
+	/* ---------------- Learner workspace (0.7.0, workspace.js) ---------------- */
+
+	if (window.TQWorkspace && typeof window.TQWorkspace.install === 'function') {
+		window.TQWorkspace.install(App, {
+			el: el,
+			fmt: fmt,
+			svgEl: svgEl,
 			visible: visible,
 			focusable: FOCUSABLE
 		});

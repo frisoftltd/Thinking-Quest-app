@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3).
-- Previous: 0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match),
+- Released: 0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload).
+- Previous: 0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3),
+  0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match),
   0.5.0 (Teacher dashboard: review by item, learner feedback box),
   0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool),
   0.3.7 (Tool Vault screen an exact copy of V1.5's),
@@ -16,7 +17,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 12 with 0.7.0 (migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -31,6 +32,8 @@
   not tested on staging.
 - Phase 4: activities redesign (V4 layout, content version 3) — released (0.6.0), not tested on
   staging.
+- Phase 5: learner workspace (menu, resume, Tool Vault, My activities, private content upload) —
+  released (0.7.0), not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -600,7 +603,59 @@
   content version 3 is imported and published as the activity version. `published_version_id`
   stays at version 2 (Final Project and Tool Vault).
 
+### Learner workspace (0.7.0)
+
+- Reference: the Chapter 1 workspace page (kept outside the repository, never copied). Learner
+  menu, drawer and page layout follow it; its teacher area, exam, badges and messages are not
+  built (see Known issues).
+- Gate: everything new runs only when `Migrator::workspace_ready()` (schema 12). Below 12 the
+  plugin behaves like 0.6.0 (old top bar, no workspace config, no new routes answering).
+- Menu (`src/Frontend/LearnerMenu.php`, `assets/src/learner/workspace.js`,
+  `assets/src/styles/workspace.css`): My chapter, Tool Vault, My activities, My project, then
+  Examination, My badges and Messages shown disabled ("Opening soon"); Teaching -> Review work for
+  staff. Fixed 220px menu above 960px, a drawer with a phone bar at 960px or narrower (focus trap,
+  Esc, scrim, background inert). On the mapped lesson Tutor's sidebar is hidden and opens as an
+  overlay from the menu. CSS scoped to `.tq-work` / `.tq-chapter`.
+- My activities and the "Activity N of 3" row keep the 0.6.0 sidebar information: %, progress
+  bar, short names, real status, tick, lock reason, one-click moves.
+- Tool Vault: values can be tried, nothing is saved; seven learner prompts
+  (`content/chapter-01/vault.php`), shown in the Vault only until 0.8.0.
+- Resume: `PUT chapters/{id}/position` stores only kind / key / step / field
+  (`ResumeRules::clean`, body at most 1024 bytes) in the `tq_progress` resume columns. Saves are
+  throttled (5 s), sent with keepalive when the page is hidden or left, retried after a failure,
+  never shown as an error, never sent in staff preview. Text not yet autosaved follows the
+  existing save rules. Nothing is stored in localStorage or IndexedDB.
+- Chapters: `tq_chapters.status`; chapters 2-6 are unpublished placeholders ("Chapter 2" to
+  "Chapter 6") shown disabled. The server refuses every route for an unpublished chapter with 404
+  (`AccessService::open`), not only the menu.
+- Private content (Thinking Quest -> Private content, administrators only): upload a chapter JSON
+  file (256 KB limit, checked by `PrivateContentValidator`; errors name the place and rule, never
+  the value), review a summary, confirm or cancel. Pending uploads expire after 30 minutes and are
+  deleted (page load, upload and a WP-Cron single event `tq_purge_private_pending`). Stored
+  versions are append-only. "Delete all private content" needs the typed phrase and refuses while
+  any exam attempt or content version uses a stored version. Audit entries hold counts only. The
+  content is not encrypted: database backups contain it. Uninstall keeps the table and clears the
+  cron event.
+- Learner copy (`LearnerProjection`, not wired to a route yet): an allow-list. Project stage
+  guidance and activity follow-up questions are teacher-only by default and never copied (tested).
+- Migration 12 (schema 12): six resume columns on `tq_progress`, `tq_chapters.status` (default
+  published), placeholder chapters 2-6, table `tq_private_content`.
+
 ## Tests run
+
+- 0.7.0, outside the repo unless named: `php -l` on all 83 PHP files, `node --check` on all 14
+  JS files. Unit tests (in the repo): 21 suites, 1338 checks, all pass (new: `ResumeRulesTest` 46,
+  `PrivateContentValidatorTest` 94 with made-up content only, `workspace.test.js` 49; extended:
+  `AccessPolicyTest` 109, `MigratorReadyTest` 66). REST flows on a throwaway local MariaDB with
+  made-up private content: 0.7.0 flow 247 of 247 (schema 11 behaves like 0.6.0, migration 12 and
+  rerun, position saves and refusals, unpublished chapters refused on every route, uploads,
+  expiry and purge, delete-all guards, audit without text); 0.6.0 flow 145 of 145; 0.5.x flow at
+  schema 10 193 of 193. Round trip 0.7.0 -> 0.6.0 -> 0.7.0: 5 of 5, 14 of 14, 10 of 10. Headless
+  Edge with a mock API and synthetic learners at 1440, 1024, 960 and 390 (plain page and mapped
+  lesson; learner, preview, teacher, resume, not ready): all pass, no sideways scroll (also at
+  1024 with the 220px menu: activity grid, project map, teacher page), 44px controls, nothing in
+  browser storage; the 0.6.0 browser suite still passes with the workspace loaded. Screenshots
+  at 1440, 1024 and 390 kept outside the repo.
 
 - 0.6.0, outside the repo unless named: `php -l` on all 71 PHP files, `node --check` on all 12
   JS files. Unit tests (in the repo): 18 suites, 1120 checks, all pass (new: `ContentV3Test` 86,
@@ -817,6 +872,18 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Learner workspace (0.7.0):
+
+- Not tested on a real WordPress / Tutor LMS site, with a real keyboard, or with a screen reader.
+- After the update: `tq_db_version` = 12, Environment shows the upload limits and private
+  content lines; chapters 2-6 appear disabled.
+- As a test learner on the mapped lesson: menu at 1440 and 1024, drawer on a phone, Tutor's
+  lessons overlay, resume after leaving and coming back (also closing the tab), Tool Vault,
+  My activities, My project; preview as a teacher saves no position.
+- As an administrator: Private content upload with a made-up file, confirm, cancel, a second
+  version, expiry after 30 minutes, the typed delete-all on staging only.
+- Teaching -> Review work opens the teacher page.
+
 Activities redesign (0.6.0):
 
 - After the update: `tq_db_version` = 11, Environment shows "database schema 11/11"; learners
@@ -1013,6 +1080,15 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Learner workspace (0.7.0):
+
+- Rolling back to 0.6.0: 0.6.0 lists the placeholder chapters 2-6 as ordinary (unmapped)
+  chapters; positions and private content stay and are used again by 0.7.0.
+- Private content is not encrypted in the database: backups contain it.
+- Not built from the workspace reference: teacher area beyond Review work, exam, badges,
+  messages, "Result released" / "Teacher verified" pills, project path heading.
+- Before 0.10.0, review the exam questions whose answers are terms taught in the lessons.
+
 Activities redesign (0.6.0) known risks:
 
 - Rolling back to 0.5.1 after learners have started the new activities: 0.5.1 shows a version 3
@@ -1166,6 +1242,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.7.0 release: on staging, check `tq_db_version` = 12 and run the 0.7.0 NOT RUN list
+with test accounts (synthetic email addresses) and a made-up private content file only.
 
 After the 0.6.0 release: on staging, check `tq_db_version` = 11 and run the 0.6.0 NOT RUN list
 with test accounts (synthetic email addresses), then the 0.5.1 and 0.5.0 lists. Do not roll back

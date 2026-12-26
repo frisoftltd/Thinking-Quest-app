@@ -151,7 +151,9 @@ final class RestController {
 		}
 		$id     = (int) $request['id'];
 		$record = $this->progress->find( $id );
-		if ( ! $record || ! $this->access->can_view_record( $record ) ) {
+		// 0.7.0: a record of an unpublished chapter is refused like a missing one.
+		$chapter = $record ? $this->chapters->find( (int) $record['chapter_id'] ) : null;
+		if ( ! $record || ! $chapter || ! $this->access->open( $chapter ) || ! $this->access->can_view_record( $record ) ) {
 			return $this->not_found();
 		}
 		$this->checked_records[ $id ] = true;

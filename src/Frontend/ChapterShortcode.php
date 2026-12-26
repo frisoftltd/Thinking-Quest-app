@@ -16,6 +16,7 @@ use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Domain\FileRules;
+use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrator;
@@ -55,6 +56,11 @@ final class ChapterShortcode {
 	/** 0.6.0: the redesigned activity screens (content version 3). */
 	const ACT3_HANDLE = 'tq-activity3';
 	const ACT3_JS     = 'assets/src/learner/activity3.js';
+
+	/** 0.7.0: the learner menu, resume and Tool Vault (needs schema 12). */
+	const WS_HANDLE = 'tq-workspace';
+	const WS_JS     = 'assets/src/learner/workspace.js';
+	const WS_CSS    = 'assets/src/styles/workspace.css';
 
 	/** @var TutorAdapter */
 	private $adapter;
@@ -223,7 +229,10 @@ final class ChapterShortcode {
 		wp_enqueue_script( self::PROJECT_HANDLE, TQ_PLUGIN_URL . self::PROJECT_JS, array( self::CASTLE_HANDLE ), TQ_VERSION, true );
 		wp_enqueue_script( self::REVIEW_HANDLE, TQ_PLUGIN_URL . self::REVIEW_JS, array(), TQ_VERSION, true );
 		wp_enqueue_script( self::ACT3_HANDLE, TQ_PLUGIN_URL . self::ACT3_JS, array(), TQ_VERSION, true );
-		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE, self::ACT3_HANDLE ), TQ_VERSION, true );
+		// 0.7.0: always loaded; it does nothing until the page says the workspace is on.
+		wp_enqueue_style( self::WS_HANDLE, TQ_PLUGIN_URL . self::WS_CSS, array( self::HANDLE, self::WORK_HANDLE ), TQ_VERSION );
+		wp_enqueue_script( self::WS_HANDLE, TQ_PLUGIN_URL . self::WS_JS, array(), TQ_VERSION, true );
+		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE, self::ACT3_HANDLE, self::WS_HANDLE ), TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
@@ -256,6 +265,10 @@ final class ChapterShortcode {
 		$programme_slug = sanitize_key( $this->normalizer->clean_value( $atts['programme'] ) );
 		$chapter_slug   = sanitize_key( $this->normalizer->clean_value( $atts['chapter'] ) );
 		$chapter        = $this->chapters->find_by_slug( $programme_slug, $chapter_slug );
+		// 0.7.0: a placeholder chapter (2 to 6) shows one line, for everyone, and nothing else.
+		if ( $chapter && ! ChapterRepository::is_published( $chapter ) ) {
+			return $this->inline_css() . '<div class="tq-chapter tq-chapter--denied"><p>' . esc_html__( 'This chapter is not published yet.', 'tangnest-thinking-quest' ) . '</p></div>';
+		}
 		if ( ! $chapter || ! $this->access->can_view_chapter( $chapter ) ) {
 			return $this->inline_css() . $this->denied();
 		}
@@ -300,9 +313,12 @@ final class ChapterShortcode {
 			}
 		}
 
+		// 0.7.0: the learner menu, resume and Tool Vault once Migration012 has finished.
+		$workspace = ( $content && Migrator::workspace_ready() ) ? $this->workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user ) : null;
+
 		ob_start();
 		?>
-		<div class="tq-chapter<?php echo $fill ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
+		<div class="tq-chapter<?php echo $fill ? ' tq-chapter--fill' : ''; ?><?php echo $workspace ? ' tq-chapter--ws' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar, $workspace ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
 			<?php
 			$this->home->render(
 				array(
@@ -317,6 +333,7 @@ final class ChapterShortcode {
 					'name'      => $preview ? '' : $this->first_name( $user ),
 					'bar'       => $bar,
 					'lesson'    => $fill ? ChapterHome::lesson_bar( $this->adapter->course_url( (int) $chapter['tutor_course_id'] ) ) : null,
+					'workspace' => $workspace,
 				)
 			);
 			?>
@@ -360,6 +377,78 @@ final class ChapterShortcode {
 		<?php
 		$html = (string) ob_get_clean();
 		return $this->inline_css() . $html . $this->inline_js();
+	}
+
+	/**
+	 * 0.7.0: what the learner menu, the resume panel and workspace.js need.
+	 *
+	 * @param array      $chapter Chapter.
+	 * @param array      $content Published content.
+	 * @param bool       $preview Staff preview.
+	 * @param array|null $record  The learner's progress record.
+	 * @param bool       $teacher Course instructor or administrator with private access.
+	 * @param bool       $open    The teacher may open Review work.
+	 * @param bool       $fill    On the mapped lesson.
+	 * @param \WP_User   $user    Current user.
+	 * @return array{menu: array, hero: array, js: array}
+	 */
+	private function workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user ) {
+		$project_on = Migrator::project_ready() && (bool) ContentRepository::stage_keys( $content );
+		$place      = ( ! $preview && $record ) ? ResumeRules::from_row( $this->progress->position( (int) $record['id'] ) ) : null;
+		$first      = ! empty( $content['activities'][0]['key'] ) ? ChapterHome::hash_for( (string) $content['activities'][0]['key'] ) : '';
+		$resume     = '';
+		if ( $place ) {
+			$resume = ChapterHome::hash_for( '' !== $place['key'] ? $place['key'] : $place['kind'] );
+		}
+		$number   = (int) $chapter['position'] > 0
+			/* translators: %d: chapter number. */
+			? sprintf( __( 'Chapter %d', 'tangnest-thinking-quest' ), (int) $chapter['position'] )
+			: __( 'Chapter', 'tangnest-thinking-quest' );
+		$siblings = array_values(
+			array_filter(
+				$this->chapters->all(),
+				static function ( $row ) use ( $chapter ) {
+					return (int) $row['programme_id'] === (int) $chapter['programme_id'];
+				}
+			)
+		);
+		$vault_file = TQ_PLUGIN_DIR . 'content/' . sanitize_key( $chapter['slug'] ) . '/vault.php';
+		$vault      = is_readable( $vault_file ) ? require $vault_file : null;
+
+		return array(
+			'menu' => array(
+				'id'      => (string) $chapter['id'],
+				'chapter' => $number,
+				'title'   => (string) $chapter['title'],
+				'items'   => LearnerMenu::items(
+					array(
+						'content'     => true,
+						'project'     => $project_on,
+						'teacher'     => (bool) $teacher,
+						'teacherOpen' => (bool) $open,
+					)
+				),
+				'back'    => $this->adapter->course_url( (int) $chapter['tutor_course_id'] ),
+				'lesson'  => (bool) $fill,
+			),
+			'hero' => array(
+				'id'       => (string) $chapter['id'],
+				'preview'  => (bool) $preview,
+				'name'     => $preview ? '' : $this->first_name( $user ),
+				'resume'   => $preview ? '' : $resume,
+				'first'    => $first,
+				'goal'     => $project_on,
+				'chapters' => $siblings,
+				'current'  => (int) $chapter['id'],
+			),
+			'js'   => array(
+				'on'        => true,
+				'canResume' => ! $preview && (bool) $record,
+				'position'  => $place,
+				'lesson'    => (bool) $fill,
+				'vault'     => is_array( $vault ) ? $vault : null,
+			),
+		);
 	}
 
 	/**
@@ -437,9 +526,10 @@ final class ChapterShortcode {
 	 * @param array|null $content Published content.
 	 * @param bool       $preview Preview mode (nothing is saved).
 	 * @param array      $bar     Top bar (ChapterHome::topbar_config()).
+	 * @param array|null $ws      0.7.0: workspace() result, or null below schema 12.
 	 * @return string
 	 */
-	private function work_attr( $chapter, $content, $preview, $bar ) {
+	private function work_attr( $chapter, $content, $preview, $bar, $ws = null ) {
 		if ( ! $content ) {
 			return '';
 		}
@@ -470,7 +560,12 @@ final class ChapterShortcode {
 				'maxComment' => ReviewRules::MAX_COMMENT,
 			),
 			'i18n'      => ChapterHome::strings(),
+			// 0.7.0: absent below schema 12, so the page behaves as 0.6.0.
+			'workspace' => $ws ? $ws['js'] : null,
 		);
+		if ( $ws ) {
+			$config['i18n']['ws'] = LearnerMenu::strings();
+		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
 	}
 
@@ -551,7 +646,7 @@ final class ChapterShortcode {
 			return '';
 		}
 		$this->inline_css_printed = true;
-		$css                      = $this->read_asset( self::CSS ) . "\n" . $this->read_asset( self::WORK_CSS );
+		$css                      = $this->read_asset( self::CSS ) . "\n" . $this->read_asset( self::WORK_CSS ) . "\n" . $this->read_asset( self::WS_CSS );
 		return '' !== $css ? '<style id="tq-chapter-inline-css">' . $css . '</style>' : '';
 	}
 
@@ -568,7 +663,7 @@ final class ChapterShortcode {
 		$this->inline_js_printed = true;
 		$out                     = '';
 		if ( ! wp_script_is( self::WORK_HANDLE, 'enqueued' ) && ! wp_script_is( self::WORK_HANDLE, 'done' ) ) {
-			$js   = $this->read_asset( self::ROUTE_JS ) . "\n" . $this->read_asset( self::CASTLE_JS ) . "\n" . $this->read_asset( self::PROJECT_JS ) . "\n" . $this->read_asset( self::REVIEW_JS ) . "\n" . $this->read_asset( self::ACT3_JS ) . "\n" . $this->read_asset( self::WORK_JS );
+			$js   = $this->read_asset( self::ROUTE_JS ) . "\n" . $this->read_asset( self::CASTLE_JS ) . "\n" . $this->read_asset( self::PROJECT_JS ) . "\n" . $this->read_asset( self::REVIEW_JS ) . "\n" . $this->read_asset( self::ACT3_JS ) . "\n" . $this->read_asset( self::WS_JS ) . "\n" . $this->read_asset( self::WORK_JS );
 			$out .= '<script id="tq-work-inline-js">' . $js . '</script>';
 		}
 		if ( Settings::show_test_panel() && ! wp_script_is( self::HANDLE, 'enqueued' ) && ! wp_script_is( self::HANDLE, 'done' ) ) {

@@ -69,6 +69,9 @@ final class AccessService {
 	 * @return bool
 	 */
 	public function can_view_chapter( $chapter ) {
+		if ( ! $this->open( $chapter ) ) {
+			return false;
+		}
 		return $this->policy->can_view_chapter( $this->subject_for_chapter( $chapter ), ChapterRepository::is_mapped( $chapter ) );
 	}
 
@@ -104,7 +107,7 @@ final class AccessService {
 	 * @return bool
 	 */
 	public function can_work_on_item( $item, $chapter ) {
-		if ( ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] ) {
+		if ( ! $this->open( $chapter ) || ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] ) {
 			return false;
 		}
 		return $this->policy->can_work_on_item( $this->subject_for_course( (int) $item['course_id'] ), (int) $item['user_id'] );
@@ -121,7 +124,7 @@ final class AccessService {
 	 * @return bool
 	 */
 	public function can_download_file( $file, $item, $chapter, $submitted ) {
-		if ( ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] ) {
+		if ( ! $this->open( $chapter ) || ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] ) {
 			return false;
 		}
 		if ( (int) $file['item_id'] !== (int) $item['id'] || (int) $file['user_id'] !== (int) $item['user_id'] ) {
@@ -144,7 +147,7 @@ final class AccessService {
 	 * @return bool
 	 */
 	public function can_review_chapter( $chapter, $log = false ) {
-		if ( ! ChapterRepository::is_mapped( $chapter ) ) {
+		if ( ! $this->open( $chapter ) || ! ChapterRepository::is_mapped( $chapter ) ) {
 			return false;
 		}
 		$subject  = $this->subject_for_chapter( $chapter );
@@ -164,7 +167,7 @@ final class AccessService {
 	 * @return bool
 	 */
 	public function can_review_learner( $chapter, $user_id ) {
-		if ( ! ChapterRepository::is_mapped( $chapter ) ) {
+		if ( ! $this->open( $chapter ) || ! ChapterRepository::is_mapped( $chapter ) ) {
 			return false;
 		}
 		$course  = (int) $chapter['tutor_course_id'];
@@ -184,10 +187,48 @@ final class AccessService {
 	 * @return bool
 	 */
 	public function can_review_item( $item, $chapter ) {
-		if ( ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] || (int) $chapter['id'] !== (int) $item['chapter_id'] ) {
+		if ( ! $this->open( $chapter ) || ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $item['course_id'] || (int) $chapter['id'] !== (int) $item['chapter_id'] ) {
 			return false;
 		}
 		return $this->can_review_learner( $chapter, (int) $item['user_id'] );
+	}
+
+	/**
+	 * 0.7.0: the chapter is published (unpublished chapters are refused for everyone).
+	 *
+	 * @param array $chapter Chapter.
+	 * @return bool
+	 */
+	public function open( $chapter ) {
+		return $this->policy->chapter_open( ChapterRepository::is_published( $chapter ) );
+	}
+
+	/**
+	 * 0.7.0: may the current user save their resume position for this record?
+	 *
+	 * @param array $chapter Chapter.
+	 * @param array $record  Progress record.
+	 * @param bool  $preview The page is a staff preview.
+	 * @return bool
+	 */
+	public function can_save_position( $chapter, $record, $preview ) {
+		if ( ! $this->open( $chapter ) || (int) $record['chapter_id'] !== (int) $chapter['id'] ) {
+			return false;
+		}
+		$mapped = ChapterRepository::is_mapped( $chapter );
+		if ( ! $mapped || (int) $record['course_id'] !== (int) $chapter['tutor_course_id'] ) {
+			return false;
+		}
+		return $this->policy->can_save_position( $this->subject_for_course( (int) $chapter['tutor_course_id'] ), $mapped, (int) $record['user_id'], (bool) $preview );
+	}
+
+	/**
+	 * 0.7.0: private chapter content (upload, summary, delete).
+	 *
+	 * @return bool
+	 */
+	public function can_manage_private_content() {
+		return $this->policy->can_manage_private_content( $this->subject_for_course( 0 ) );
 	}
 
 	/**

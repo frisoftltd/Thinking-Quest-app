@@ -1,6 +1,6 @@
 <?php
 /**
- * Plain PHP unit test for AccessPolicy (0.5.0: teacher review rules added). No WordPress needed.
+ * Plain PHP unit test for AccessPolicy (0.5.0: teacher review rules added; 0.7.0: workspace rules). No WordPress needed.
  *
  * Run: php tests/Unit/AccessPolicyTest.php
  * Exits with code 1 when any check fails.
@@ -167,6 +167,26 @@ tq_check( 'review learner: enrolled learner, other learner', AccessPolicy::DENY,
 tq_check( 'review learner: guest', AccessPolicy::DENY, $policy->review_learner_decision( $guest, $other, true ) );
 tq_check( 'review learner: no tutor', AccessPolicy::DENY, $policy->review_learner_decision( new Subject( $me, false, false, false, true, false ), $other, true ) );
 tq_check( 'existing rule unchanged: instructor still may not work on learner item', false, $policy->can_work_on_item( $instructor, $other ) );
+
+echo '--- Workspace (0.7.0)' . PHP_EOL;
+tq_check( 'chapter open: published', true, $policy->chapter_open( true ) );
+tq_check( 'chapter open: unpublished', false, $policy->chapter_open( false ) );
+tq_check( 'position: enrolled learner, own record', true, $policy->can_save_position( $learner, true, $me, false ) );
+tq_check( 'position: enrolled learner, record of another user', false, $policy->can_save_position( $learner, true, $other, false ) );
+tq_check( 'position: enrolled learner, unmapped chapter', false, $policy->can_save_position( $learner, false, $me, false ) );
+tq_check( 'position: staff preview never saves', false, $policy->can_save_position( $admin_learn, true, $me, true ) );
+tq_check( 'position: learner flagged preview', false, $policy->can_save_position( $learner, true, $me, true ) );
+tq_check( 'position: guest', false, $policy->can_save_position( $guest, true, 0, false ) );
+tq_check( 'position: not enrolled', false, $policy->can_save_position( $not_enrolled, true, $me, false ) );
+tq_check( 'position: instructor (not enrolled)', false, $policy->can_save_position( $instructor, true, $me, false ) );
+tq_check( 'position: administrator with private cap (not enrolled)', false, $policy->can_save_position( $admin_priv, true, $me, false ) );
+tq_check( 'position: Tutor LMS missing', false, $policy->can_save_position( $no_tutor_l, true, $me, false ) );
+tq_check( 'private content: administrator', true, $policy->can_manage_private_content( $admin ) );
+tq_check( 'private content: administrator with private cap', true, $policy->can_manage_private_content( $admin_priv ) );
+tq_check( 'private content: instructor', false, $policy->can_manage_private_content( $instructor ) );
+tq_check( 'private content: learner', false, $policy->can_manage_private_content( $learner ) );
+tq_check( 'private content: private cap without administrator', false, $policy->can_manage_private_content( $priv_only ) );
+tq_check( 'private content: guest', false, $policy->can_manage_private_content( $guest ) );
 
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

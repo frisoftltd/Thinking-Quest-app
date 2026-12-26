@@ -10,6 +10,8 @@
  *   hides "Mark as Complete" (the completion guard blocks completion anyway).
  * Previous/Next and the course sidebar stay; since 0.3.3 chapter.css hides Tutor's top bar and
  * our bar takes its place (back button, course menu). Other lessons are unchanged.
+ * 0.7.0 (schema 12): body class "tq-ws" too; workspace.css then hides Tutor's course sidebar on
+ * this lesson only, and our learner menu (with "Course lessons" to open Tutor's list) takes it over.
  *
  * @package Tangnest\ThinkingQuest
  */
@@ -17,6 +19,7 @@
 namespace Tangnest\ThinkingQuest\Frontend;
 
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Install\Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -25,6 +28,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class LessonLayout {
 
 	const BODY_CLASS = 'tq-chapter-lesson';
+
+	/** 0.7.0: added with BODY_CLASS once Migration012 has finished. */
+	const WS_CLASS = 'tq-ws';
 
 	/** @var ChapterRepository */
 	private $chapters;
@@ -78,6 +84,10 @@ final class LessonLayout {
 	public function body_class( $classes ) {
 		if ( is_singular() && $this->is_mapped_lesson( (int) get_queried_object_id() ) ) {
 			$classes[] = self::BODY_CLASS;
+			// 0.7.0: the learner menu replaces Tutor's course sidebar on this lesson (schema 12).
+			if ( Migrator::workspace_ready() ) {
+				$classes[] = self::WS_CLASS;
+			}
 		}
 		return $classes;
 	}

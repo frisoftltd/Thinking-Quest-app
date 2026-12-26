@@ -86,6 +86,50 @@ final class ProgressRepository {
 	}
 
 	/**
+	 * 0.7.0: the learner's last place, or null. Read apart from find()/find_for() so the place
+	 * never appears in the progress record answers. Needs Migration012.
+	 *
+	 * @param int $id Record id.
+	 * @return array|null Row with the resume_* columns.
+	 */
+	public function position( $id ) {
+		global $wpdb;
+		$table = Tables::progress();
+		$row   = $wpdb->get_row(
+			$wpdb->prepare( "SELECT resume_kind, resume_key, resume_step, resume_field, resume_content_version_id, resume_at FROM {$table} WHERE id = %d", (int) $id ),
+			ARRAY_A
+		);
+		return $row ? $row : null;
+	}
+
+	/**
+	 * 0.7.0: stores the learner's last place (no text). Needs Migration012.
+	 *
+	 * @param int   $id                 Record id.
+	 * @param array $place              ResumeRules::clean() result.
+	 * @param int   $content_version_id The item's content version (0 when none).
+	 * @return bool
+	 */
+	public function save_position( $id, $place, $content_version_id ) {
+		global $wpdb;
+		$result = $wpdb->update(
+			Tables::progress(),
+			array(
+				'resume_kind'               => (string) $place['kind'],
+				'resume_key'                => '' === $place['key'] ? null : (string) $place['key'],
+				'resume_step'               => '' === $place['step'] ? null : (string) $place['step'],
+				'resume_field'              => '' === $place['field'] ? null : (string) $place['field'],
+				'resume_content_version_id' => $content_version_id > 0 ? (int) $content_version_id : null,
+				'resume_at'                 => Tables::now(),
+			),
+			array( 'id' => (int) $id ),
+			array( '%s', '%s', '%s', '%s', '%d', '%s' ),
+			array( '%d' )
+		);
+		return false !== $result;
+	}
+
+	/**
 	 * @param array $row Database row.
 	 * @return array
 	 */

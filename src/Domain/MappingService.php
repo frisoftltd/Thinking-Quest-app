@@ -48,7 +48,8 @@ final class MappingService {
 		$lesson_id  = (int) $lesson_id;
 
 		$chapter = $this->chapters->find( $chapter_id );
-		if ( ! $chapter ) {
+		// 0.7.0: an unpublished chapter (placeholder) cannot be mapped; same answer as missing.
+		if ( ! $chapter || ! ChapterRepository::is_published( $chapter ) ) {
 			return $this->error( 'tq_not_found', __( 'Not found.', 'tangnest-thinking-quest' ), 404 );
 		}
 

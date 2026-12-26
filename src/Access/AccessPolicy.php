@@ -28,6 +28,13 @@
  *   Everyone else, including an administrator without that capability, gets nothing.
  * - A review always concerns a learner enrolled in that course, and never the reviewer's own work.
  *
+ * Rules added in 0.7.0 (the rules above are unchanged):
+ * - An unpublished chapter (the placeholders for chapters 2 to 6) is closed to everyone,
+ *   administrators included: every request for it is refused.
+ * - The learner's last place (resume position): only the enrolled learner, for their own
+ *   record, on a mapped chapter; never in staff preview.
+ * - Private chapter content (upload, summary, delete): administrators (tq_manage) only.
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -177,6 +184,42 @@ final class AccessPolicy {
 			return self::DENY;
 		}
 		return $this->review_decision( $subject );
+	}
+
+	/**
+	 * 0.7.0: an unpublished chapter is closed to everyone.
+	 *
+	 * @param bool $published The chapter is published.
+	 * @return bool
+	 */
+	public function chapter_open( $published ) {
+		return (bool) $published;
+	}
+
+	/**
+	 * 0.7.0: may the subject save this resume position?
+	 *
+	 * @param Subject $subject  Subject for the chapter's mapped course.
+	 * @param bool    $mapped   The chapter is mapped.
+	 * @param int     $owner_id User id that owns the progress record.
+	 * @param bool    $preview  The subject only previews the chapter (staff preview).
+	 * @return bool
+	 */
+	public function can_save_position( Subject $subject, $mapped, $owner_id, $preview ) {
+		if ( $subject->is_guest() || ! $subject->tutor_available || ! $mapped || $preview ) {
+			return false;
+		}
+		return $subject->is_enrolled && (int) $owner_id === (int) $subject->user_id;
+	}
+
+	/**
+	 * 0.7.0: may the subject upload, see the summary of, or delete private chapter content?
+	 *
+	 * @param Subject $subject Subject.
+	 * @return bool
+	 */
+	public function can_manage_private_content( Subject $subject ) {
+		return ! $subject->is_guest() && $subject->is_admin;
 	}
 
 	/**

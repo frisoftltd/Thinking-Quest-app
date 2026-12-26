@@ -457,7 +457,8 @@
 			var article = el('article', { className: 'tq-a3__art' });
 			this.refs.a3key = key;
 
-			main.appendChild(this.act3Side(key));
+			// 0.7.0: with the learner menu the sidebar becomes a row above the activity.
+			main.appendChild(this.act3Side(key, this.ws ? 'row' : null));
 			if (this.preview) {
 				article.appendChild(el('p', { className: 'tq-a3__preview', role: 'note', text: t.preview }));
 			}
@@ -536,7 +537,12 @@
 
 		/* ---- Sidebar ---- */
 
-		App.prototype.act3Side = function (key) {
+		/**
+		 * The activity list: % and progress bar, short names, real status, ticks and lock reasons.
+		 * mode null: the 0.6.0 sidebar. 'row' (0.7.0): the same parts as one row above the activity,
+		 * headed "Activity N of 3". 'page' (0.7.0): My activities; a click opens the activity.
+		 */
+		App.prototype.act3Side = function (key, mode) {
 			var self = this;
 			var t = this.t;
 			var pct = el('strong', { className: 'tq-a3__pct' });
@@ -555,7 +561,10 @@
 					className: 'tq-a3__side-btn' + (k === key ? ' tq-a3__side-btn--on' : ''),
 					'aria-current': k === key ? 'page' : null,
 					onclick: function () {
-						if (k !== key) {
+						if (mode === 'page') {
+							self.pushed = true;
+							window.location.hash = '#tq-' + k;
+						} else if (k !== key) {
 							self.goTo(k);
 						}
 					}
@@ -563,8 +572,12 @@
 				self.refs.a3side.rows[k] = { badge: badge, name: name, status: status, n: i + 1 };
 				list.appendChild(button);
 			});
-			var side = el('nav', { className: 'tq-a3__side', 'aria-label': txt(t, 'sideTitle', 'Activities') }, [
-				el('div', { className: 'tq-a3__row' }, [el('b', { text: txt(t, 'sideTitle', 'Activities') }), pct]),
+			var heading = txt(t, 'sideTitle', 'Activities');
+			if (mode === 'row' && KEYS.indexOf(key) !== -1) {
+				heading = fmt((t.ws && t.ws.activityOf) || 'Activity %1$s of %2$s', KEYS.indexOf(key) + 1, KEYS.length);
+			}
+			var side = el('nav', { className: 'tq-a3__side' + (mode ? ' tq-a3__side--' + mode : ''), 'aria-label': txt(t, 'sideTitle', 'Activities') }, [
+				el('div', { className: 'tq-a3__row' }, [el('b', { text: heading }), pct]),
 				bar,
 				list
 			]);
