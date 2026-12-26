@@ -1508,6 +1508,23 @@ body.tq-chapter-lesson .tutor-learning-area .tutor-learning-area-container {
 	line-height: 1.5;
 }
 
+/* 0.6.0: an activity that waits for the previous one. */
+.tq-chapter.tq-chapter .tq-row p.tq-row__lock {
+	margin: 0 0 5px;
+	color: #7a4b00;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.5;
+}
+
+.tq-chapter.tq-chapter .tq-row p.tq-row__lock::before {
+	content: "🔒 ";
+}
+
+.tq-chapter.tq-chapter .tq-row p.tq-row__lock[hidden] {
+	display: none;
+}
+
 .tq-chapter .tq-tag {
 	display: inline-flex;
 	padding: 6px 10px;

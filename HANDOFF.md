@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match).
-- Previous: 0.5.0 (Teacher dashboard: review by item, learner feedback box),
+- Released: 0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3).
+- Previous: 0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match),
+  0.5.0 (Teacher dashboard: review by item, learner feedback box),
   0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool),
   0.3.7 (Tool Vault screen an exact copy of V1.5's),
   0.3.6 (real evidence file upload; sticky save bar lined up with the cards, last on the screen),
@@ -15,7 +16,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -28,6 +29,8 @@
   not tested on staging.
 - Phase 3: teacher review (Teacher dashboard, learner feedback box) — released (0.5.0, 0.5.1),
   not tested on staging.
+- Phase 4: activities redesign (V4 layout, content version 3) — released (0.6.0), not tested on
+  staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -561,7 +564,59 @@
   Clicking another item keeps the current filter (decision B).
 - Review rules, REST routes and the database are unchanged.
 
+### Activities redesign (0.6.0)
+
+- Reference: the Castle Crasher V4 walkthrough (kept outside the repository, never copied).
+  Learner layout, look and wording follow it; its model answers and teacher-only notes are not in
+  the repository, the zip or anything sent to a browser (`ContentV3Test` checks every repository
+  text file against stored hashes only).
+- Content version 3 (`content/chapter-01/v3.php`): Activity 1 Drive forward and reverse (drive
+  shape), Activity 2 Turn left and right (three predictions, three tests, compare; turns shape),
+  Activity 3 Drive, turn and drive again (7 x 7 grid prediction, bring the robot home; grid
+  shape). Each has Predict, Test my prediction, Check my understanding, a Practice here box that
+  saves nothing, and optional evidence (images incl. WebP, or a VEXcode VR project).
+- Screen: `assets/src/learner/activity3.js` with `work.js` (autosave, conflicts, preview,
+  edit confirmation, protected files unchanged). Tabs with arrow keys / Home / End and one tab
+  stop; 17px text, 44px targets, visible focus; sidebar with real statuses, 9-point progress and
+  locks. Submit checks every required answer first and opens the step that is missing; the server
+  checks again (`ActivityV3Validator`, 422 names the field). Block rows: one line when the column
+  is wide, otherwise the block name on its own line; every dropdown option fits.
+- Versions (`ActivityVersion::effective`): a new item uses version 3; an item with work keeps the
+  version it was pinned to; an item moves from version 3 back to version 2 only when its draft
+  exists, is not empty and has no `"format": 3`. An item with no draft (for example one already
+  submitted) never moves. Old submissions always show with their own version.
+- Locks: Activity 2 opens when Activity 1 is submitted, revise requested or verified, Activity 3
+  likewise after Activity 2 (409 `tq_activity_locked`). An activity that already has work stays
+  open, also after a withdraw of the previous one.
+- Teacher: cards show version 2 and version 3 answers (route drawn for version 3), titles from
+  version 3. Phone item picker (`#tq-rev-item`): short options ("Activity 2 · 3 waiting",
+  "Stage 3 · 2 waiting"); the chosen item's full title and waiting / verified / not started counts
+  are written under it (wrapping text, `aria-describedby`), updated after every review.
+- Settings (staging test tools): "Delete activity work" for one learner (exact counts, files
+  removed from disk, audit log with counts only, no learner text); the test submit tool writes the
+  version each item uses.
+- Migration 11 (schema 11): `tq_items.content_version_id` (0 = not pinned),
+  `tq_chapters.activity_version_id`; started activity items are pinned to version 2 first, then
+  content version 3 is imported and published as the activity version. `published_version_id`
+  stays at version 2 (Final Project and Tool Vault).
+
 ## Tests run
+
+- 0.6.0, outside the repo unless named: `php -l` on all 71 PHP files, `node --check` on all 12
+  JS files. Unit tests (in the repo): 18 suites, 1120 checks, all pass (new: `ContentV3Test` 86,
+  `ActivityVersionTest` 75, `ActivityV3ValidatorTest` 100, `activity3.test.js` 73). REST flow on a
+  throwaway local MariaDB: 0.6.0 flow 145 of 145 (backfill and pins, versions incl. no draft /
+  empty draft / submitted / revise requested / verified, locks incl. withdraw, every missing field,
+  cross-shape refusal, teacher cards in both shapes, WebP, upload lock, delete tool guards and
+  exact counts); 0.5.x flow at schema 10 on 0.6.0 code 193 of 193. Rollback: 0.5.1 code on the
+  schema 11 database 14 of 14, back on 0.6.0 10 of 10. Mutation tests in a scratch copy caught.
+  Headless Edge with a mock API and synthetic learners (390 inside a real 390 px frame): new
+  learner screens 134 of 134 at 1440, 1024 and 390, preview 13, mixed versions 12, teacher 26 /
+  26 / 28; older screens all pass (learner 144, preview 13, not ready 4, project 115 / 7 / 3 / 42,
+  feedback 14 at 1280 and 390, teacher 78 at 1280, 1440 and 390 incl. the comment shown under
+  Verified and picker counts after Verify, Ask to revise and Reopen). The 0.5.0 teacher suite
+  was retired (replaced by the 0.5.1 suite). Paired V4 / new screenshots, 17 states at 1440,
+  1024 and 390, kept outside the repo.
 
 - 0.5.1, outside the repo unless named: `php -l` on all 64 PHP files, `node --check` on all 10
   JS files. Unit tests (in the repo): `review.test.js` 78 (was 30: filter match, guard, focus
@@ -762,6 +817,17 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Activities redesign (0.6.0):
+
+- After the update: `tq_db_version` = 11, Environment shows "database schema 11/11"; learners
+  with started activities keep the old screen for those; a new test learner gets the new screens.
+- As a test learner: all three activities from start to submit, the locks, Practice here, a WebP
+  and a project file as evidence, withdraw and edit, two tabs (conflict), preview as a teacher.
+- As the course instructor: version 2 and version 3 cards side by side; the phone item picker on
+  a real phone; Verify / Ask to revise / Reopen on a version 3 card.
+- A real upload through WordPress (the tests stub `is_uploaded_file`).
+- The delete tool on a staging test learner (never on real learners).
+
 Teacher dashboard fix (0.5.1):
 
 - After the update, as the course instructor on Activity 1 with Waiting selected: Verify one
@@ -947,6 +1013,14 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Activities redesign (0.6.0) known risks:
+
+- Rolling back to 0.5.1 after learners have started the new activities: 0.5.1 shows a version 3
+  draft as an empty form and saving there replaces it (the item moves back to version 2 when
+  0.6.0 returns); 0.5.1's teacher screen shows version 3 submissions with empty answers. Do not
+  roll back once learners have started (RELEASE.md, Rolling back).
+- Evidence shows the file name, not the picture; the longest drive accepted is 2000 mm.
+
 Teacher dashboard fix (0.5.1) known risks:
 
 - After cards leave, a page can show fewer than 20 cards until the teacher changes page or
@@ -1092,6 +1166,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.6.0 release: on staging, check `tq_db_version` = 11 and run the 0.6.0 NOT RUN list
+with test accounts (synthetic email addresses), then the 0.5.1 and 0.5.0 lists. Do not roll back
+to 0.5.1 once test learners have started the new activities.
 
 After the 0.5.1 release: on staging, check `tq_db_version` = 10 and run the 0.5.1 NOT RUN list
 (it covers the staging bug), then the rest of the 0.5.0 list, with test accounts (an

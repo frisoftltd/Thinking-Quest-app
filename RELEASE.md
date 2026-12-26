@@ -70,6 +70,7 @@ Never commit or release HTML lesson files, exam answers, passwords, `.env` files
 | 0.4.0   | 2026-12-24 | Final Project (Castle Explorer): home card (locked / unlocked), project screen with the 7 stage cards and progress panel, and the seven V1.5 stage screens: text stages, stage 2 evidence file, stage 3 route planner with the castle map, stage 4 algorithm builder, stage 5 experiments with an optional file each, stage 6 required final project file (.vrblocks / .vrpython). Drafts always save; submitting needs all 3 activities verified, checked on the server. Staging-only Settings test tool marks a learner's activities verified or back (audited). Migration 9 (schema 9): Chapter 1 content version 2, tables `tq_item_files` and `tq_submission_files`. |
 | 0.5.0   | 2026-12-24 | Phase 3 Teacher dashboard: the course instructor (and administrators with private access, logged) reviews by item: item list with waiting / verified / not started counts, every enrolled learner's card (answers, route, stage work, evidence files, history), filters, name search, oldest waiting first, 20 per page; Verify (comment optional), Ask to revise (comment required), Reopen for revision (comment required, audited); per-learner view. Learners see the V1.5 feedback box with the teacher's comment and earlier comments; Revise unlocks editing, verified activities unlock the project. Staging Test tools: "Submit all activities". Migration 10 (schema 10): table `tq_reviews` (append-only history). |
 | 0.5.1   | 2026-12-24 | Phase 3 fix: a reviewed card leaves a filter it no longer matches (bug on staging: a verified learner stayed under "Waiting for review (0)"). Counts, item list and tiles update at once; the card shows its confirmation ("… Moved to Verified.") for about 2 seconds (4 for a conflict), then leaves and appears only under its new filter; focus moves at once to the next waiting card (oldest first); "All caught up on this item" with a button for the next item with waiting work (never switches by itself); each fresh open starts on the first item with waiting work, on Waiting; every filter only lists cards with its status (checked in the browser). No database change; review rules and routes unchanged. |
+| 0.6.0   | 2026-12-26 | Activities redesign (Castle Crasher V4 layout): Activity 1 Drive forward and reverse, Activity 2 Turn left and right, Activity 3 Drive, turn and drive again, each in 3 steps (Predict, Test my prediction, Check my understanding) with tabs, Practice here, a sidebar with real statuses, locks (a later activity opens after the previous one is submitted, revise requested or verified; work already started stays open), required answers checked on the server, optional evidence (WebP added). Started work keeps its old version and layout; old submissions always show with their own version. Teacher cards show both versions; the phone item picker shows short options with the full title and counts under it. Settings: delete a learner's activity work (staging test tool, audited, counts only). Migration 11 (schema 11): `tq_items.content_version_id`, `tq_chapters.activity_version_id`, Chapter 1 content version 3. Do not roll back to 0.5.1 once learners have started the new activities (see Rolling back). |
 
 ## Database migrations
 
@@ -136,3 +137,18 @@ screen. Do not lower `tq_db_version` by hand.
 From 0.5.1 back to 0.5.0: install the 0.5.0 zip. 0.5.1 has no migration (schema stays 10) and
 changes no data; reviews, comments and statuses are kept. 0.5.0 brings back the staging bug: a
 reviewed card stays in place under the filter it no longer matches until the list is reloaded.
+
+From 0.6.0 back to 0.5.1: **not advised once learners have started the new activities.** Install
+the 0.5.1 zip only if 0.6.0 must be removed before any learner has opened the redesigned
+activities. Migration 11 (schema 11) added `tq_items.content_version_id`,
+`tq_chapters.activity_version_id` and content version 3 of Chapter 1; they stay in place, unused:
+0.5.1's migrations stop at 10 and `tq_db_version` (11) is already higher, so nothing runs and
+nothing is deleted. `published_version_id` stays at version 2, so 0.5.1 opens normally (checked by
+the rollback test). Two known issues after going back:
+1. 0.5.1's activity screen shows a version 3 draft as an empty version 2 form. If the learner then
+   types and saves there, the version 2 text replaces the version 3 draft, and when 0.6.0 is
+   installed again that item moves back to version 2 (its version 3 draft is lost).
+2. 0.5.1's teacher screen does not show version 3 answers properly: a card submitted with the new
+   activities appears with empty version 2 answers. The submissions themselves are kept and show
+   correctly again under 0.6.0.
+Statuses, reviews, comments and files are kept. Do not lower `tq_db_version` by hand.

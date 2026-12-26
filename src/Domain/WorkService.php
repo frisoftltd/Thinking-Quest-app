@@ -53,6 +53,7 @@ final class WorkService {
 	public function context( $chapter, Subject $subject ) {
 		// 0.3.1: no content and no items until migrations 1-6 have finished.
 		$version = Migrator::work_ready() ? $this->content->published_for( $chapter ) : null;
+		$v3      = $version ? $this->content->activity_version_for( $chapter ) : null; // 0.6.0
 		$mapped  = ChapterRepository::is_mapped( $chapter );
 
 		// Only the enrolled learner gets items, and only their own. Everyone else previews.
@@ -60,17 +61,88 @@ final class WorkService {
 			$keys  = $version ? self::item_keys( $version['content'] ) : array();
 			$items = $keys ? $this->items->ensure( (int) $chapter['tutor_course_id'], $subject->user_id, (int) $chapter['id'], $keys ) : array();
 			return array(
-				'mode'    => self::MODE_LEARNER,
-				'version' => $version,
-				'items'   => $items,
+				'mode'             => self::MODE_LEARNER,
+				'version'          => $version,
+				'activity_version' => $v3,
+				'items'            => $items,
 			);
 		}
 
 		return array(
-			'mode'    => self::MODE_PREVIEW,
-			'version' => $version,
-			'items'   => array(),
+			'mode'             => self::MODE_PREVIEW,
+			'version'          => $version,
+			'activity_version' => $v3,
+			'items'            => array(),
 		);
+	}
+
+	/**
+	 * The content version an item uses (0.6.0). For activities: version 3 or the old version
+	 * by ActivityVersion::effective(); for project stages: the published version.
+	 *
+	 * @param array $chapter Chapter.
+	 * @param array $item    Item.
+	 * @return array{id: int, version: array|null, v3: bool, activity: array|null}
+	 */
+	public function item_version( $chapter, $item ) {
+		$old = $this->content->published_for( $chapter );
+		$out = array(
+			'id'       => $old ? $old['id'] : 0,
+			'version'  => $old,
+			'v3'       => false,
+			'activity' => null,
+		);
+		if ( ! ItemRules::is_activity_key( $item['item_key'] ) ) {
+			return $out;
+		}
+		$new = $this->content->activity_version_for( $chapter );
+		$id  = ActivityVersion::effective( $item, $out['id'], $new ? $new['id'] : 0 );
+		if ( $new && $id === $new['id'] ) {
+			$ver = $new;
+		} elseif ( $id === $out['id'] ) {
+			$ver = $old;
+		} else {
+			$ver = $this->content->version( $chapter, $id );
+			if ( ! $ver ) {
+				$ver = $old;
+				$id  = $out['id'];
+			}
+		}
+		$out['id']       = $id;
+		$out['version']  = $ver;
+		$out['v3']       = ContentRepository::is_v3( $ver );
+		$out['activity'] = ContentRepository::activity( $ver, $item['item_key'] );
+		return $out;
+	}
+
+	/**
+	 * Which activity must be submitted before this item opens (0.6.0); 0 = open. Below schema 11
+	 * nothing is locked.
+	 *
+	 * @param array      $item     Item.
+	 * @param array|null $siblings The learner's items in the chapter, keyed by item_key.
+	 * @return int
+	 */
+	public function locked_by( $item, $siblings = null ) {
+		if ( ! Migrator::activities_v3_ready() || ! ItemRules::is_activity_key( $item['item_key'] ) || ActivityVersion::has_work( $item ) ) {
+			return 0;
+		}
+		if ( null === $siblings ) {
+			$siblings = $this->items->for_learner( $item['course_id'], $item['user_id'], $item['chapter_id'] );
+		}
+		return ActivityVersion::locked_by( $item['item_key'], $siblings );
+	}
+
+	/**
+	 * Item as sent to its owner, with its content version and lock (0.6.0).
+	 *
+	 * @param array      $item     Item.
+	 * @param array      $chapter  Chapter.
+	 * @param array|null $siblings The learner's items in the chapter, when already loaded.
+	 * @return array
+	 */
+	public function describe( $item, $chapter, $siblings = null ) {
+		return self::public_item( $item, $this->item_version( $chapter, $item ), $this->locked_by( $item, $siblings ) );
 	}
 
 	/**
@@ -106,16 +178,28 @@ final class WorkService {
 	/**
 	 * Item as sent to its owner (never to anyone else).
 	 *
-	 * @param array $item Item.
+	 * @param array      $item   Item.
+	 * @param array|null $info   0.6.0: item_version() result (activities).
+	 * @param int        $locked 0.6.0: locked_by() result.
 	 * @return array
 	 */
-	public static function public_item( $item ) {
+	public static function public_item( $item, $info = null, $locked = 0 ) {
 		$file_id = isset( $item['file_id'] ) ? (int) $item['file_id'] : 0;
 		$stage   = ProjectRules::stage( $item['item_key'] );
 		$slots   = $stage && ProjectRules::TOOL_EXPERIMENTS === $stage['tool'] ? FileRepository::slot_meta( (int) $item['id'] ) : array();
 		$saved   = null !== $item['draft'] || $file_id > 0 || $slots; // 0.3.6: an uploaded file counts as saved work.
-		$empty   = $stage ? StageValidator::empty_response( $item['item_key'] ) : ResponseValidator::empty_response();
-		$draft   = null !== $item['draft'] ? $item['draft'] : $empty;
+		$v3      = ! $stage && $info && $info['v3'] && $info['activity'];
+		if ( $stage ) {
+			$empty = StageValidator::empty_response( $item['item_key'] );
+		} elseif ( $v3 ) {
+			$empty = ActivityV3Validator::empty_response( (string) $info['activity']['flow'] );
+		} else {
+			$empty = ResponseValidator::empty_response();
+		}
+		$draft = null !== $item['draft'] ? $item['draft'] : $empty;
+		if ( $v3 && ! ActivityVersion::is_v3_draft( $draft ) ) {
+			$draft = $empty; // An empty old-shape draft: nothing to keep.
+		}
 		$out     = array(
 			'id'            => $item['id'],
 			'key'           => $item['item_key'],
@@ -127,6 +211,11 @@ final class WorkService {
 			'saved_at'      => $saved ? self::iso( $item['updated_at'] ) : null,
 			'file'          => $file_id > 0 ? FileRepository::public_meta( $file_id ) : null,
 		);
+		if ( ! $stage && $info ) {
+			$out['content_version']    = $v3 ? 3 : 2; // Version 1 has the version 2 shape.
+			$out['content_version_id'] = (int) $info['id'];
+			$out['locked']             = (int) $locked;
+		}
 		if ( $stage && ProjectRules::TOOL_EXPERIMENTS === $stage['tool'] ) {
 			$out['files'] = (object) $slots; // 0.4.0: experiment files, slot => file (a JSON object).
 		}

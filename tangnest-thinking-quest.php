@@ -3,7 +3,7 @@
  * Plugin Name:       Tangnest Thinking Quest
  * Plugin URI:        https://github.com/frisoftltd/Thinking-Quest-app
  * Description:       Thinking Quest learning activities for Tutor LMS.
- * Version:           0.5.1
+ * Version:           0.6.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Tangnest
@@ -19,7 +19,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'TQ_VERSION', '0.5.1' );
+define( 'TQ_VERSION', '0.6.0' );
 define( 'TQ_GITHUB_REPO', 'frisoftltd/Thinking-Quest-app' );
 define( 'TQ_PLUGIN_FILE', __FILE__ );
 define( 'TQ_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );

@@ -55,10 +55,14 @@ final class FileRules {
 			'kind' => self::KIND_IMAGE,
 			'mime' => 'image/jpeg',
 		),
+		'webp'     => array( // 0.6.0
+			'kind' => self::KIND_IMAGE,
+			'mime' => 'image/webp',
+		),
 	);
 
 	/** The file picker's accept list. */
-	const ACCEPT = '.vrblocks,.vrpython,.png,.jpg,.jpeg,.txt';
+	const ACCEPT = '.vrblocks,.vrpython,.png,.jpg,.jpeg,.webp,.txt';
 
 	/**
 	 * Cleans an uploaded file name and finds its type.
@@ -165,6 +169,9 @@ final class FileRules {
 		}
 		if ( 'png' === $ext ) {
 			return 0 === strncmp( $content, "\x89PNG\r\n\x1A\n", 8 );
+		}
+		if ( 'webp' === $ext ) {
+			return strlen( $content ) >= 12 && 0 === strncmp( $content, 'RIFF', 4 ) && 'WEBP' === substr( $content, 8, 4 ); // 0.6.0
 		}
 		return 0 === strncmp( $content, "\xFF\xD8\xFF", 3 ); // jpg, jpeg.
 	}

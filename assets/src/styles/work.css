@@ -1195,7 +1195,8 @@
 	scroll-padding-bottom: calc(var(--tq-savebar-h, 0px) + 12px);
 }
 
-.tq-work.tq-work--activity .tq-work__filebox {
+.tq-work.tq-work--activity .tq-work__filebox,
+.tq-work.tq-work--act3 .tq-work__filebox {
 	display: grid;
 	gap: 8px;
 	margin-top: 14px;
@@ -1205,18 +1206,25 @@
 	background: #f1fbfb;
 }
 
-.tq-work.tq-work--activity .tq-work__filehead {
+.tq-work.tq-work--activity .tq-work__filehead,
+.tq-work.tq-work--act3 .tq-work__filehead {
 	color: var(--tq-navy);
 	font-weight: 800;
 }
 
-.tq-work.tq-work--activity .tq-work__preview--file {
+.tq-work.tq-work--activity .tq-work__preview--file,
+.tq-work.tq-work--act3 .tq-work__preview--file {
 	margin: 0;
 	padding: 10px 14px;
 	font-size: 14px;
 }
 
-.tq-work.tq-work--activity .tq-work__file {
+.tq-work.tq-work--act3 .tq-work__preview--file {
+	font-size: 17px;
+}
+
+.tq-work.tq-work--activity .tq-work__file,
+.tq-work.tq-work--act3 .tq-work__file {
 	display: block;
 	width: 100%;
 	max-width: 100%;
@@ -1233,7 +1241,8 @@
 	line-height: 44px;
 }
 
-.tq-work.tq-work--activity .tq-work__file::file-selector-button {
+.tq-work.tq-work--activity .tq-work__file::file-selector-button,
+.tq-work.tq-work--act3 .tq-work__file::file-selector-button {
 	min-height: 44px;
 	margin-right: 12px;
 	padding: 9px 14px;
@@ -1247,15 +1256,18 @@
 	cursor: pointer;
 }
 
-.tq-work.tq-work--activity .tq-work__file:disabled {
+.tq-work.tq-work--activity .tq-work__file:disabled,
+.tq-work.tq-work--act3 .tq-work__file:disabled {
 	opacity: 0.55;
 }
 
-.tq-work.tq-work--activity .tq-work__file:disabled::file-selector-button {
+.tq-work.tq-work--activity .tq-work__file:disabled::file-selector-button,
+.tq-work.tq-work--act3 .tq-work__file:disabled::file-selector-button {
 	cursor: not-allowed;
 }
 
-.tq-work.tq-work--activity .tq-work__filestate {
+.tq-work.tq-work--activity .tq-work__filestate,
+.tq-work.tq-work--act3 .tq-work__filestate {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -1263,12 +1275,14 @@
 	min-width: 0;
 }
 
-.tq-work.tq-work--activity .tq-work__filenote {
+.tq-work.tq-work--activity .tq-work__filenote,
+.tq-work.tq-work--act3 .tq-work__filenote {
 	color: #567084;
 	font-size: 13px;
 }
 
-.tq-work.tq-work--activity .tq-work__filename {
+.tq-work.tq-work--activity .tq-work__filename,
+.tq-work.tq-work--act3 .tq-work__filename {
 	display: inline-flex;
 	align-items: center;
 	max-width: 100%;
@@ -1288,18 +1302,21 @@
 	cursor: pointer;
 }
 
-.tq-work.tq-work--activity .tq-work__filename:hover {
+.tq-work.tq-work--activity .tq-work__filename:hover,
+.tq-work.tq-work--act3 .tq-work__filename:hover {
 	background: #f0fcfc;
 }
 
-.tq-work.tq-work--activity .tq-work__filetext {
+.tq-work.tq-work--activity .tq-work__filetext,
+.tq-work.tq-work--act3 .tq-work__filetext {
 	min-width: 0;
 	overflow-wrap: anywhere;
 	text-decoration: underline;
 	text-underline-offset: 3px;
 }
 
-.tq-work.tq-work--activity .tq-work__filesize {
+.tq-work.tq-work--activity .tq-work__filesize,
+.tq-work.tq-work--act3 .tq-work__filesize {
 	flex: none;
 	color: #567084;
 	font-weight: 400;
@@ -2252,8 +2269,23 @@
 }
 
 /* The phone item picker replaces the list. */
-.tq-work.tq-work--teacher .tq-rev__select-wrap {
+.tq-work.tq-work--teacher .tq-rev__select-wrap,
+.tq-work.tq-work--teacher .tq-rev__select-info {
 	display: none;
+}
+
+/* 0.6.0: under the phone picker, the chosen item's full title and counts as wrapping text. */
+.tq-work.tq-work--teacher .tq-rev__select-info {
+	margin: 8px 0 0;
+	color: #20364f;
+	font-size: 17px;
+	line-height: 1.45;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-rev__select-title,
+.tq-work.tq-work--teacher .tq-rev__select-counts {
+	display: block;
 }
 
 .tq-work.tq-work--teacher .tq-rev__label {
@@ -2843,7 +2875,8 @@
 		display: none;
 	}
 
-	.tq-work.tq-work--teacher .tq-rev__select-wrap {
+	.tq-work.tq-work--teacher .tq-rev__select-wrap,
+	.tq-work.tq-work--teacher .tq-rev__select-info {
 		display: block;
 	}
 }
@@ -2898,4 +2931,1026 @@
 	.tq-work.tq-work--teacher .tq-rev__actions .tq-work__btn {
 		flex: 1 1 140px;
 	}
+}
+
+/* ======================================================================
+ * 0.6.0: redesigned activity screens (content version 3), V4 layout.
+ * Everything is scoped to .tq-work--act3. Text 17px, targets at least 44px, and choices
+ * never shown by colour only (a pressed choice also gets a ✓ and a thicker border).
+ * ====================================================================== */
+
+.tq-work.tq-work--act3 {
+	background: #f4f8fb;
+	color: #142646;
+}
+
+.tq-work--act3 .tq-work__inner.tq-a3__inner {
+	max-width: 1230px;
+	padding: 30px 24px 40px;
+}
+
+.tq-work--act3 .tq-a3__main {
+	display: flex;
+	align-items: flex-start;
+	gap: 26px;
+}
+
+.tq-work--act3 .tq-a3__side,
+.tq-work--act3 .tq-a3__card,
+.tq-work--act3 .tq-a3__demo {
+	background: #fff;
+	border: 1px solid #d9e3eb;
+	border-radius: 18px;
+	box-shadow: 0 4px 14px rgba(19, 34, 65, 0.02);
+}
+
+.tq-work--act3 .tq-a3__side {
+	position: sticky;
+	top: 18px;
+	flex: none;
+	width: 237px;
+	padding: 16px;
+}
+
+.tq-work--act3 .tq-a3__art {
+	flex: 1;
+	min-width: 0;
+}
+
+.tq-work--act3 .tq-a3__card,
+.tq-work--act3 .tq-a3__demo {
+	margin: 0 0 16px;
+	padding: 22px;
+}
+
+.tq-work--act3 .tq-a3__card:focus {
+	outline: none;
+}
+
+.tq-work.tq-work--act3 .tq-a3__h1 {
+	margin: 0 0 10px;
+	color: #142646;
+	font-size: clamp(26px, 3vw, 36px);
+	font-weight: 750;
+	letter-spacing: -1.2px;
+	line-height: 1.18;
+}
+
+.tq-work.tq-work--act3 .tq-a3__h2 {
+	margin: 0 0 10px;
+	font-size: 22px;
+	font-weight: 750;
+	letter-spacing: -0.45px;
+	line-height: 1.3;
+}
+
+.tq-work.tq-work--act3 .tq-a3__h3 {
+	margin: 0 0 10px;
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.tq-work.tq-work--act3 .tq-a3__h3--gap {
+	margin-top: 15px;
+}
+
+.tq-work.tq-work--act3 p {
+	margin: 0 0 10px;
+}
+
+.tq-work--act3 .tq-a3__goal,
+.tq-work--act3 .tq-a3__intro,
+.tq-work--act3 .tq-a3__soft,
+.tq-work--act3 .tq-a3__art small,
+.tq-work--act3 .tq-a3__demo p {
+	color: #50637b;
+}
+
+.tq-work--act3 .tq-a3__art small {
+	display: block;
+	font-size: 15px;
+}
+
+.tq-work.tq-work--act3 .tq-a3__eyebrow {
+	display: block;
+	margin: 0 0 8px;
+	color: #006d70;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 1.4px;
+	text-transform: uppercase;
+}
+
+.tq-work--act3 .tq-a3__row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 9px;
+}
+
+.tq-work--act3 .tq-a3__pct {
+	margin-left: auto;
+	color: #006d70;
+}
+
+.tq-work--act3 .tq-a3__progress {
+	display: block;
+	width: 100%;
+	height: 8px;
+	margin: 10px 0 16px;
+	accent-color: teal;
+}
+
+/* Buttons. */
+.tq-work--act3 .tq-a3__btn,
+.tq-work--act3 .tq-a3__opt,
+.tq-work--act3 .tq-a3__tab,
+.tq-work--act3 .tq-a3__side-btn,
+.tq-work--act3 .tq-a3__mini {
+	min-height: 44px;
+	margin: 0;
+	padding: 10px 13px;
+	border: 1px solid #c6d4e0;
+	border-radius: 9px;
+	background: #fff;
+	color: #142646;
+	font: inherit;
+	font-size: 16px;
+	font-weight: 650;
+	line-height: 1.3;
+	text-decoration: none;
+	text-transform: none;
+	letter-spacing: normal;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.tq-work--act3 a.tq-a3__btn {
+	display: inline-flex;
+	align-items: center;
+}
+
+.tq-work--act3 .tq-a3__btn:hover,
+.tq-work--act3 .tq-a3__opt:hover,
+.tq-work--act3 .tq-a3__tab:hover,
+.tq-work--act3 .tq-a3__mini:hover {
+	border-color: #00868c;
+	background: #e1f9f9;
+	color: #132241;
+}
+
+.tq-work--act3 button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+
+.tq-work--act3 .tq-a3__btn:focus-visible,
+.tq-work--act3 .tq-a3__opt:focus-visible,
+.tq-work--act3 .tq-a3__tab:focus-visible,
+.tq-work--act3 .tq-a3__side-btn:focus-visible,
+.tq-work--act3 .tq-a3__mini:focus-visible,
+.tq-work--act3 .tq-a3__cell:focus-visible,
+.tq-work--act3 .tq-a3__link:focus-visible,
+.tq-work--act3 .tq-a3__select:focus-visible,
+.tq-work--act3 .tq-a3__text:focus-visible,
+.tq-work--act3 .tq-a3__num:focus-visible,
+.tq-work--act3 summary:focus-visible,
+.tq-work--act3 .tq-a3__h1:focus-visible,
+.tq-work--act3 .tq-a3__h2:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: 2px;
+}
+
+.tq-work--act3 .tq-a3__btn--go {
+	border-color: #06c6ca;
+	background: #06d5d9;
+	color: #102442;
+}
+
+.tq-work--act3 .tq-a3__btn--dark {
+	border-color: #132241;
+	background: #132241;
+	color: #fff;
+}
+
+.tq-work--act3 .tq-a3__btn--dark:hover {
+	color: #132241;
+}
+
+.tq-work--act3 .tq-a3__link {
+	min-height: 44px;
+	padding: 5px;
+	border: none;
+	background: transparent;
+	color: #006971;
+	font: inherit;
+	font-weight: 650;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.tq-work--act3 .tq-a3__end {
+	margin-left: auto;
+}
+
+/* Sidebar. */
+.tq-work--act3 .tq-a3__side-btn {
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	width: 100%;
+	margin: 6px 0;
+	padding: 12px 7px;
+	border-color: transparent;
+	text-align: left;
+}
+
+.tq-work--act3 .tq-a3__side-btn:hover {
+	border-color: #00868c;
+	background: #e1f9f9;
+}
+
+.tq-work--act3 .tq-a3__side-btn--on,
+.tq-work--act3 .tq-a3__side-btn--on:hover {
+	border-color: #132241;
+	background: #132241;
+	color: #fff;
+}
+
+.tq-work--act3 .tq-a3__side-text {
+	display: block;
+	min-width: 0;
+}
+
+.tq-work--act3 .tq-a3__side-status {
+	display: block;
+	color: #50637b;
+	font-size: 14px;
+	font-weight: 450;
+}
+
+.tq-work--act3 .tq-a3__side-btn--on .tq-a3__side-status {
+	color: #bdebee;
+}
+
+.tq-work--act3 .tq-a3__badge {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 29px;
+	height: 29px;
+	border-radius: 50%;
+	background: #e7eef8;
+	color: #153762;
+	font-style: normal;
+}
+
+.tq-work--act3 .tq-a3__side-btn--on .tq-a3__badge {
+	background: #06d5d9;
+	color: #102442;
+}
+
+/* Hero. */
+.tq-work--act3 .tq-a3__hero {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 6px;
+}
+
+.tq-work--act3 .tq-a3__art-svg {
+	flex: none;
+	width: 185px;
+}
+
+.tq-work--act3 .tq-a3__preview,
+.tq-work--act3 .tq-a3__notice {
+	padding: 10px 14px;
+	border-radius: 10px;
+	background: #fff4d6;
+	color: #5a4400;
+	font-weight: 650;
+}
+
+.tq-work--act3 .tq-a3__banners {
+	margin: 0 0 16px;
+}
+
+.tq-work--act3 .tq-a3__feedback {
+	margin: 0 0 12px;
+	padding: 15px;
+	border-left: 4px solid #00aeb4;
+	border-radius: 10px;
+	background: #e5f7f7;
+}
+
+.tq-work--act3 .tq-a3__feedback--revision {
+	border-left-color: #c98a00;
+	background: #fff6e0;
+}
+
+.tq-work.tq-work--act3 .tq-a3__feedback-title {
+	margin: 0 0 6px;
+	font-size: 18px;
+	font-weight: 750;
+}
+
+.tq-work--act3 .tq-a3__unsaved .tq-a3__text {
+	min-height: 120px;
+}
+
+/* Practice here. */
+.tq-work--act3 .tq-a3__demo summary {
+	min-height: 44px;
+	padding: 10px 0;
+	color: #006c70;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.tq-work--act3 .tq-a3__demo-svg {
+	display: block;
+	width: 310px;
+	max-width: 100%;
+	margin: 10px auto;
+}
+
+.tq-work--act3 .tq-a3__bot {
+	transition: transform 0.5s;
+}
+
+.tq-work--act3 .tq-a3__needle {
+	transition: transform 0.5s;
+}
+
+.tq-work--act3 .tq-a3__compass {
+	max-width: 100%;
+}
+
+.tq-work--act3 .tq-a3__center {
+	text-align: center;
+}
+
+.tq-work--act3 .tq-a3__now {
+	color: #006d70;
+}
+
+/* Tabs. */
+.tq-work--act3 .tq-a3__tabs {
+	display: flex;
+	gap: 7px;
+	margin: 0 0 14px;
+}
+
+.tq-work--act3 .tq-a3__tab {
+	flex: 1;
+	padding: 11px 4px;
+}
+
+.tq-work--act3 .tq-a3__tab--on,
+.tq-work--act3 .tq-a3__tab--on:hover {
+	border-color: #132241;
+	background: #132241;
+	color: #fff;
+}
+
+.tq-work--act3 .tq-a3__tabs--sub .tq-a3__tab {
+	font-size: 15px;
+}
+
+/* Step card. */
+.tq-work--act3 .tq-a3__fieldset {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.tq-work--act3 .tq-a3__split {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
+	gap: 24px;
+}
+
+.tq-work--act3 .tq-a3__code {
+	align-self: start;
+	padding: 16px;
+	border-radius: 13px;
+	background: #f2f6fc;
+}
+
+.tq-work--act3 .tq-a3__blocks {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-work--act3 .tq-a3__block {
+	margin: 6px 0;
+	padding: 9px;
+	border: 1px solid #b5d5f9;
+	border-radius: 8px;
+	background: #d7eaff;
+	color: #164783;
+	font-size: 15px;
+	font-weight: 650;
+}
+
+.tq-work--act3 .tq-a3__block--turn {
+	border-color: #a5e5d5;
+	background: #d6f6ec;
+	color: #026653;
+}
+
+.tq-work--act3 .tq-a3__box {
+	margin: 12px 0;
+	padding: 15px;
+	border-left: 4px solid #00aeb4;
+	border-radius: 10px;
+	background: #e5f7f7;
+}
+
+.tq-work--act3 .tq-a3__box--sent {
+	margin-top: 0;
+}
+
+.tq-work--act3 .tq-a3__turnbox {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-evenly;
+	gap: 9px;
+	text-align: center;
+}
+
+.tq-work--act3 .tq-a3__big {
+	font-size: 22px;
+}
+
+.tq-work--act3 .tq-a3__field {
+	margin: 0;
+}
+
+.tq-work.tq-work--act3 .tq-a3__label,
+.tq-work.tq-work--act3 .tq-a3__tick {
+	display: block;
+	margin: 13px 0 5px;
+	font-weight: 650;
+}
+
+.tq-work--act3 .tq-a3__tick {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 44px;
+	cursor: pointer;
+}
+
+.tq-work--act3 .tq-a3__check {
+	flex: none;
+	width: 24px;
+	height: 24px;
+	margin: 0;
+	accent-color: #0b6f7c;
+}
+
+.tq-work--act3 .tq-a3__select,
+.tq-work--act3 .tq-a3__text,
+.tq-work--act3 .tq-a3__num {
+	min-height: 44px;
+	max-width: 100%;
+	padding: 10px 13px;
+	border: 1px solid #c6d4e0;
+	border-radius: 9px;
+	background: #fff;
+	color: #142646;
+	font: inherit;
+	font-size: 17px;
+	font-weight: 400;
+}
+
+.tq-work--act3 .tq-a3__select,
+.tq-work--act3 .tq-a3__text {
+	display: block;
+	width: 100%;
+	margin: 5px 0 10px;
+}
+
+.tq-work--act3 .tq-a3__text {
+	min-height: 96px;
+	resize: vertical;
+}
+
+.tq-work--act3 .tq-a3__text--readonly {
+	background: #f3f7fb;
+}
+
+.tq-work--act3 .tq-a3__choice {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 7px;
+	margin: 0 0 6px;
+}
+
+.tq-work--act3 .tq-a3__opt {
+	padding: 10px 5px;
+	font-size: 17px; /* Answer choices are reading text (17px). */
+}
+
+.tq-work--act3 .tq-a3__opt[aria-pressed="true"],
+.tq-work--act3 .tq-a3__opt[aria-pressed="true"]:hover {
+	border: 2px solid #039d9d;
+	background: #d6f9f6;
+	color: #005e61;
+}
+
+.tq-work--act3 .tq-a3__opt[aria-pressed="true"]::before {
+	content: "✓ ";
+}
+
+.tq-work--act3 .tq-a3__q {
+	display: block;
+	margin: 8px 0;
+}
+
+.tq-work--act3 .tq-a3__foot {
+	margin-top: 18px;
+	padding-top: 16px;
+	border-top: 1px solid #dce4ec;
+}
+
+.tq-work--act3 .tq-a3__foot-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 9px;
+}
+
+.tq-work--act3 .tq-a3__save {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 9px;
+	margin-top: 10px;
+}
+
+.tq-work.tq-work--act3 .tq-a3__status {
+	margin: 0;
+	color: #50637b;
+	font-size: 15px;
+}
+
+.tq-work--act3 .tq-a3__count {
+	margin-top: 10px;
+}
+
+.tq-work--act3 .tq-a3__steps {
+	margin: 0 0 10px;
+	padding-left: 22px;
+	list-style: decimal;
+}
+
+.tq-work.tq-work--act3 .tq-a3__steps li {
+	margin: 0 0 4px;
+}
+
+.tq-work--act3 .tq-a3__note {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 9px;
+	margin: 7px 0;
+	padding: 11px;
+	border-radius: 9px;
+	background: #f3f7fb;
+	overflow-wrap: anywhere;
+}
+
+.tq-work--act3 .tq-a3__links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 9px;
+}
+
+/* Grid (Activity 3). */
+.tq-work--act3 .tq-a3__gridwrap {
+	margin: 0 0 10px;
+}
+
+.tq-work--act3 .tq-a3__grid {
+	display: grid;
+	max-width: 318px;
+	margin: 8px auto;
+	border: 1px solid #a6c0d4;
+}
+
+.tq-work--act3 .tq-a3__cell {
+	min-width: 44px;
+	min-height: 44px;
+	aspect-ratio: 1;
+	margin: 0;
+	padding: 0;
+	border: 1px solid #dae7ee;
+	border-radius: 0;
+	background: #f5faff;
+	color: #16264a;
+	font: inherit;
+	font-size: 12px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.tq-work--act3 .tq-a3__cell:hover,
+.tq-work--act3 .tq-a3__cell--pick {
+	background: #fee097;
+}
+
+.tq-work--act3 .tq-a3__cell--pick {
+	border: 2px solid #16264a;
+	font-size: 18px;
+}
+
+.tq-work--act3 .tq-a3__cell--start {
+	background: #b7efec;
+}
+
+.tq-work--act3 .tq-a3__gridwrap small {
+	text-align: center;
+}
+
+.tq-work--act3 .tq-a3__readout {
+	margin: 8px 0;
+	font-size: 17px;
+	text-align: center;
+}
+
+/* Block rows. */
+/* Block rows (0.6.0). One line when the column is wide enough; otherwise the block name gets the
+ * whole first line and the number, unit and buttons sit on a second line. The select is never narrower
+ * than the longest block name ("Drive forward"). The rows box is its own size container. */
+.tq-work--act3 .tq-a3__rows {
+	margin: 8px 0;
+	container: tq-a3rows / inline-size;
+}
+
+.tq-work--act3 .tq-a3__line {
+	display: grid;
+	grid-template-columns: 26px minmax(10em, 1fr) 6em 2em 44px 44px;
+	grid-template-areas: "n sel num unit up rm";
+	align-items: center;
+	gap: 5px;
+	margin: 7px 0 0;
+}
+
+.tq-work--act3 .tq-a3__line:not(:has(.tq-a3__mini)) {
+	grid-template-columns: 26px minmax(10em, 1fr) 6em 2em;
+	grid-template-areas: "n sel num unit";
+}
+
+.tq-work--act3 .tq-a3__line > .tq-a3__n { grid-area: n; }
+.tq-work--act3 .tq-a3__line > .tq-a3__select { grid-area: sel; }
+.tq-work--act3 .tq-a3__line > .tq-a3__num { grid-area: num; }
+.tq-work--act3 .tq-a3__line > .tq-a3__unit { grid-area: unit; }
+.tq-work--act3 .tq-a3__line > button:nth-of-type(1) { grid-area: up; }
+.tq-work--act3 .tq-a3__line > button:nth-of-type(2) { grid-area: rm; }
+
+.tq-work--act3 .tq-a3__line .tq-a3__select {
+	width: 100%;
+	min-width: 10em;
+	margin: 0;
+	padding: 9px 3px;
+}
+
+.tq-work--act3 .tq-a3__num {
+	width: 100%;
+	min-width: 0;
+	padding: 9px 5px;
+}
+
+.tq-work--act3 .tq-a3__mini {
+	min-width: 44px;
+	padding: 9px 5px;
+}
+
+@container tq-a3rows (max-width: 450px) {
+	.tq-work--act3 .tq-a3__line {
+		grid-template-columns: 26px 6em 2em 1fr 44px 44px;
+		grid-template-areas: "n sel sel sel sel sel" ". num unit . up rm";
+	}
+}
+
+@container tq-a3rows (max-width: 340px) {
+	.tq-work--act3 .tq-a3__line:not(:has(.tq-a3__mini)) {
+		grid-template-columns: 26px 6em 2em 1fr;
+		grid-template-areas: "n sel sel sel" ". num unit .";
+	}
+}
+
+.tq-work--act3 .tq-a3__rowmsg {
+	min-height: 0;
+	color: #9a2a00;
+}
+
+.tq-work--act3 .tq-a3__btn--add {
+	margin-top: 8px;
+}
+
+.tq-work--act3 .tq-a3__result {
+	margin-top: 10px;
+}
+
+.tq-work--act3 .tq-a3__route {
+	display: block;
+	width: 250px;
+	max-width: 100%;
+	margin: auto;
+}
+
+.tq-work--act3 .tq-a3__mapsvg {
+	display: block;
+	width: 100%;
+	border-radius: 12px;
+	background: #f5faff;
+}
+
+.tq-work--act3 .tq-a3__legend,
+.tq-work--act3 .tq-a3__checks {
+	display: flex;
+	justify-content: space-around;
+	gap: 5px;
+	margin: 6px 0 10px;
+	font-size: 15px;
+}
+
+.tq-work--act3 .tq-a3__legend-out {
+	color: #195fc1;
+}
+
+.tq-work--act3 .tq-a3__legend-home {
+	color: #a02a73;
+}
+
+.tq-work--act3 .tq-a3__checks {
+	color: #00645e;
+	font-weight: 700;
+}
+
+.tq-work--act3 .tq-a3__home {
+	display: block;
+	color: #006d70;
+	text-align: center;
+}
+
+/* Evidence (optional). */
+.tq-work--act3 .tq-a3__proof {
+	margin: 15px 0;
+	padding: 12px;
+	border-radius: 10px;
+	background: #edf8f9;
+}
+
+.tq-work--act3 .tq-a3__proof summary {
+	min-height: 44px;
+	padding: 10px 0;
+	color: #00656b;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.tq-work--act3 .tq-a3__proof .tq-work__filebox {
+	margin: 0;
+	padding: 0;
+	border: none;
+	background: transparent;
+}
+
+.tq-work--act3 .tq-a3__proof .tq-work__filehead {
+	display: none;
+}
+
+.tq-work--act3 .tq-a3__card--locked .tq-a3__btn {
+	margin-top: 8px;
+}
+
+@container (max-width: 950px) {
+	.tq-work--act3 .tq-work__inner.tq-a3__inner {
+		padding: 15px;
+	}
+
+	.tq-work--act3 .tq-a3__main {
+		display: block;
+	}
+
+	.tq-work--act3 .tq-a3__side {
+		position: static;
+		width: auto;
+		margin-bottom: 16px;
+		padding: 10px;
+	}
+
+	.tq-work--act3 .tq-a3__list {
+		display: flex;
+		gap: 3px;
+	}
+
+	.tq-work--act3 .tq-a3__side-btn {
+		display: block;
+		flex: 1;
+		margin: 0;
+		padding: 8px 3px;
+		font-size: 15px;
+		text-align: center;
+	}
+
+	.tq-work--act3 .tq-a3__badge {
+		display: none;
+	}
+
+	.tq-work--act3 .tq-a3__progress {
+		margin: 5px 0;
+	}
+
+	.tq-work--act3 .tq-a3__side-status {
+		font-size: 13px;
+	}
+
+	.tq-work--act3 .tq-a3__art-svg {
+		width: 128px;
+	}
+}
+
+@container (max-width: 670px) {
+	.tq-work--act3 .tq-a3__split {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 14px;
+	}
+
+	.tq-work--act3 .tq-a3__card,
+	.tq-work--act3 .tq-a3__demo {
+		padding: 15px;
+	}
+
+	.tq-work--act3 .tq-a3__art-svg {
+		display: none;
+	}
+
+	.tq-work--act3 .tq-a3__tab {
+		font-size: 14px;
+	}
+
+	.tq-work.tq-work--act3 .tq-a3__h2 {
+		font-size: 20px;
+	}
+}
+
+@container (max-width: 470px) {
+	.tq-work--act3 .tq-a3__tabs {
+		display: grid;
+		grid-template-columns: 0.8fr 1fr 1.3fr;
+		gap: 4px;
+	}
+
+	.tq-work--act3 .tq-a3__tabs--sub {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.tq-work--act3 .tq-a3__tab {
+		padding: 8px 2px;
+		overflow-wrap: anywhere;
+	}
+}
+
+@container (max-width: 430px) {
+	.tq-work--act3 .tq-a3__tab {
+		font-size: 13px;
+	}
+}
+
+/* 0.6.0: a version 3 submission on the teacher's card. */
+.tq-work--teacher .tq-rev__a3 .tq-rev__step {
+	margin: 16px 0 6px;
+	padding-top: 10px;
+	border-top: 1px solid #dce4ec;
+	color: #006d70;
+	font-size: 13px;
+	font-weight: 800;
+	letter-spacing: 1px;
+	text-transform: uppercase;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-rev__step:first-child {
+	margin-top: 4px;
+	padding-top: 0;
+	border-top: none;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__code {
+	margin: 6px 0;
+	padding: 12px;
+	border-radius: 12px;
+	background: #f2f6fc;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__blocks {
+	margin: 4px 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__block {
+	margin: 5px 0;
+	padding: 7px 9px;
+	border: 1px solid #b5d5f9;
+	border-radius: 8px;
+	background: #d7eaff;
+	color: #164783;
+	font-size: 15px;
+	font-weight: 650;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__block--turn {
+	border-color: #a5e5d5;
+	background: #d6f6ec;
+	color: #026653;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__note {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 9px;
+	margin: 7px 0 0;
+	padding: 9px 11px;
+	border-radius: 9px;
+	background: #f3f7fb;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-rev__kv {
+	margin: 4px 0;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-rev__answer--none {
+	color: #6b7c8f;
+	font-style: italic;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__grid {
+	display: grid;
+	max-width: 230px;
+	margin: 6px 0;
+	border: 1px solid #a6c0d4;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__cell {
+	display: grid;
+	place-items: center;
+	aspect-ratio: 1;
+	border: 1px solid #dae7ee;
+	background: #f5faff;
+	font-size: 10px;
+	font-weight: 650;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__cell--start {
+	background: #b7efec;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__cell--pick {
+	border: 2px solid #16264a;
+	background: #fee097;
+	font-size: 14px;
+}
+
+.tq-work--teacher .tq-rev__a3 .tq-a3__readout {
+	margin: 4px 0;
+	font-size: 15px;
+}
+
+.tq-work--teacher .tq-rev__a3map {
+	max-width: 360px;
+}
+
+.tq-work--teacher .tq-rev__a3map .tq-a3__mapsvg,
+.tq-work--teacher .tq-rev__a3map .tq-a3__route {
+	display: block;
+	width: 100%;
+	max-width: 360px;
+	border-radius: 12px;
+	background: #f5faff;
+}
+
+.tq-work--teacher .tq-rev__a3map .tq-a3__legend,
+.tq-work--teacher .tq-rev__a3map .tq-a3__checks {
+	display: flex;
+	justify-content: space-around;
+	gap: 5px;
+	font-size: 14px;
+}
+
+.tq-work--teacher .tq-rev__a3map .tq-a3__box {
+	padding: 10px;
+	border-left: 4px solid #00aeb4;
+	border-radius: 10px;
+	background: #e5f7f7;
 }

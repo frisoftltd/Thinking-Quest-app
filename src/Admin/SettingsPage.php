@@ -17,6 +17,8 @@ use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Domain\ActivityV3Validator;
+use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\ResponseValidator;
 use Tangnest\ThinkingQuest\Domain\MappingService;
@@ -76,6 +78,7 @@ final class SettingsPage {
 		add_action( 'admin_post_tq_revoke_private', array( $this, 'handle_revoke_private' ) );
 		add_action( 'admin_post_tq_check_files', array( $this, 'handle_check_files' ) );
 		add_action( 'admin_post_tq_test_activities', array( $this, 'handle_test_activities' ) );
+		add_action( 'admin_post_tq_test_delete_activities', array( $this, 'handle_test_delete_activities' ) ); // 0.6.0
 	}
 
 	public function menu() {
@@ -350,6 +353,42 @@ final class SettingsPage {
 			<button type="submit" name="tq_mode" value="reset" class="button button-secondary"><?php esc_html_e( 'Set back to submitted', 'tangnest-thinking-quest' ); ?></button>
 		</form>
 		<?php
+		$this->render_delete_tool();
+	}
+
+	/**
+	 * 0.6.0 staging-only test tool: delete one test learner's activity work in the mapped
+	 * chapter, so the learner starts again on the redesigned activities.
+	 */
+	private function render_delete_tool() {
+		if ( ! Migrator::activities_v3_ready() ) {
+			return;
+		}
+		?>
+		<h3><?php esc_html_e( 'Delete a test learner\'s activity work', 'tangnest-thinking-quest' ); ?></h3>
+		<p class="description"><?php esc_html_e( 'Permanently deletes Activity 1, 2 and 3 of one learner in the mapped chapter: drafts, submissions (withdrawn ones too), teacher reviews and evidence files. Project stages, log entries, Tutor LMS data and other learners are kept. Only for a learner with a completed enrolment who is not an administrator, instructor or Thinking Quest manager. Every use is logged (counts only).', 'tangnest-thinking-quest' ); ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="tq_test_delete_activities">
+			<?php wp_nonce_field( 'tq_test_delete_activities' ); ?>
+			<p>
+				<label>
+					<?php esc_html_e( 'Learner user ID', 'tangnest-thinking-quest' ); ?>
+					<input type="number" name="user_id" min="1" step="1" class="small-text" required>
+				</label>
+				<label>
+					<?php esc_html_e( 'Type the user ID again', 'tangnest-thinking-quest' ); ?>
+					<input type="number" name="user_id_again" min="1" step="1" class="small-text" required>
+				</label>
+			</p>
+			<p>
+				<label>
+					<input type="checkbox" name="tq_confirm" value="1" required>
+					<?php esc_html_e( 'I understand this permanently deletes this learner\'s activity work', 'tangnest-thinking-quest' ); ?>
+				</label>
+			</p>
+			<button type="submit" class="button button-secondary"><?php esc_html_e( 'Delete this learner\'s activity work', 'tangnest-thinking-quest' ); ?></button>
+		</form>
+		<?php
 	}
 
 	private function render_environment() {
@@ -580,18 +619,30 @@ final class SettingsPage {
 	 */
 	private function test_submit_activities( $user_id ) {
 		$validator = new ResponseValidator();
+		$v3check   = new ActivityV3Validator();
 		$content   = new ContentRepository();
 		$done      = 0;
 		foreach ( $this->items->submittable_activities( $user_id ) as $item ) {
-			$check = $validator->validate( null !== $item['draft'] ? $item['draft'] : array(), ResponseValidator::MODE_SUBMIT );
-			$value = $check['valid'] ? $check['value'] : array(
-				'answers'  => array( __( 'Test answer for staging (1).', 'tangnest-thinking-quest' ), __( 'Test answer for staging (2).', 'tangnest-thinking-quest' ) ),
-				'evidence' => __( 'Test evidence for staging.', 'tangnest-thinking-quest' ),
-				'route'    => array(),
-			);
 			$chapter = $this->chapters->find( (int) $item['chapter_id'] );
-			$version = $chapter ? $content->published_for( $chapter ) : null;
-			$result  = $this->items->submit( $item['id'], $user_id, $item['lock_version'], ContentRepository::encode( $value ), 'test-' . wp_generate_uuid4(), $version ? (int) $version['id'] : 0 );
+			$old     = $chapter ? $content->published_for( $chapter ) : null;
+			$new     = $chapter ? $content->activity_version_for( $chapter ) : null;
+			// 0.6.0: the item's own version decides the shape (as the learner's screen does).
+			$id       = ActivityVersion::effective( $item, $old ? $old['id'] : 0, $new ? $new['id'] : 0 );
+			$version  = ( $new && $id === $new['id'] ) ? $new : ( $chapter ? $content->version( $chapter, $id ) : null );
+			$activity = ContentRepository::is_v3( $version ) ? ContentRepository::activity( $version, $item['item_key'] ) : null;
+			if ( $activity ) {
+				$labels = isset( $version['content']['labels'] ) ? $version['content']['labels'] : array();
+				$check  = $v3check->validate( null !== $item['draft'] ? $item['draft'] : array(), $activity, $labels, ActivityV3Validator::MODE_SUBMIT );
+				$value  = $check['valid'] ? $check['value'] : self::test_v3_response( $activity, $labels );
+			} else {
+				$check = $validator->validate( null !== $item['draft'] ? $item['draft'] : array(), ResponseValidator::MODE_SUBMIT );
+				$value = $check['valid'] ? $check['value'] : array(
+					'answers'  => array( __( 'Test answer for staging (1).', 'tangnest-thinking-quest' ), __( 'Test answer for staging (2).', 'tangnest-thinking-quest' ) ),
+					'evidence' => __( 'Test evidence for staging.', 'tangnest-thinking-quest' ),
+					'route'    => array(),
+				);
+			}
+			$result = $this->items->submit( $item['id'], $user_id, $item['lock_version'], ContentRepository::encode( $value ), 'test-' . wp_generate_uuid4(), (int) $id, array(), Migrator::activities_v3_ready() );
 			if ( ItemRepository::SUBMIT_OK === $result ) {
 				$done++;
 			}
@@ -607,6 +658,115 @@ final class SettingsPage {
 				_n( '%1$d activity submitted for user #%2$d.', '%1$d activities submitted for user #%2$d.', $done, 'tangnest-thinking-quest' ),
 				$done,
 				$user_id
+			)
+		);
+	}
+
+	/**
+	 * A complete version 3 test response (staging only): the first option of every choice and
+	 * fixed test text. It says nothing about which answer is expected.
+	 *
+	 * @param array $activity Activity definition (version 3).
+	 * @param array $labels   Shared labels.
+	 * @return array
+	 */
+	public static function test_v3_response( $activity, $labels ) {
+		$first = function ( $list ) {
+			return isset( $list[0]['id'] ) ? (string) $list[0]['id'] : '';
+		};
+		$text  = __( 'Test answer for staging.', 'tangnest-thinking-quest' );
+		$dir   = $first( isset( $labels['dirs'] ) ? $labels['dirs'] : array() );
+		$test  = isset( $activity['test'] ) ? $activity['test'] : array();
+		$value = ActivityV3Validator::empty_response( (string) $activity['flow'] );
+		$value['match']   = $first( isset( $test['match'] ) ? $test['match'] : array() );
+		$value['explain'] = $text;
+		if ( ActivityV3Validator::FLOW_TURNS === $activity['flow'] ) {
+			$value['p']    = array( $dir, $dir, $dir );
+			$value['t']    = array( $dir, $dir, $dir );
+			$value['why']  = array( $text, $text, $text );
+			$value['pick'] = $first( isset( $activity['apply']['choices'] ) ? $activity['apply']['choices'] : array() );
+			return $value;
+		}
+		if ( ActivityV3Validator::FLOW_GRID === $activity['flow'] ) {
+			$value['point'] = '0,0';
+			$value['pred']  = $dir;
+		} else {
+			$value['pred'] = $first( isset( $activity['predict']['options'] ) ? $activity['predict']['options'] : array() );
+		}
+		$value['reason'] = $text;
+		$value['ran']    = true;
+		$value['where']  = $first( isset( $test['where'] ) ? $test['where'] : array() );
+		$value['face']   = $dir;
+		$ops             = isset( $activity['apply']['ops'] ) ? (array) $activity['apply']['ops'] : array( 'drive_forward' );
+		$value['blocks'] = array(
+			array(
+				'op' => (string) $ops[0],
+				'v'  => 100,
+			),
+		);
+		return $value;
+	}
+
+	/**
+	 * 0.6.0 staging-only test tool: deletes one test learner's activity work in the mapped
+	 * chapter (see ItemRepository::delete_activity_work). Every rule is checked here, on the
+	 * server. Logged with ids and counts only. Ends the request.
+	 */
+	public function handle_test_delete_activities() {
+		$this->guard( 'tq_test_delete_activities' );
+		if ( ! self::test_tools_on() || ! $this->items || ! Migrator::activities_v3_ready() ) {
+			wp_die( esc_html__( 'This test tool is not available on this site.', 'tangnest-thinking-quest' ), 403 );
+		}
+		$user_id = isset( $_POST['user_id'] ) ? absint( wp_unslash( $_POST['user_id'] ) ) : 0;
+		$again   = isset( $_POST['user_id_again'] ) ? absint( wp_unslash( $_POST['user_id_again'] ) ) : 0;
+		$confirm = isset( $_POST['tq_confirm'] ) && '1' === sanitize_text_field( wp_unslash( $_POST['tq_confirm'] ) );
+		if ( ! $confirm ) {
+			$this->finish( 'error', __( 'Tick the box to confirm that the work is deleted permanently.', 'tangnest-thinking-quest' ) );
+		}
+		if ( 0 === $user_id || $user_id !== $again ) {
+			$this->finish( 'error', __( 'The two user IDs are not the same. Nothing was deleted.', 'tangnest-thinking-quest' ) );
+		}
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			$this->finish( 'error', __( 'No user found with that ID.', 'tangnest-thinking-quest' ) );
+		}
+		$chapter = $this->first_chapter();
+		if ( ! $chapter || ! ChapterRepository::is_mapped( $chapter ) ) {
+			$this->finish( 'error', __( 'The chapter is not mapped to a course. Nothing was deleted.', 'tangnest-thinking-quest' ) );
+		}
+		$course = (int) $chapter['tutor_course_id'];
+		if ( user_can( $user, 'manage_options' ) || user_can( $user, Capabilities::MANAGE ) || in_array( 'tutor_instructor', (array) $user->roles, true ) || $this->adapter->is_course_instructor( $user_id, $course ) ) {
+			$this->finish( 'error', __( 'This tool only deletes the work of a learner, never of an administrator, instructor or Thinking Quest manager. Nothing was deleted.', 'tangnest-thinking-quest' ) );
+		}
+		if ( ! $this->adapter->is_enrolled( $course, $user_id ) ) {
+			$this->finish( 'error', __( 'This user has no completed enrolment in the mapped course. Nothing was deleted.', 'tangnest-thinking-quest' ) );
+		}
+		$counts = $this->items->delete_activity_work( $user_id, (int) $chapter['id'] );
+		if ( null === $counts ) {
+			$this->finish( 'error', __( 'The database could not be updated. Nothing was deleted. Try again.', 'tangnest-thinking-quest' ) );
+		}
+		$store  = new FileStore();
+		$failed = 0;
+		foreach ( $counts['stored'] as $stored ) {
+			$store->delete( $stored );
+			$path = $store->path( $stored );
+			if ( $path && file_exists( $path ) ) {
+				$failed++;
+			}
+		}
+		$summary = sprintf( 'items %d, submissions %d, reviews %d, files %d, file errors %d', $counts['items'], $counts['submissions'], $counts['reviews'], $counts['files'], $failed );
+		$this->audit->log( get_current_user_id(), 'test_activities_deleted', 'user', $user_id, null, $summary );
+		$this->finish(
+			$failed ? 'error' : 'success',
+			sprintf(
+				/* translators: 1: user ID, 2: items, 3: submissions, 4: reviews, 5: files, 6: files that could not be deleted. */
+				__( 'Activity work deleted for user #%1$d: %2$d activities, %3$d submissions, %4$d reviews, %5$d files (%6$d files could not be removed from the folder).', 'tangnest-thinking-quest' ),
+				$user_id,
+				$counts['items'],
+				$counts['submissions'],
+				$counts['reviews'],
+				$counts['files'],
+				$failed
 			)
 		);
 	}

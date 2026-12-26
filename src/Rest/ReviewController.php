@@ -253,7 +253,7 @@ final class ReviewController {
 				'total'    => $paged['total'],
 				'per_page' => $paged['per_page'],
 				'counts'   => ReviewRules::counts( $all ),
-				'cards'    => $this->cards( $key, $paged['rows'] ),
+				'cards'    => $this->cards( $key, $paged['rows'], $chapter ),
 			),
 			200
 		);
@@ -458,18 +458,19 @@ final class ReviewController {
 		$names = $this->names( array( (int) $item['user_id'] ) );
 		$row   = isset( $rows[ $item['item_key'] ][ (int) $item['user_id'] ] ) ? $rows[ $item['item_key'] ][ (int) $item['user_id'] ] : null;
 		$list  = ReviewRules::rows( array( (int) $item['user_id'] => isset( $names[ (int) $item['user_id'] ] ) ? $names[ (int) $item['user_id'] ] : '' ), $row ? array( (int) $item['user_id'] => $row ) : array() );
-		$cards = $this->cards( $item['item_key'], $list );
+		$cards = $this->cards( $item['item_key'], $list, $chapter );
 		return $cards ? $cards[0] : null;
 	}
 
 	/**
 	 * Cards for listing rows: submitted work, files and review history.
 	 *
-	 * @param string  $key  Item key.
-	 * @param array[] $rows ReviewRules rows.
+	 * @param string     $key     Item key.
+	 * @param array[]    $rows    ReviewRules rows.
+	 * @param array|null $chapter 0.6.0: chapter, to tell version 3 answers from version 2.
 	 * @return array[]
 	 */
-	private function cards( $key, $rows ) {
+	private function cards( $key, $rows, $chapter = null ) {
 		$sub_ids  = array();
 		$item_ids = array();
 		foreach ( $rows as $row ) {
@@ -505,6 +506,7 @@ final class ReviewController {
 				'submitted_at'  => null,
 				'revision_no'   => 0,
 				'response'      => null,
+				'content_version' => 2, // 0.6.0: 3 for answers given with the redesigned activities.
 				'file'          => null,
 				'files'         => (object) array(),
 				'reviews'       => array(),
@@ -516,6 +518,10 @@ final class ReviewController {
 				$card['submitted_at']  = WorkService::iso( $sub['submitted_at'] );
 				$card['revision_no']   = $sub['revision_no'];
 				$card['response']      = $sub['response'];
+				if ( $chapter && ItemRules::is_activity_key( $key ) ) {
+					// Old submissions always display with their own version.
+					$card['content_version'] = ContentRepository::is_v3( $this->content->version( $chapter, $sub['content_version_id'] ) ) ? 3 : 2;
+				}
 				$card['file']          = $sub['file_id'] > 0 ? FileRepository::public_meta( $sub['file_id'] ) : null;
 				$files                 = array();
 				foreach ( $sub['slots'] as $slot => $file_id ) {

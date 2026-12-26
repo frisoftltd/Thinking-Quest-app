@@ -286,6 +286,19 @@
 			return info ? fmt(r.stageN, m ? m[1] : info.index + 1) + ' · ' + info.data.name : key;
 		};
 
+		// 0.6.0: "Activity 2" / "Stage 3" for the short picker options.
+		App.prototype.revItemNumber = function (key) {
+			var r = this.t.review || {};
+			var info;
+			if (/^activity-/.test(key)) {
+				info = this.activity(key);
+				return info ? fmt(r.activityN, info.index + 1) : key;
+			}
+			info = this.stageInfo ? this.stageInfo(key) : null;
+			var m = STAGE_RE.exec(key);
+			return m ? fmt(r.stageN, m[1]) : (info ? fmt(r.stageN, info.index + 1) : key);
+		};
+
 		App.prototype.revPill = function (state, extraClass) {
 			var r = this.t.review || {};
 			var states = r.states || {};
@@ -365,7 +378,10 @@
 			inner.appendChild(el('section', { className: 'tq-rev__panel tq-rev__panel--metrics', 'aria-label': r.title }, refs.revMetrics));
 
 			refs.revItems = el('div', { className: 'tq-rev__items-list' });
-			refs.revSelect = el('select', { id: 'tq-rev-item', className: 'tq-rev__select' });
+			refs.revSelect = el('select', { id: 'tq-rev-item', className: 'tq-rev__select', 'aria-describedby': 'tq-rev-item-info' });
+			// 0.6.0: the picker shows short options; the chosen item's full title and counts are written under it
+			// (shown on narrow screens, where the item list is hidden).
+			refs.revSelectInfo = el('p', { id: 'tq-rev-item-info', className: 'tq-rev__select-info' });
 			refs.revSelect.addEventListener('change', function () {
 				var value = refs.revSelect.value;
 				self.teacherGuard(function () {
@@ -376,6 +392,7 @@
 			var nav = el('nav', { className: 'tq-rev__items', 'aria-label': r.itemsTitle }, [
 				el('h3', { className: 'tq-rev__h3', text: r.itemsTitle }),
 				el('label', { className: 'tq-rev__select-wrap', 'for': 'tq-rev-item' }, [el('span', { className: 'tq-rev__label', text: r.chooseItem }), refs.revSelect]),
+				refs.revSelectInfo,
 				refs.revItems
 			]);
 
@@ -485,6 +502,9 @@
 
 			refs.revItems.textContent = '';
 			refs.revSelect.textContent = '';
+			if (refs.revSelectInfo) {
+				refs.revSelectInfo.textContent = '';
+			}
 			var groups = [
 				{ title: r.learnGroup, items: o.items.filter(function (item) { return /^activity-/.test(item.key); }) },
 				{ title: r.projectGroup, items: o.items.filter(function (item) { return STAGE_RE.test(item.key); }) }
@@ -499,7 +519,11 @@
 					var c = item.counts;
 					var line = fmt(r.itemCounts, c.waiting, c.verified, c.not_started);
 					var current = item.key === s.key;
-					optgroup.appendChild(el('option', { value: item.key, text: self.revItemTitle(item.key) + ' — ' + line, selected: current }));
+					optgroup.appendChild(el('option', { value: item.key, text: fmt(r.itemShort || '%1$s · %2$s waiting', self.revItemNumber(item.key), c.waiting), selected: current }));
+					if (current && refs.revSelectInfo) {
+						refs.revSelectInfo.appendChild(el('strong', { className: 'tq-rev__select-title', text: self.revItemTitle(item.key) }));
+						refs.revSelectInfo.appendChild(el('span', { className: 'tq-rev__select-counts', text: line }));
+					}
 					var button = el('button', {
 						type: 'button',
 						className: 'tq-rev__item' + (current ? ' tq-rev__item--current' : '') + (c.waiting ? ' tq-rev__item--waiting' : ''),
@@ -974,7 +998,9 @@
 			var self = this;
 			var box = el('section', { className: 'tq-rev__submission', 'aria-label': r.submission });
 			box.appendChild(el('h5', { className: 'tq-rev__h5', text: r.submission }));
-			var values = this.normalize(card.key, card.response || {});
+			var v3 = /^activity-/.test(card.key) && card.content_version === 3 && !!this.revSubmission3 && !!this.activityContent;
+			// 0.6.0: each submission is drawn with its own version (version 1 has the version 2 shape).
+			var values = v3 ? null : (/^activity-/.test(card.key) && this.normalizeV2 ? this.normalizeV2(card.response || {}) : this.normalize(card.key, card.response || {}));
 			var problem = el('p', { className: 'tq-rev__file-msg', role: 'status' });
 
 			function prompt(label, text) {
@@ -989,8 +1015,10 @@
 				} }, [label, el('span', { className: 'tq-rev__file-name', text: ' ' + file.name + ' (' + sizeText(file.size) + ')' })]);
 			}
 
-			if (/^activity-/.test(card.key)) {
-				var a = (this.activity(card.key) || { data: {} }).data;
+			if (v3) {
+				this.revSubmission3(card, box, prompt);
+			} else if (/^activity-/.test(card.key)) {
+				var a = ((this.activityV2 ? this.activityV2(card.key) : this.activity(card.key)) || { data: {} }).data;
 				(a.questions || []).slice(0, 2).forEach(function (q, i) {
 					box.appendChild(prompt(q.text, values.answers[i]));
 				});
@@ -1055,6 +1083,95 @@
 			}
 			box.appendChild(problem);
 			return box;
+		};
+
+		/**
+		 * 0.6.0: a version 3 submission in the learner's three steps: predictions and reasons,
+		 * the test results, then the instructions (route preview or home map) or the chosen turn.
+		 * Labels only: nothing here says which answer is expected.
+		 */
+		App.prototype.revSubmission3 = function (card, box, prompt) {
+			var r = this.t.review || {};
+			var w = r.v3 || {};
+			var a3 = this.t.act3 || {};
+			var steps = a3.steps || ['Predict', 'Test my prediction', 'Check my understanding'];
+			var d = this.act3Def(card.key);
+			if (!d) {
+				box.appendChild(el('p', { className: 'tq-rev__answer tq-rev__answer--none', text: r.notAnswered }));
+				return;
+			}
+			var labels = this.act3Labels();
+			var v = window.TQActivity3.pure.normalize(d.flow, card.response || {}, d, labels);
+			var self = this;
+			function step(n) {
+				return el('h6', { className: 'tq-rev__step', text: (n + 1) + ' · ' + steps[n] });
+			}
+			function line(name, value) {
+				return el('p', { className: 'tq-rev__kv' }, [el('b', { text: name + (/[?:]$/.test(name) ? ' ' : ': ') }), el('span', { className: value ? '' : 'tq-rev__answer--none', text: value || r.notAnswered })]);
+			}
+			function blocksList(list, first) {
+				if (!list.length) {
+					return el('p', { className: 'tq-rev__answer tq-rev__answer--none', text: r.notAnswered });
+				}
+				return el('ol', { className: 'tq-a3__blocks tq-rev__a3blocks' }, list.map(function (b, i) {
+					return el('li', { className: 'tq-a3__block' + (/^turn_/.test(b.op) ? ' tq-a3__block--turn' : ''), text: (first + i) + '. ' + self.act3BlockText(d, b) });
+				}));
+			}
+			var wrap = el('div', { className: 'tq-a3 tq-rev__a3' });
+			// Step 1.
+			wrap.appendChild(step(0));
+			if (d.flow === 'turns') {
+				d.trials.forEach(function (trial, i) {
+					wrap.appendChild(el('div', { className: 'tq-a3__note tq-rev__a3note' }, [
+						el('b', { text: (i + 1) + '. ' + trial.label }),
+						el('span', { text: (w.prediction || 'Prediction') + ' · ' + (self.act3Label(labels.dirs, v.p[i]) || '—') }),
+						el('span', { text: (w.result || 'Result') + ' · ' + (self.act3Label(labels.dirs, v.t[i]) || '—') })
+					]));
+					wrap.appendChild(prompt((w.why || 'Why') + ' (' + (i + 1) + ')', v.why[i]));
+				});
+			} else {
+				wrap.appendChild(el('div', { className: 'tq-a3__code' }, [
+					el('b', { text: (d.program && d.program.title) || '' }),
+					blocksList((d.program && d.program.blocks) || [], 1)
+				]));
+				wrap.appendChild(el('p', { className: 'tq-rev__q', text: d.predict.prompt }));
+				if (d.flow === 'grid') {
+					wrap.appendChild(this.act3MiniGrid(d, v.point));
+					wrap.appendChild(line(w.facing || 'Facing', this.act3Label(labels.dirs, v.pred)));
+				} else {
+					wrap.appendChild(line(w.prediction || 'Prediction', this.act3Label(d.predict.options, v.pred)));
+				}
+				wrap.appendChild(prompt(a3.reason || 'Why do you think so?', v.reason));
+			}
+			// Step 2.
+			wrap.appendChild(step(1));
+			if (d.flow !== 'turns') {
+				wrap.appendChild(line(w.ran || 'Ran in VEXcode VR', v.ran ? (w.yes || 'Yes') : ''));
+				wrap.appendChild(line(d.test.where_label, this.act3Label(d.test.where, v.where)));
+				wrap.appendChild(line(d.test.face_label, this.act3Label(labels.dirs, v.face)));
+			}
+			wrap.appendChild(line(d.test.match_label, this.act3Label(d.test.match, v.match)));
+			wrap.appendChild(prompt(d.test.why, v.explain));
+			// Step 3.
+			wrap.appendChild(step(2));
+			if (d.flow === 'turns') {
+				wrap.appendChild(line(d.apply.question, this.act3Label(d.apply.choices, v.pick)));
+			} else {
+				wrap.appendChild(el('p', { className: 'tq-rev__q', text: d.apply.prompt }));
+				wrap.appendChild(blocksList(v.blocks, d.apply.first || 1));
+				var drawing = el('div', { className: 'tq-rev__a3map' });
+				var complete = v.blocks.length && v.blocks.every(function (b) {
+					return b.op && b.v !== null;
+				});
+				if (d.flow === 'grid') {
+					this.act3DrawMap(drawing, d, v.blocks, 'tq-rev-sq-' + (card.item_id || 0));
+					wrap.appendChild(drawing);
+				} else if (complete) {
+					this.act3DrawRoute(drawing, d, v.blocks);
+					wrap.appendChild(drawing);
+				}
+			}
+			box.appendChild(wrap);
 		};
 
 		App.prototype.revDownload = function (file, msg) {

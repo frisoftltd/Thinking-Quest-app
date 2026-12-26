@@ -89,7 +89,7 @@ final class ReviewRepository {
 		global $wpdb;
 		$table = Tables::submissions();
 		$in    = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, item_id, revision_no, response, file_id, submitted_at, withdrawn_at FROM {$table} WHERE id IN ({$in})", $ids ), ARRAY_A );
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, item_id, revision_no, content_version_id, response, file_id, submitted_at, withdrawn_at FROM {$table} WHERE id IN ({$in})", $ids ), ARRAY_A );
 		$out   = array();
 		foreach ( (array) $rows as $row ) {
 			$decoded              = json_decode( (string) $row['response'], true );
@@ -97,6 +97,7 @@ final class ReviewRepository {
 				'id'           => (int) $row['id'],
 				'item_id'      => (int) $row['item_id'],
 				'revision_no'  => (int) $row['revision_no'],
+				'content_version_id' => (int) $row['content_version_id'],
 				'response'     => is_array( $decoded ) ? $decoded : array(),
 				'file_id'      => null === $row['file_id'] ? 0 : (int) $row['file_id'],
 				'submitted_at' => (string) $row['submitted_at'],

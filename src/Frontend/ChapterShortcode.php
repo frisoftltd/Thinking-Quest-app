@@ -52,6 +52,10 @@ final class ChapterShortcode {
 	const REVIEW_HANDLE = 'tq-review';
 	const REVIEW_JS     = 'assets/src/teacher/review.js';
 
+	/** 0.6.0: the redesigned activity screens (content version 3). */
+	const ACT3_HANDLE = 'tq-activity3';
+	const ACT3_JS     = 'assets/src/learner/activity3.js';
+
 	/** @var TutorAdapter */
 	private $adapter;
 
@@ -218,7 +222,8 @@ final class ChapterShortcode {
 		wp_enqueue_script( self::CASTLE_HANDLE, TQ_PLUGIN_URL . self::CASTLE_JS, array(), TQ_VERSION, true );
 		wp_enqueue_script( self::PROJECT_HANDLE, TQ_PLUGIN_URL . self::PROJECT_JS, array( self::CASTLE_HANDLE ), TQ_VERSION, true );
 		wp_enqueue_script( self::REVIEW_HANDLE, TQ_PLUGIN_URL . self::REVIEW_JS, array(), TQ_VERSION, true );
-		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE ), TQ_VERSION, true );
+		wp_enqueue_script( self::ACT3_HANDLE, TQ_PLUGIN_URL . self::ACT3_JS, array(), TQ_VERSION, true );
+		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE, self::ACT3_HANDLE ), TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
@@ -278,6 +283,23 @@ final class ChapterShortcode {
 		$bar     = ChapterHome::topbar_config( $chapter, $teacher, $total, (bool) $content, $open );
 		$fill    = $this->in_mapped_lesson( $chapter );
 
+		// 0.6.0: each activity row shows the version its item uses (preview: version 3), and
+		// whether it waits for the previous activity.
+		$versions = array();
+		$locks    = array();
+		if ( $content && ! empty( $content['activities'] ) ) {
+			foreach ( $content['activities'] as $activity ) {
+				$key = isset( $activity['key'] ) ? (string) $activity['key'] : '';
+				if ( isset( $context['items'][ $key ] ) ) {
+					$info             = $this->work->item_version( $chapter, $context['items'][ $key ] );
+					$versions[ $key ] = $info['v3'] ? $info['activity'] : null;
+					$locks[ $key ]    = $this->work->locked_by( $context['items'][ $key ], $context['items'] );
+				} elseif ( $preview && $context['activity_version'] ) {
+					$versions[ $key ] = ContentRepository::activity( $context['activity_version'], $key );
+				}
+			}
+		}
+
 		ob_start();
 		?>
 		<div class="tq-chapter<?php echo $fill ? ' tq-chapter--fill' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
@@ -289,6 +311,8 @@ final class ChapterShortcode {
 					'outline'   => $outline,
 					'content'   => $content,
 					'items'     => $context['items'],
+					'versions'  => $versions,
+					'locks'     => $locks,
 					'preview'   => $preview,
 					'name'      => $preview ? '' : $this->first_name( $user ),
 					'bar'       => $bar,
@@ -544,7 +568,7 @@ final class ChapterShortcode {
 		$this->inline_js_printed = true;
 		$out                     = '';
 		if ( ! wp_script_is( self::WORK_HANDLE, 'enqueued' ) && ! wp_script_is( self::WORK_HANDLE, 'done' ) ) {
-			$js   = $this->read_asset( self::ROUTE_JS ) . "\n" . $this->read_asset( self::CASTLE_JS ) . "\n" . $this->read_asset( self::PROJECT_JS ) . "\n" . $this->read_asset( self::REVIEW_JS ) . "\n" . $this->read_asset( self::WORK_JS );
+			$js   = $this->read_asset( self::ROUTE_JS ) . "\n" . $this->read_asset( self::CASTLE_JS ) . "\n" . $this->read_asset( self::PROJECT_JS ) . "\n" . $this->read_asset( self::REVIEW_JS ) . "\n" . $this->read_asset( self::ACT3_JS ) . "\n" . $this->read_asset( self::WORK_JS );
 			$out .= '<script id="tq-work-inline-js">' . $js . '</script>';
 		}
 		if ( Settings::show_test_panel() && ! wp_script_is( self::HANDLE, 'enqueued' ) && ! wp_script_is( self::HANDLE, 'done' ) ) {

@@ -87,6 +87,16 @@ tq_check( 'png mime', 'image/png', $r['mime'] );
 tq_check( 'png kind', F::KIND_IMAGE, $r['kind'] );
 tq_check( 'jpg accepted', true, tq_file( 'shot.jpg', $jpg )['ok'] );
 tq_check( 'jpeg accepted, mime image/jpeg', 'image/jpeg', tq_file( 'shot.jpeg', $jpg )['mime'] );
+$webp = 'RIFF' . pack( 'V', 20 ) . 'WEBPVP8 ' . str_repeat( "\0", 12 ); // 0.6.0, synthetic bytes.
+$r    = tq_file( 'shot.webp', $webp );
+tq_check( 'webp accepted', true, $r['ok'] );
+tq_check( 'webp mime', 'image/webp', $r['mime'] );
+tq_check( 'webp kind', F::KIND_IMAGE, $r['kind'] );
+tq_check( 'webp extension upper case', 'shot.webp', tq_file( 'shot.WEBP', $webp )['name'] );
+tq_check( 'RIFF without WEBP (a WAV) named .webp refused', F::ERROR_TYPE, tq_file( 'x.webp', 'RIFF' . pack( 'V', 20 ) . 'WAVEfmt ' . str_repeat( "\0", 12 ) )['error'] );
+tq_check( 'png named .webp refused', F::ERROR_TYPE, tq_file( 'x.webp', $png )['error'] );
+tq_check( 'webp named .png refused', F::ERROR_TYPE, tq_file( 'x.png', $webp )['error'] );
+tq_check( 'too short for a webp refused', F::ERROR_TYPE, tq_file( 'x.webp', 'RIFF1234WEB' )['error'] );
 $r = tq_file( 'route.vrblocks', $project );
 tq_check( 'vrblocks project accepted', true, $r['ok'] );
 tq_check( 'project kind', F::KIND_PROJECT, $r['kind'] );
@@ -113,7 +123,7 @@ tq_check( 'missing content refused', F::ERROR_TYPE, F::check( 'x.png', 32, null 
 tq_check( 'refusal carries no name', '', tq_file( 'x.gif', 'a' )['name'] );
 
 echo '--- Picker' . PHP_EOL;
-tq_check( 'accept list', '.vrblocks,.vrpython,.png,.jpg,.jpeg,.txt', F::ACCEPT );
+tq_check( 'accept list (0.6.0: .webp)', '.vrblocks,.vrpython,.png,.jpg,.jpeg,.webp,.txt', F::ACCEPT );
 tq_check( 'max is 5 MB', 5242880, F::MAX_BYTES );
 
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;

@@ -147,6 +147,8 @@ final class ChapterRepository {
 			'tutor_lesson_id' => null === $row['tutor_lesson_id'] ? 0 : (int) $row['tutor_lesson_id'],
 			// 0.3.0 column; missing before Migration004 has run.
 			'published_version_id' => empty( $row['published_version_id'] ) ? 0 : (int) $row['published_version_id'],
+			// 0.6.0 column; missing before Migration011 has run.
+			'activity_version_id'  => empty( $row['activity_version_id'] ) ? 0 : (int) $row['activity_version_id'],
 		);
 	}
 

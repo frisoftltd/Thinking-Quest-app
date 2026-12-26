@@ -113,16 +113,18 @@ final class ItemRepository {
 	 * @param int    $user_id      Owner.
 	 * @param int    $lock_version Version the learner edited.
 	 * @param string $draft_json   Validated response, JSON.
+	 * @param int    $pin          0.6.0: content version to pin in the same UPDATE (0 = leave).
 	 * @return bool
 	 */
-	public function save_draft( $id, $user_id, $lock_version, $draft_json ) {
+	public function save_draft( $id, $user_id, $lock_version, $draft_json, $pin = 0 ) {
 		global $wpdb;
 		$table    = Tables::items();
 		$statuses = ItemRules::statuses_for( ItemRules::ACTION_SAVE );
 		$in       = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		$set_pin  = $pin > 0 ? ', content_version_id = ' . (int) $pin : '';
 		$args     = array_merge( array( $draft_json, Tables::now(), (int) $id, (int) $user_id, (int) $lock_version ), $statuses );
 		$sql      = $wpdb->prepare(
-			"UPDATE {$table} SET draft = %s, lock_version = lock_version + 1, updated_at = %s WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
+			"UPDATE {$table} SET draft = %s, lock_version = lock_version + 1, updated_at = %s{$set_pin} WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
 			$args
 		);
 		return 1 === (int) $this->quiet_query( $sql );
@@ -136,16 +138,18 @@ final class ItemRepository {
 	 * @param int $user_id      Owner.
 	 * @param int $lock_version Version the learner saw.
 	 * @param int $file_id      File id, 0 = no file.
+	 * @param int $pin          0.6.0: content version to pin in the same UPDATE (0 = leave).
 	 * @return bool
 	 */
-	public function set_file( $id, $user_id, $lock_version, $file_id ) {
+	public function set_file( $id, $user_id, $lock_version, $file_id, $pin = 0 ) {
 		global $wpdb;
 		$table    = Tables::items();
 		$statuses = ItemRules::statuses_for( ItemRules::ACTION_SAVE );
 		$in       = implode( ', ', array_fill( 0, count( $statuses ), '%s' ) );
+		$set_pin  = $pin > 0 ? ', content_version_id = ' . (int) $pin : '';
 		$args     = array_merge( array( (int) $file_id, Tables::now(), (int) $id, (int) $user_id, (int) $lock_version ), $statuses );
 		$sql      = $wpdb->prepare(
-			"UPDATE {$table} SET file_id = NULLIF(%d, 0), lock_version = lock_version + 1, updated_at = %s WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
+			"UPDATE {$table} SET file_id = NULLIF(%d, 0), lock_version = lock_version + 1, updated_at = %s{$set_pin} WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
 			$args
 		);
 		return 1 === (int) $this->quiet_query( $sql );
@@ -300,9 +304,10 @@ final class ItemRepository {
 	 * @param string $request_id         Client request id.
 	 * @param int      $content_version_id Published content version.
 	 * @param string[] $slots              0.4.0: experiment slots whose files are frozen too.
+	 * @param bool     $pin                0.6.0: also pin the item to $content_version_id.
 	 * @return string One of the SUBMIT_ constants.
 	 */
-	public function submit( $id, $user_id, $lock_version, $response_json, $request_id, $content_version_id, $slots = array() ) {
+	public function submit( $id, $user_id, $lock_version, $response_json, $request_id, $content_version_id, $slots = array(), $pin = false ) {
 		global $wpdb;
 		$items       = Tables::items();
 		$submissions = Tables::submissions();
@@ -312,10 +317,11 @@ final class ItemRepository {
 
 		$wpdb->query( 'START TRANSACTION' );
 
+		$set_pin = ( $pin && $content_version_id > 0 ) ? ', content_version_id = ' . (int) $content_version_id : '';
 		$args    = array_merge( array( $response_json, ItemRules::STATUS_SUBMITTED, $now, (int) $id, (int) $user_id, (int) $lock_version ), $statuses );
 		$updated = $this->quiet_query(
 			$wpdb->prepare(
-				"UPDATE {$items} SET draft = %s, status = %s, lock_version = lock_version + 1, updated_at = %s WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
+				"UPDATE {$items} SET draft = %s, status = %s, lock_version = lock_version + 1, updated_at = %s{$set_pin} WHERE id = %d AND user_id = %d AND lock_version = %d AND status IN ({$in})",
 				$args
 			)
 		);
@@ -438,6 +444,79 @@ final class ItemRepository {
 	}
 
 	/**
+	 * Staging test tool (0.6.0): deletes one learner's three activity items in one chapter,
+	 * with their submissions (withdrawn ones too), reviews and file rows, in one transaction.
+	 * Stage items, audit rows and other learners are not touched. The caller deletes the stored
+	 * files afterwards (the names are returned).
+	 *
+	 * @param int $user_id    Learner.
+	 * @param int $chapter_id Chapter.
+	 * @return array|null { items, submissions, reviews, files, stored: string[] }, null on error.
+	 */
+	public function delete_activity_work( $user_id, $chapter_id ) {
+		global $wpdb;
+		$items_t = Tables::items();
+		$keys    = ItemRules::ITEM_KEYS;
+		$in_keys = implode( ', ', array_fill( 0, count( $keys ), '%s' ) );
+		$counts  = array(
+			'items'       => 0,
+			'submissions' => 0,
+			'reviews'     => 0,
+			'files'       => 0,
+			'stored'      => array(),
+		);
+
+		$wpdb->query( 'START TRANSACTION' );
+		$ids = array_map(
+			'intval',
+			(array) $wpdb->get_col(
+				$wpdb->prepare(
+					"SELECT id FROM {$items_t} WHERE user_id = %d AND chapter_id = %d AND item_key IN ({$in_keys}) FOR UPDATE",
+					array_merge( array( (int) $user_id, (int) $chapter_id ), $keys )
+				)
+			)
+		);
+		if ( ! $ids ) {
+			$wpdb->query( 'COMMIT' );
+			return $counts;
+		}
+		$in_ids = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+
+		if ( Migrator::files_ready() ) {
+			$files_t           = Tables::files();
+			$counts['stored']  = array_map( 'strval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT stored_name FROM {$files_t} WHERE item_id IN ({$in_ids})", $ids ) ) );
+			$done              = $wpdb->query( $wpdb->prepare( "DELETE FROM {$files_t} WHERE item_id IN ({$in_ids})", $ids ) );
+			if ( false === $done ) {
+				$wpdb->query( 'ROLLBACK' );
+				return null;
+			}
+			$counts['files'] = (int) $done;
+		}
+		if ( Migrator::review_ready() ) {
+			$done = $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Tables::reviews() . " WHERE item_id IN ({$in_ids})", $ids ) );
+			if ( false === $done ) {
+				$wpdb->query( 'ROLLBACK' );
+				return null;
+			}
+			$counts['reviews'] = (int) $done;
+		}
+		$done = $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Tables::submissions() . " WHERE item_id IN ({$in_ids})", $ids ) );
+		if ( false === $done ) {
+			$wpdb->query( 'ROLLBACK' );
+			return null;
+		}
+		$counts['submissions'] = (int) $done;
+		$done                  = $wpdb->query( $wpdb->prepare( "DELETE FROM {$items_t} WHERE id IN ({$in_ids})", $ids ) );
+		if ( false === $done ) {
+			$wpdb->query( 'ROLLBACK' );
+			return null;
+		}
+		$counts['items'] = (int) $done;
+		$wpdb->query( 'COMMIT' );
+		return $counts;
+	}
+
+	/**
 	 * Runs a query that carries learner text with wpdb error output off: on failure wpdb would
 	 * otherwise write the whole query, text included, to the PHP error log.
 	 *
@@ -473,6 +552,7 @@ final class ItemRepository {
 			'current_submission_id' => null === $row['current_submission_id'] ? 0 : (int) $row['current_submission_id'],
 			'lock_version'          => (int) $row['lock_version'],
 			'file_id'               => isset( $row['file_id'] ) ? (int) $row['file_id'] : 0, // 0.3.6; missing below schema 8.
+			'content_version_id'    => isset( $row['content_version_id'] ) ? (int) $row['content_version_id'] : 0, // 0.6.0; missing below schema 11.
 			'created_at'            => (string) $row['created_at'],
 			'updated_at'            => (string) $row['updated_at'],
 		);

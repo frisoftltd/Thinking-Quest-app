@@ -21,6 +21,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration007ProgrammeTitle;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration008EvidenceFiles;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration009FinalProject;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration010Reviews;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration011ActivitiesV3;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -44,6 +45,9 @@ final class Migrator {
 	/** Teacher reviews need migration 10 (tq_reviews). 0.5.0 */
 	const REVIEW_SCHEMA = 10;
 
+	/** The redesigned activities need migration 11 (content version 3, item version pins). 0.6.0 */
+	const ACTIVITIES_V3_SCHEMA = 11;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -61,6 +65,7 @@ final class Migrator {
 			8 => Migration008EvidenceFiles::class,
 			9 => Migration009FinalProject::class,
 			10 => Migration010Reviews::class,
+			11 => Migration011ActivitiesV3::class,
 		);
 	}
 
@@ -109,6 +114,16 @@ final class Migrator {
 	 */
 	public static function review_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::REVIEW_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has content version 3 and the item version column (0.6.0).
+	 * Below 11 every activity uses the published version, as in 0.5.1.
+	 *
+	 * @return bool
+	 */
+	public static function activities_v3_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::ACTIVITIES_V3_SCHEMA;
 	}
 
 	/**

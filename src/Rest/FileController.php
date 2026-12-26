@@ -66,7 +66,14 @@ final class FileController {
 	/** @var string|null Path of the file to send instead of JSON (download). */
 	private $send_path = null;
 
-	public function __construct( ChapterRepository $chapters, ItemRepository $items, AccessService $access, FileRepository $files, FileStore $store, AuditLog $audit ) {
+	/** @var WorkService|null 0.6.0: item versions and locks. */
+	private $work;
+
+	/** @var array|null Chapter of the checked item (0.6.0). */
+	private $chapter = null;
+
+	public function __construct( ChapterRepository $chapters, ItemRepository $items, AccessService $access, FileRepository $files, FileStore $store, AuditLog $audit, ?WorkService $work = null ) {
+		$this->work     = $work;
 		$this->chapters = $chapters;
 		$this->items    = $items;
 		$this->access   = $access;
@@ -253,6 +260,10 @@ final class FileController {
 		if ( (int) $item['lock_version'] !== $lock ) {
 			return $this->refused( $item['id'] ); // Changed in another tab: nothing is stored.
 		}
+		if ( $this->work && $this->chapter && $this->work->locked_by( $item ) ) {
+			return $this->activity_locked( $item ); // 0.6.0: the previous activity comes first.
+		}
+		$pin = $this->pin( $item ); // 0.6.0: pinned in the same UPDATE as the file.
 
 		$stored = $this->store->put( $tmp );
 		if ( null === $stored ) {
@@ -265,7 +276,7 @@ final class FileController {
 		}
 		$previous = $this->current_file( $item, $slot );
 		$ok       = ProjectRules::SLOT_MAIN === $slot
-			? $this->items->set_file( $item['id'], $item['user_id'], $lock, $file_id )
+			? $this->items->set_file( $item['id'], $item['user_id'], $lock, $file_id, $pin )
 			: $this->items->set_slot_file( $item['id'], $item['user_id'], $lock, $slot, $file_id );
 		if ( ! $ok ) {
 			$this->files->mark_removed( $file_id );
@@ -373,7 +384,7 @@ final class FileController {
 			$ascii = 'evidence';
 		}
 		return array(
-			'Content-Type'            => in_array( $mime, array( 'image/png', 'image/jpeg' ), true ) ? $mime : 'application/octet-stream',
+			'Content-Type'            => in_array( $mime, array( 'image/png', 'image/jpeg', 'image/webp' ), true ) ? $mime : 'application/octet-stream',
 			'Content-Length'          => (string) (int) $size,
 			'Content-Disposition'     => 'attachment; filename="' . $ascii . '"; filename*=UTF-8\'\'' . rawurlencode( (string) $name ),
 			'X-Content-Type-Options'  => 'nosniff',
@@ -408,7 +419,53 @@ final class FileController {
 	 */
 	private function checked_item( $request ) {
 		$id = (int) $request['id'];
-		return isset( $this->checked[ $id ] ) ? $this->checked[ $id ] : array( null, null );
+		if ( isset( $this->checked[ $id ] ) ) {
+			$this->chapter = $this->checked[ $id ][1];
+			return $this->checked[ $id ];
+		}
+		return array( null, null );
+	}
+
+	/**
+	 * 0.6.0: the content version to pin with a file (activities, schema 11), 0 = none.
+	 *
+	 * @param array $item Item.
+	 * @return int
+	 */
+	private function pin( $item ) {
+		if ( ! $this->work || ! $this->chapter || ! Migrator::activities_v3_ready() || ! ItemRules::is_activity_key( $item['item_key'] ) ) {
+			return 0;
+		}
+		$info = $this->work->item_version( $this->chapter, $item );
+		return (int) $info['id'];
+	}
+
+	/**
+	 * Item as sent to its owner (0.6.0: with its version and lock).
+	 *
+	 * @param array $item Item.
+	 * @return array
+	 */
+	private function describe( $item ) {
+		if ( $this->work && $this->chapter ) {
+			return $this->work->describe( $item, $this->chapter );
+		}
+		return WorkService::public_item( $item );
+	}
+
+	/**
+	 * @param array $item Item.
+	 * @return \WP_Error
+	 */
+	private function activity_locked( $item ) {
+		return new \WP_Error(
+			'tq_activity_locked',
+			__( 'Submit the previous activity first.', 'tangnest-thinking-quest' ),
+			array(
+				'status' => 409,
+				'item'   => $this->describe( $item ),
+			)
+		);
 	}
 
 	/**
@@ -484,7 +541,7 @@ final class FileController {
 		if ( ! $item ) {
 			return $this->not_found();
 		}
-		return new \WP_REST_Response( array( 'item' => WorkService::public_item( $item ) ), 200 );
+		return new \WP_REST_Response( array( 'item' => $this->describe( $item ) ), 200 );
 	}
 
 	/**
@@ -506,7 +563,7 @@ final class FileController {
 			__( 'This activity was changed in another tab or on another device.', 'tangnest-thinking-quest' ),
 			array(
 				'status' => 409,
-				'item'   => WorkService::public_item( $item ),
+				'item'   => $this->describe( $item ),
 			)
 		);
 	}
@@ -521,7 +578,7 @@ final class FileController {
 			__( 'This activity cannot be changed now.', 'tangnest-thinking-quest' ),
 			array(
 				'status' => 409,
-				'item'   => WorkService::public_item( $item ),
+				'item'   => $this->describe( $item ),
 			)
 		);
 	}
@@ -556,7 +613,7 @@ final class FileController {
 		if ( ! in_array( FileRules::KIND_IMAGE, $kinds, true ) ) {
 			return new \WP_Error( 'tq_file_type', __( 'Only VEXcode VR projects (.vrblocks, .vrpython) can be attached here.', 'tangnest-thinking-quest' ), array( 'status' => 415 ) );
 		}
-		return new \WP_Error( 'tq_file_type', __( 'Only VEXcode VR projects (.vrblocks, .vrpython) and screenshots (.png, .jpg) can be attached.', 'tangnest-thinking-quest' ), array( 'status' => 415 ) );
+		return new \WP_Error( 'tq_file_type', __( 'Only VEXcode VR projects (.vrblocks, .vrpython) and screenshots (.png, .jpg, .webp) can be attached.', 'tangnest-thinking-quest' ), array( 'status' => 415 ) );
 	}
 
 	/**

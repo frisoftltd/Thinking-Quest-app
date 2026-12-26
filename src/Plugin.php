@@ -78,7 +78,7 @@ final class Plugin {
 		( new LessonLayout( $chapters ) )->register();
 		( new RestController( $adapter, $chapters, $progress, $access, $mapping ) )->register();
 		( new WorkController( $chapters, $content, $items, $access, $work ) )->register();
-		( new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit ) )->register();
+		( new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit, $work ) )->register();
 		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();

@@ -171,6 +171,7 @@
 		this.loaded = false;
 		this.loadFailed = false;
 		this.content = null;
+		this.activityContent = null; // 0.6.0
 		this.items = {};
 		this.edit = {};
 		this.screen = null;
@@ -277,6 +278,8 @@
 				throw new Error('load');
 			}
 			self.content = r.json.content;
+			// 0.6.0: the redesigned activities (version 3), for the items that use them.
+			self.activityContent = r.json.activity_content && Array.isArray(r.json.activity_content.activities) ? r.json.activity_content : null;
 			self.preview = self.preview || !!r.json.preview;
 			(r.json.items || []).forEach(function (item) {
 				self.setItem(item, true);
@@ -306,7 +309,26 @@
 		if (this.isStageKey && this.isStageKey(key) && this.stageNormalize) {
 			return this.stageNormalize(key, draft);
 		}
+		if (this.isV3Key && this.isV3Key(key)) {
+			return this.act3Normalize(key, draft); // 0.6.0: version 3 shape.
+		}
 		return normalizeDraft(draft);
+	};
+
+	/** 0.6.0: a version 2 draft made safe, whatever version the item uses (teacher cards). */
+	App.prototype.normalizeV2 = function (draft) {
+		return normalizeDraft(draft);
+	};
+
+	/** 0.6.0: an activity from the published (version 2) content, never version 3. */
+	App.prototype.activityV2 = function (key) {
+		var list = (this.content && this.content.activities) || [];
+		for (var i = 0; i < list.length; i++) {
+			if (list[i].key === key) {
+				return { data: list[i], index: i, total: list.length };
+			}
+		}
+		return null;
 	};
 
 	App.prototype.newEdit = function () {
@@ -343,7 +365,8 @@
 
 	App.prototype.canSave = function (key) {
 		var item = this.items[key];
-		return !this.preview && !!item && this.isEditable(item);
+		// 0.6.0: an activity waiting for the previous one is not saved (the server refuses too).
+		return !this.preview && !!item && this.isEditable(item) && !(this.act3LockedBy && this.act3LockedBy(key));
 	};
 
 	App.prototype.hasUnsaved = function () {
@@ -408,7 +431,11 @@
 			return Promise.resolve();
 		}
 		var sent = e.version;
-		this.setState(key, 'saving');
+		// 0.6.0: a save started while "Before you submit: …" is shown keeps that message.
+		e.keepNeed = e.state === 'needAnswers' && !!e.needMsg;
+		if (!e.keepNeed) {
+			this.setState(key, 'saving');
+		}
 		var body = { response: clone(e.values), lock_version: item.lock_version };
 		return this.api('PUT', 'items/' + item.id + '/draft', body, keepalive).then(function (r) {
 			return self.afterWrite(key, r, sent, 'save');
@@ -428,7 +455,7 @@
 			e.retryDelay = RETRY_MIN_MS;
 			if (e.version === sent) {
 				e.dirty = false;
-				this.setState(key, 'saved');
+				this.setState(key, e.keepNeed && e.needMsg && e.state === 'needAnswers' ? 'needAnswers' : 'saved');
 			} else {
 				this.setState(key, 'unsaved');
 				var self = this;
@@ -452,6 +479,15 @@
 			this.lockedElsewhere(key, data.item);
 			return false;
 		}
+		if (r.status === 409 && code === 'tq_activity_locked') {
+			// 0.6.0: the previous activity must be submitted first.
+			if (data && data.item) {
+				this.setItem(data.item, false);
+			}
+			e.needMsg = (this.t.act3 || {}).lockedSave || '';
+			this.setState(key, 'needAnswers');
+			return false;
+		}
 		if (r.status === 409 && code === 'tq_project_locked') {
 			// 0.4.0: all three activities must be verified first (checked by the server).
 			e.stageMsg = (this.t.project || {}).stageLock;
@@ -467,6 +503,10 @@
 		if (r.status === 422) {
 			if (kind === 'submit' && this.isStageKey && this.isStageKey(key)) {
 				this.stageInvalid(key, data && data.fields);
+				return false;
+			}
+			if (kind === 'submit' && this.isV3Key && this.isV3Key(key)) {
+				this.act3Invalid(key, data && data.fields);
 				return false;
 			}
 			this.setState(key, kind === 'submit' ? 'needAnswers' : 'invalid');
@@ -561,6 +601,10 @@
 		if (this.isStageKey && this.isStageKey(key)) {
 			if (!this.stageCheck(key)) {
 				return; // 0.4.0: the V1.5 project checks; the server checks again.
+			}
+		} else if (this.isV3Key && this.isV3Key(key)) {
+			if (!this.act3Check(key)) {
+				return; // 0.6.0: opens the step, focuses the field and says what is needed.
 			}
 		} else {
 			var firstBlank = null;
@@ -767,7 +811,8 @@
 	};
 
 	App.prototype.activity = function (key) {
-		var list = (this.content && this.content.activities) || [];
+		// 0.6.0: an item on version 3 reads its activity from the version 3 content.
+		var list = (this.isV3Key && this.isV3Key(key) ? this.activityContent.activities : (this.content && this.content.activities)) || [];
 		for (var i = 0; i < list.length; i++) {
 			if (list[i].key === key) {
 				return { data: list[i], index: i, total: list.length };
@@ -941,6 +986,8 @@
 			inner = this.renderTeacher(key);
 		} else if (this.isStageKey && this.isStageKey(key)) {
 			inner = this.renderStage(key);
+		} else if (this.isV3Key && this.isV3Key(key)) {
+			inner = this.renderAct3(key); // 0.6.0: the redesigned activity screen.
 		} else {
 			inner = this.renderActivity(key);
 		}
@@ -949,9 +996,11 @@
 		// 0.4.0: the project screens use the activity frame (V1.5 overlay) too.
 		// 0.5.0: the Teacher dashboard keeps the top bar, like the Tool Vault.
 		var isTeacher = !!(this.isTeacherKey && this.isTeacherKey(key));
-		var isActivity = key !== 'vault' && !isTeacher;
+		// 0.6.0: the version 3 activity screen keeps the Thinking Quest top bar (V4 layout).
+		var isAct3 = this.loaded && !!(this.isV3Key && this.isV3Key(key));
+		var isActivity = key !== 'vault' && !isTeacher && !isAct3;
 		var isProject = this.isProjectKey && this.isProjectKey(key);
-		this.screen.className = 'tq-work' + (isActivity ? ' tq-work--activity' : (isTeacher ? ' tq-work--teacher' : (this.loaded ? ' tq-work--vault' : ''))) + (isProject ? ' tq-work--project' : '');
+		this.screen.className = 'tq-work' + (isAct3 ? ' tq-work--act3' : (isActivity ? ' tq-work--activity' : (isTeacher ? ' tq-work--teacher' : (this.loaded ? ' tq-work--vault' : '')))) + (isProject ? ' tq-work--project' : '');
 		this.placeScreen();
 		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
@@ -1353,6 +1402,9 @@
 	};
 
 	App.prototype.unsavedText = function (key, values) {
+		if (this.isV3Key && this.isV3Key(key)) {
+			return this.act3UnsavedText(key, values); // 0.6.0
+		}
 		var a = this.activity(key).data;
 		var t = this.t;
 		var lines = [];
@@ -1508,7 +1560,7 @@
 		var name = String(file.name || '').toLowerCase().replace(/\.(vrblocks|vrpython)\.txt$/, '.$1');
 		kinds = kinds || ['project', 'image'];
 		var project = kinds.indexOf('project') >= 0 && /\.(vrblocks|vrpython)$/.test(name);
-		var image = kinds.indexOf('image') >= 0 && /\.(png|jpe?g)$/.test(name);
+		var image = kinds.indexOf('image') >= 0 && /\.(png|jpe?g|webp)$/.test(name);
 		if (!project && !image) {
 			return 'type';
 		}
@@ -1726,7 +1778,7 @@
 				label = e.dirty ? t.unsaved : (item && item.saved_at ? fmt(t.savedAt, localTime(item.saved_at)) : '');
 				break;
 			case 'needAnswers':
-				message = t.needAnswers;
+				message = e.needMsg || t.needAnswers; // 0.6.0: the version 3 screen names the missing step.
 				label = e.dirty ? t.unsaved : (item && item.saved_at ? fmt(t.savedAt, localTime(item.saved_at)) : '');
 				break;
 			default:
@@ -2006,6 +2058,10 @@
 				label.className = 'tq-status tq-status--' + state;
 			}
 		});
+		if (this.act3UpdateHome) {
+			this.act3UpdateHome(); // 0.6.0: lock lines on the chapter home.
+			this.act3PaintSide();
+		}
 		var s = this.root.querySelector('[data-tq-count="submitted"]');
 		if (s) {
 			s.textContent = String(submitted);
@@ -2090,6 +2146,18 @@
 			isBlank: isBlank,
 			sizeText: sizeText,
 			fileProblem: fileProblem
+		});
+	}
+
+	/* ---------------- Redesigned activities (0.6.0, activity3.js) ---------------- */
+
+	if (window.TQActivity3 && typeof window.TQActivity3.install === 'function') {
+		window.TQActivity3.install(App, {
+			el: el,
+			fmt: fmt,
+			svgEl: svgEl,
+			clone: clone,
+			isBlank: isBlank
 		});
 	}
 

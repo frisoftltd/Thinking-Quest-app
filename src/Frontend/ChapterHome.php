@@ -257,7 +257,10 @@ final class ChapterHome {
 					<?php
 					if ( $activities ) {
 						foreach ( $activities as $i => $activity ) {
-							$this->activity_row( $i + 1, $activity, $items, $preview );
+							// 0.6.0: the title and goal of the version the learner's item uses.
+							$key  = isset( $activity['key'] ) ? (string) $activity['key'] : '';
+							$shown = isset( $v['versions'][ $key ] ) && is_array( $v['versions'][ $key ] ) ? array_merge( $activity, array_intersect_key( $v['versions'][ $key ], array_flip( array( 'title', 'goal', 'icon', 'type' ) ) ) ) : $activity;
+							$this->activity_row( $i + 1, $shown, $items, $preview, isset( $v['locks'][ $key ] ) ? (int) $v['locks'][ $key ] : 0 );
 						}
 					} else {
 						foreach ( $outline['activities'] as $i => $stop ) {
@@ -391,8 +394,9 @@ final class ChapterHome {
 	 * @param array                $activity Activity content.
 	 * @param array<string, array> $items    The learner's items.
 	 * @param bool                 $preview  Preview (no status pill).
+	 * @param int                  $locked   0.6.0: activity to submit first (0 = open).
 	 */
-	private function activity_row( $number, $activity, $items, $preview ) {
+	private function activity_row( $number, $activity, $items, $preview, $locked = 0 ) {
 		$labels    = self::state_labels();
 		$key       = (string) $activity['key'];
 		$item      = isset( $items[ $key ] ) ? $items[ $key ] : null;
@@ -406,6 +410,16 @@ final class ChapterHome {
 			<div class="tq-row__desc">
 				<h4 class="tq-row__title"><?php echo esc_html( (string) $activity['title'] ); ?></h4>
 				<p class="tq-row__goal"><?php echo esc_html( (string) $activity['goal'] ); ?></p>
+				<?php if ( ! $preview && Migrator::activities_v3_ready() ) : ?>
+					<p class="tq-row__lock" data-tq-lock="<?php echo esc_attr( $key ); ?>"<?php echo $locked ? '' : ' hidden'; ?>>
+						<?php
+						if ( $locked ) {
+							/* translators: %s: activity number. */
+							echo esc_html( sprintf( __( 'Locked: submit Activity %s first', 'tangnest-thinking-quest' ), $locked ) );
+						}
+						?>
+					</p>
+				<?php endif; ?>
 				<span class="tq-tag<?php echo $challenge ? ' tq-tag--challenge' : ''; ?>"><?php echo esc_html( $type ); ?></span>
 			</div>
 			<div class="tq-row__right">
@@ -492,7 +506,7 @@ final class ChapterHome {
 			'fileOpenLabel'   => __( 'Download %s', 'tangnest-thinking-quest' ),
 			/* translators: %s: largest size such as 5 MB. */
 			'fileTooBig'      => __( 'This file is too big. The largest file you can attach is %s.', 'tangnest-thinking-quest' ),
-			'fileType'        => __( 'Only VEXcode VR projects (.vrblocks, .vrpython) and screenshots (.png, .jpg) can be attached.', 'tangnest-thinking-quest' ),
+			'fileType'        => __( 'Only VEXcode VR projects (.vrblocks, .vrpython) and screenshots (.png, .jpg, .webp) can be attached.', 'tangnest-thinking-quest' ),
 			'fileEmpty'       => __( 'This file is empty. Choose another file.', 'tangnest-thinking-quest' ),
 			'fileFailed'      => __( 'The file could not be saved. Please try again.', 'tangnest-thinking-quest' ),
 			'fileOffline'     => __( 'No connection. The file was not saved. Please try again.', 'tangnest-thinking-quest' ),
@@ -585,6 +599,140 @@ final class ChapterHome {
 			'decisionNames'   => self::decision_names(),
 			// 0.5.0: Teacher dashboard.
 			'review'          => self::review_strings(),
+			// 0.6.0: the redesigned activity screens (V4 wording).
+			'act3'            => self::act3_strings(),
+		);
+	}
+
+	/**
+	 * Strings for the redesigned activity screens (0.6.0, activity3.js). The activity text
+	 * itself comes from content version 3.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function act3_strings() {
+		return array(
+			'sideTitle'       => __( 'Activities', 'tangnest-thinking-quest' ),
+			'progressLabel'   => __( 'Activity steps done', 'tangnest-thinking-quest' ),
+			/* translators: 1: activity number, 2: number of activities. Shown in capitals. */
+			'eyebrow'         => __( 'Castle Crasher · Activity %1$s of %2$s', 'tangnest-thinking-quest' ),
+			'steps'           => array(
+				__( 'Predict', 'tangnest-thinking-quest' ),
+				__( 'Test my prediction', 'tangnest-thinking-quest' ),
+				__( 'Check my understanding', 'tangnest-thinking-quest' ),
+			),
+			'stepsLabel'      => __( 'Activity steps', 'tangnest-thinking-quest' ),
+			'testsLabel'      => __( 'Tests', 'tangnest-thinking-quest' ),
+			'done'            => __( '(done)', 'tangnest-thinking-quest' ),
+			'testGate'        => __( 'Make all three predictions first.', 'tangnest-thinking-quest' ),
+			'q1'              => __( 'Question 1 · Predict', 'tangnest-thinking-quest' ),
+			'q2'              => __( 'Question 2 · Test my prediction', 'tangnest-thinking-quest' ),
+			'q3'              => __( 'Question 3 · Check my understanding', 'tangnest-thinking-quest' ),
+			'startNorth'      => __( 'Start facing north ↑', 'tangnest-thinking-quest' ),
+			'reason'          => __( 'Why do you think so?', 'tangnest-thinking-quest' ),
+			'placeholder'     => __( 'Write in your own words…', 'tangnest-thinking-quest' ),
+			'choose'          => __( 'Choose…', 'tangnest-thinking-quest' ),
+			'myPrediction'    => __( 'My prediction', 'tangnest-thinking-quest' ),
+			'openVex'         => __( 'Open VEXcode VR', 'tangnest-thinking-quest' ),
+			'official'        => __( 'Official VEX activity', 'tangnest-thinking-quest' ),
+			'evidenceSummary' => __( 'Evidence · Optional', 'tangnest-thinking-quest' ),
+			'evidenceIntro'   => __( 'Add a screenshot of your robot on the playground. Show where it stopped.', 'tangnest-thinking-quest' ),
+			'evidenceTypes'   => __( 'PNG, JPG or WebP screenshot, or your VEXcode VR project. Up to 5 MB.', 'tangnest-thinking-quest' ),
+			'testMy'          => __( 'Test my prediction →', 'tangnest-thinking-quest' ),
+			'checkMy'         => __( 'Check my understanding →', 'tangnest-thinking-quest' ),
+			'back'            => __( '← Back', 'tangnest-thinking-quest' ),
+			'backPredict'     => __( '← Predict', 'tangnest-thinking-quest' ),
+			'backTest'        => __( '← Test my prediction', 'tangnest-thinking-quest' ),
+			'submitAct'       => __( 'Submit activity →', 'tangnest-thinking-quest' ),
+			'nextAct'         => __( 'Next activity →', 'tangnest-thinking-quest' ),
+			'sent'            => __( 'Submitted', 'tangnest-thinking-quest' ),
+			'reviewEdit'      => __( 'Review or edit answers →', 'tangnest-thinking-quest' ),
+			'sentWait'        => __( 'Your activity is submitted. Waiting for teacher review.', 'tangnest-thinking-quest' ),
+			'editAnswers'     => __( 'Edit my answers', 'tangnest-thinking-quest' ),
+			/* translators: %s: activity number. */
+			'locked'          => __( 'Locked: submit Activity %s first', 'tangnest-thinking-quest' ),
+			/* translators: %s: activity number. */
+			'lockedText'      => __( 'This activity opens after you submit Activity %s.', 'tangnest-thinking-quest' ),
+			/* translators: %s: activity number. */
+			'lockedGo'        => __( 'Go to Activity %s →', 'tangnest-thinking-quest' ),
+			'lockedSave'      => __( 'Submit the previous activity first. Nothing was saved here.', 'tangnest-thinking-quest' ),
+			'seeWhere'        => __( '▷ See where it stops', 'tangnest-thinking-quest' ),
+			'routePreview'    => __( 'Route preview', 'tangnest-thinking-quest' ),
+			'routeFoot'       => __( 'Top view · Distances rounded to mm. Check the actual run in VR.', 'tangnest-thinking-quest' ),
+			/* translators: 1: smallest whole number, 2: largest whole number. */
+			'previewNeed'     => __( 'Choose the block and type a whole number from %1$s to %2$s.', 'tangnest-thinking-quest' ),
+			/* translators: %s: heading in degrees. */
+			'heading'         => __( 'Heading %s°', 'tangnest-thinking-quest' ),
+			'atStart'         => __( 'At START', 'tangnest-thinking-quest' ),
+			/* translators: %s: a place such as "200 mm east". */
+			'ofStart'         => __( '%s of START', 'tangnest-thinking-quest' ),
+			'startShort'      => __( 'Start', 'tangnest-thinking-quest' ),
+			'startCaps'       => __( 'START', 'tangnest-thinking-quest' ),
+			'northShort'      => __( 'N ↑', 'tangnest-thinking-quest' ),
+			'northLong'       => __( '↑ North', 'tangnest-thinking-quest' ),
+			/* translators: %s: block number. */
+			'blockN'          => __( 'Block %s', 'tangnest-thinking-quest' ),
+			'addBlock'        => __( '＋ Add block', 'tangnest-thinking-quest' ),
+			'chooseBlock'     => __( 'Choose block', 'tangnest-thinking-quest' ),
+			/* translators: %s: instruction number. */
+			'instruction'     => __( 'Instruction %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: instruction number. */
+			'value'           => __( 'Value for instruction %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: instruction number. */
+			'moveUp'          => __( 'Move instruction %s up', 'tangnest-thinking-quest' ),
+			/* translators: %s: instruction number. */
+			'removeRow'       => __( 'Remove instruction %s', 'tangnest-thinking-quest' ),
+			/* translators: 1: smallest whole number, 2: largest whole number. */
+			'range'           => __( 'Use a whole number from %1$s to %2$s.', 'tangnest-thinking-quest' ),
+			/* translators: %s: block number. */
+			'finishBlock'     => __( 'Finish block %s to see the next move.', 'tangnest-thinking-quest' ),
+			/* translators: %s: block number. */
+			'afterBlock'      => __( 'After block %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: a direction such as "↑ North". */
+			'facing'          => __( 'Facing %s', 'tangnest-thinking-quest' ),
+			/* translators: 1: block number, 2: place, 3: direction. */
+			'mapLabel'        => __( 'After block %1$s, the robot is %2$s, facing %3$s', 'tangnest-thinking-quest' ),
+			'gridLabel'       => __( 'Grid: choose the square where you think the robot will stop. Use the arrow keys to move.', 'tangnest-thinking-quest' ),
+			'noPoint'         => __( 'No square chosen yet', 'tangnest-thinking-quest' ),
+			'reset'           => __( 'Reset', 'tangnest-thinking-quest' ),
+			'practiceStart'   => __( 'Start facing north ↑.', 'tangnest-thinking-quest' ),
+			'practiceReset'   => __( 'Reset · Heading 0°', 'tangnest-thinking-quest' ),
+			/* translators: 1: block such as "Drive forward 100 mm", 2: heading in degrees. */
+			'practiceInfo'    => __( '%1$s · Heading %2$s°', 'tangnest-thinking-quest' ),
+			'practiceFar'     => __( 'Reset the mini demo to try again.', 'tangnest-thinking-quest' ),
+			/* translators: %s: a direction such as "↑ North". */
+			'facingNow'       => __( 'Facing %s', 'tangnest-thinking-quest' ),
+			'compass'         => __( 'Compass', 'tangnest-thinking-quest' ),
+			/* translators: %s: test number. */
+			'testN'           => __( 'Test %s', 'tangnest-thinking-quest' ),
+			'predictionShort' => __( 'Prediction', 'tangnest-thinking-quest' ),
+			'resultShort'     => __( 'Result', 'tangnest-thinking-quest' ),
+			'previewSubmit'   => __( 'Preview: nothing is saved and Submit is turned off.', 'tangnest-thinking-quest' ),
+			// What a submission still needs. Never says that an answer is wrong.
+			'need'            => array(
+				'point'      => __( 'Before you submit: tap the square where you think the robot will stop.', 'tangnest-thinking-quest' ),
+				'pred'       => __( 'Before you submit: choose where you think the robot will stop.', 'tangnest-thinking-quest' ),
+				'predFace'   => __( 'Before you submit: choose which way you think the robot will face.', 'tangnest-thinking-quest' ),
+				'reason'     => __( 'Before you submit: write why you think so.', 'tangnest-thinking-quest' ),
+				'ran'        => __( 'Before you submit: tick the box when you have run the program in VEXcode VR.', 'tangnest-thinking-quest' ),
+				'where'      => __( 'Before you submit: choose where the robot stopped.', 'tangnest-thinking-quest' ),
+				'face'       => __( 'Before you submit: choose which way the robot faced.', 'tangnest-thinking-quest' ),
+				'match'      => __( 'Before you submit: choose whether the robot did what you thought.', 'tangnest-thinking-quest' ),
+				'matchTurns' => __( 'Before you submit: choose how many predictions matched what you saw.', 'tangnest-thinking-quest' ),
+				'explain'    => __( 'Before you submit: answer the question about what you saw.', 'tangnest-thinking-quest' ),
+				'blocks'     => __( 'Before you submit: add your instructions.', 'tangnest-thinking-quest' ),
+				/* translators: %s: instruction number. */
+				'blockOp'    => __( 'Before you submit: choose a block for instruction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: instruction number. */
+				'blockV'     => __( 'Before you submit: type a whole number for instruction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: prediction number. */
+				'p'          => __( 'Before you submit: choose a direction for prediction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: prediction number. */
+				'why'        => __( 'Before you submit: write why for prediction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: test number. */
+				't'          => __( 'Before you submit: choose which way the robot faced in test %s.', 'tangnest-thinking-quest' ),
+				'pick'       => __( 'Before you submit: choose one Turn For block.', 'tangnest-thinking-quest' ),
+			),
 		);
 	}
 
@@ -625,6 +773,8 @@ final class ChapterHome {
 			'stageN'         => __( 'Stage %s', 'tangnest-thinking-quest' ),
 			/* translators: 1: waiting, 2: verified, 3: not started. */
 			'itemCounts'     => __( '%1$s waiting · %2$s verified · %3$s not started', 'tangnest-thinking-quest' ),
+			/* translators: 1: item, e.g. "Activity 2" or "Stage 3", 2: number waiting. Short text for the phone item picker. */
+			'itemShort'      => __( '%1$s · %2$s waiting', 'tangnest-thinking-quest' ),
 			'activityReview' => __( 'Activity review', 'tangnest-thinking-quest' ),
 			'projectReview'  => __( 'My Final Project review', 'tangnest-thinking-quest' ),
 			'activityPill'   => __( 'Two formative questions', 'tangnest-thinking-quest' ),
@@ -675,6 +825,15 @@ final class ChapterHome {
 			'waitingText'    => __( 'This learner has not submitted this item yet.', 'tangnest-thinking-quest' ),
 			'submission'     => __( 'Student submission', 'tangnest-thinking-quest' ),
 			'notAnswered'    => __( 'Not answered', 'tangnest-thinking-quest' ),
+			// 0.6.0: labels of a version 3 submission (no expected answers).
+			'v3'             => array(
+				'prediction' => __( 'Prediction', 'tangnest-thinking-quest' ),
+				'result'     => __( 'Result', 'tangnest-thinking-quest' ),
+				'why'        => __( 'Why', 'tangnest-thinking-quest' ),
+				'facing'     => __( 'Facing', 'tangnest-thinking-quest' ),
+				'ran'        => __( 'Ran the program in VEXcode VR', 'tangnest-thinking-quest' ),
+				'yes'        => __( 'Yes', 'tangnest-thinking-quest' ),
+			),
 			'evidence'       => __( 'Evidence observation', 'tangnest-thinking-quest' ),
 			'none'           => __( 'None', 'tangnest-thinking-quest' ),
 			'stageResponse'  => __( 'Stage response', 'tangnest-thinking-quest' ),

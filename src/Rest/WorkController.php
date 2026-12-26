@@ -24,6 +24,7 @@ use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Domain\ActivityV3Validator;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\ResponseValidator;
@@ -61,6 +62,12 @@ final class WorkController {
 	/** @var array<int, array> Items checked in this request: id => array( item, chapter ). */
 	private $checked = array();
 
+	/** @var ActivityV3Validator 0.6.0 */
+	private $v3;
+
+	/** @var array|null Chapter of the checked item (0.6.0: item versions). */
+	private $chapter = null;
+
 	public function __construct( ChapterRepository $chapters, ContentRepository $content, ItemRepository $items, AccessService $access, WorkService $work ) {
 		$this->chapters  = $chapters;
 		$this->content   = $content;
@@ -69,6 +76,7 @@ final class WorkController {
 		$this->work      = $work;
 		$this->validator = new ResponseValidator();
 		$this->stages    = new StageValidator();
+		$this->v3        = new ActivityV3Validator();
 	}
 
 	public function register() {
@@ -191,8 +199,9 @@ final class WorkController {
 
 		$items = array();
 		foreach ( $context['items'] as $item ) {
-			$items[] = WorkService::public_item( $item );
+			$items[] = $this->work->describe( $item, $chapter, $context['items'] );
 		}
+		$v3 = $context['activity_version'];
 
 		return new \WP_REST_Response(
 			array(
@@ -203,6 +212,9 @@ final class WorkController {
 				'content'            => $context['version'] ? $context['version']['content'] : null,
 				'items'              => $items,
 				'project'            => WorkService::project_summary( $context['items'] ),
+				// 0.6.0: the redesigned activities (version 3), for items that use it.
+				'activity_version_id' => $v3 ? $v3['id'] : 0,
+				'activity_content'    => $v3 ? $v3['content'] : null,
 			),
 			200
 		);
@@ -213,14 +225,18 @@ final class WorkController {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function put_draft( $request ) {
-		list( $item ) = $this->checked_item( $request );
+		list( $item, $chapter ) = $this->checked_item( $request );
 		if ( ! $item ) {
 			return $this->not_found();
+		}
+		$info = $this->work->item_version( $chapter, $item );
+		if ( $this->work->locked_by( $item ) ) {
+			return $this->activity_locked( $item );
 		}
 		$body   = $this->body( $request );
 		$fields = array();
 		$lock   = $this->int_field( $body, 'lock_version', $fields );
-		$check  = $this->check( $item, isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_DRAFT );
+		$check  = $this->check( $item, isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_DRAFT, $info );
 		if ( ! array_key_exists( 'response', $body ) ) {
 			$fields[] = 'response';
 		} elseif ( ! $check['valid'] ) {
@@ -232,7 +248,7 @@ final class WorkController {
 		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) ) {
 			return $this->locked( $item );
 		}
-		if ( ! $this->items->save_draft( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ) ) ) {
+		if ( ! $this->items->save_draft( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $this->pin( $item, $info ) ) ) {
 			return $this->refused( $item['id'], ItemRules::ACTION_SAVE );
 		}
 		return $this->item_response( $item['id'] );
@@ -263,7 +279,11 @@ final class WorkController {
 			}
 		}
 
-		$check = $this->check( $item, isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_SUBMIT );
+		$info = $this->work->item_version( $chapter, $item );
+		if ( $this->work->locked_by( $item ) ) {
+			return $this->activity_locked( $item );
+		}
+		$check = $this->check( $item, isset( $body['response'] ) ? $body['response'] : null, ResponseValidator::MODE_SUBMIT, $info );
 		if ( ! array_key_exists( 'response', $body ) ) {
 			$fields[] = 'response';
 		} elseif ( ! $check['valid'] ) {
@@ -288,8 +308,8 @@ final class WorkController {
 			$slots = ProjectRules::slots_in( $check['value'] );
 		}
 
-		$version = $this->content->published_for( $chapter );
-		$result  = $this->items->submit( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $request_id, $version ? $version['id'] : 0, $slots );
+		// 0.6.0: the submission stores the item's own version (version 3 or the old one).
+		$result = $this->items->submit( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $request_id, (int) $info['id'], $slots, $this->pin( $item, $info ) > 0 );
 
 		if ( ItemRepository::SUBMIT_OK === $result || ItemRepository::SUBMIT_DUPLICATE === $result ) {
 			return $this->item_response( $item['id'], $this->items->submission_by_request( $item['id'], $request_id ) );
@@ -340,11 +360,58 @@ final class WorkController {
 	 * @param string $mode     ResponseValidator mode.
 	 * @return array{valid: bool, fields: string[], value: array}
 	 */
-	private function check( $item, $response, $mode ) {
+	private function check( $item, $response, $mode, $info = null ) {
 		if ( ItemRules::is_stage_key( $item['item_key'] ) ) {
 			return $this->stages->validate( $response, $item['item_key'], $mode );
 		}
+		if ( $info && $info['v3'] && $info['activity'] ) {
+			$labels = isset( $info['version']['content']['labels'] ) ? $info['version']['content']['labels'] : array();
+			return $this->v3->validate( $response, $info['activity'], $labels, ResponseValidator::MODE_SUBMIT === $mode ? ActivityV3Validator::MODE_SUBMIT : ActivityV3Validator::MODE_DRAFT );
+		}
 		return $this->validator->validate( $response, $mode );
+	}
+
+	/**
+	 * The version to pin in the same UPDATE as a save or submit (0.6.0): activities only, from
+	 * schema 11.
+	 *
+	 * @param array $item Item.
+	 * @param array $info item_version() result.
+	 * @return int 0 = do not pin.
+	 */
+	private function pin( $item, $info ) {
+		if ( ! Migrator::activities_v3_ready() || ! ItemRules::is_activity_key( $item['item_key'] ) ) {
+			return 0;
+		}
+		return (int) $info['id'];
+	}
+
+	/**
+	 * 0.6.0: the previous activity must be submitted first.
+	 *
+	 * @param array $item Item.
+	 * @return \WP_Error
+	 */
+	private function activity_locked( $item ) {
+		return new \WP_Error(
+			'tq_activity_locked',
+			__( 'Submit the previous activity first.', 'tangnest-thinking-quest' ),
+			array(
+				'status' => 409,
+				'item'   => $this->describe( $item ),
+			)
+		);
+	}
+
+	/**
+	 * @param array $item Item.
+	 * @return array
+	 */
+	private function describe( $item ) {
+		if ( $this->chapter ) {
+			return $this->work->describe( $item, $this->chapter );
+		}
+		return WorkService::public_item( $item );
 	}
 
 	/**
@@ -359,7 +426,7 @@ final class WorkController {
 			__( 'Your teacher needs to verify all three activities before you can submit project stages.', 'tangnest-thinking-quest' ),
 			array(
 				'status' => 409,
-				'item'   => WorkService::public_item( $item ),
+				'item'   => $this->describe( $item ),
 			)
 		);
 	}
@@ -370,7 +437,11 @@ final class WorkController {
 	 */
 	private function checked_item( $request ) {
 		$id = (int) $request['id'];
-		return isset( $this->checked[ $id ] ) ? $this->checked[ $id ] : array( null, null );
+		if ( isset( $this->checked[ $id ] ) ) {
+			$this->chapter = $this->checked[ $id ][1];
+			return $this->checked[ $id ];
+		}
+		return array( null, null );
 	}
 
 	/**
@@ -423,7 +494,7 @@ final class WorkController {
 		if ( ! $item ) {
 			return $this->not_found();
 		}
-		$data = array( 'item' => WorkService::public_item( $item ) );
+		$data = array( 'item' => $this->describe( $item ) );
 		if ( $submission ) {
 			$data['submission'] = array(
 				'id'           => $submission['id'],
@@ -455,7 +526,7 @@ final class WorkController {
 			__( 'This activity was changed in another tab or on another device.', 'tangnest-thinking-quest' ),
 			array(
 				'status' => 409,
-				'item'   => WorkService::public_item( $item ),
+				'item'   => $this->describe( $item ),
 			)
 		);
 	}
@@ -470,7 +541,7 @@ final class WorkController {
 			__( 'This activity cannot be changed now.', 'tangnest-thinking-quest' ),
 			array(
 				'status' => 409,
-				'item'   => WorkService::public_item( $item ),
+				'item'   => $this->describe( $item ),
 			)
 		);
 	}
