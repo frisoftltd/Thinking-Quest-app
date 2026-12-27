@@ -10,6 +10,8 @@
  * - tutor_student_dashboard_nav (99): "Tool Vault" after "Courses", only for a learner with a
  *   Thinking Quest course who gets Home.
  * - body_class, wp_enqueue_scripts: the Home styles and script, on the dashboard home only.
+ *   0.8.1: for a learner who gets Home, every Tutor dashboard page gets the body class
+ *   tq-dash-learner and the same stylesheet (menu rules only); tq-dash-home stays Home-only.
  *
  * With the setting off every filter returns its input unchanged (exactly 0.7.1).
  *
@@ -43,6 +45,9 @@ final class TutorDashboard {
 
 	/** @var bool|null Home is shown on this dashboard request. */
 	private $on_home = null;
+
+	/** @var bool|null A learner who gets Home is on any Tutor dashboard page (0.8.1). */
+	private $on_learner = null;
 
 	public function __construct( TutorAdapter $adapter, HomeService $home ) {
 		$this->adapter = $adapter;
@@ -161,10 +166,29 @@ final class TutorDashboard {
 	}
 
 	/**
+	 * 0.8.1: the same learner on any Tutor dashboard page (menu rules only).
+	 *
+	 * @return bool
+	 */
+	private function on_learner() {
+		if ( null === $this->on_learner ) {
+			$this->on_learner = $this->enabled() && $this->adapter->is_dashboard_page() && $this->home->shows_home();
+		}
+		return $this->on_learner;
+	}
+
+	/**
 	 * @param string[] $classes Body classes.
 	 * @return string[]
 	 */
 	public function body_class( $classes ) {
+		if ( ! $this->on_learner() ) {
+			return $classes;
+		}
+		$classes[] = 'tq-dash-learner'; // Navy menu on every dashboard page.
+		if ( $this->adapter->has_dark_brand_logo() ) {
+			$classes[] = 'tq-dash-logo'; // Tutor's dark-mode logo is shown instead of the site name.
+		}
 		if ( $this->on_home() ) {
 			$classes[] = 'tq-dash-home'; // dashboard.css hides Tutor's header greeting: Home greets once.
 		}
@@ -172,13 +196,15 @@ final class TutorDashboard {
 	}
 
 	public function enqueue() {
-		if ( ! $this->on_home() ) {
+		if ( ! $this->on_learner() ) {
 			return;
 		}
-		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
-			define( 'DONOTCACHEPAGE', true );
+		if ( $this->on_home() ) {
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+			nocache_headers();
 		}
-		nocache_headers();
 		wp_enqueue_style( self::HANDLE, TQ_PLUGIN_URL . self::CSS, array(), TQ_VERSION );
 		wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 	}
@@ -189,17 +215,19 @@ final class TutorDashboard {
 	public function render() {
 		$user_id = (int) get_current_user_id();
 		do_action( 'tutor_before_dashboard_content' );
-		$this->adapter->load_template( 'dashboard.components.profile-completion' );
 		if ( $this->adapter->has_pending_instructor_application( $user_id ) ) {
 			$this->adapter->load_template( 'dashboard.instructor.instructor-request-alert' );
 		}
 		if ( ! wp_style_is( self::HANDLE, 'done' ) && ! wp_style_is( self::HANDLE, 'enqueued' ) ) {
 			// The page was not recognised as the dashboard home early enough: print the styles here.
 			$css = is_readable( TQ_PLUGIN_DIR . self::CSS ) ? (string) file_get_contents( TQ_PLUGIN_DIR . self::CSS ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			$css = str_replace( '../../img/', esc_url_raw( TQ_PLUGIN_URL . 'assets/img/' ), $css ); // 0.8.1: the menu picture.
 			echo '<style id="tq-dashboard-inline-css">' . str_ireplace( '</style', '<\/style', $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
 		echo $this->markup( isset( $_GET['tq_course'] ) ? absint( wp_unslash( $_GET['tq_course'] ) ) : 0, isset( $_GET['tq_chapter'] ) ? absint( wp_unslash( $_GET['tq_chapter'] ) ) : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped,WordPress.Security.NonceVerification.Recommended -- escaped in HomeView; a course id is checked against enrolment.
+		// 0.8.1: Tutor's profile card (Settings > Advanced > Options > Profile Completion) below Home.
+		$this->adapter->load_template( 'dashboard.components.profile-completion' );
 		do_action( 'tutor_after_continue_learning_section' );
 	}
 

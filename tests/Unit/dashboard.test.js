@@ -1,11 +1,13 @@
 /*
  * Node test for the plain part of assets/src/learner/dashboard.js (0.8.0 Home dashboard):
- * the body of the POST home/panel request. No npm packages.
+ * the body of the POST home/panel request; 0.8.1: the site name split into two menu lines,
+ * and static checks on dashboard.css and the menu picture. No npm packages.
  * Run: node tests/Unit/dashboard.test.js   (exit code 1 when any check fails)
  */
 'use strict';
 
 var path = require('path');
+var fs = require('fs');
 var D = require(path.join(__dirname, '..', '..', 'assets', 'src', 'learner', 'dashboard.js'));
 
 var checks = 0;
@@ -27,6 +29,52 @@ check('course and chapter', { course: 12, chapter: 3 }, D.body(12, '3'));
 check('chapter 0 left out', { course: 12 }, D.body(12, 0));
 check('bad course', { course: 0 }, D.body('x'));
 check('negative chapter left out', { course: 5 }, D.body(5, -2));
+
+console.log('--- brandParts (0.8.1)');
+check('two words and more', { name: 'Tangnest', sub: 'STEM Academy' }, D.brandParts('Tangnest STEM Academy'));
+check('one word', { name: 'Tangnest', sub: '' }, D.brandParts('Tangnest'));
+check('extra spaces', { name: 'A', sub: 'B C' }, D.brandParts('  A   B \n C '));
+check('empty', { name: '', sub: '' }, D.brandParts(''));
+check('missing', { name: '', sub: '' }, D.brandParts(null));
+
+console.log('--- dashboard.css scope (0.8.1)');
+var root = path.join(__dirname, '..', '..');
+var css = fs.readFileSync(path.join(root, 'assets', 'src', 'styles', 'dashboard.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+var selectors = [];
+css.replace(/([^{}]+)\{/g, function (m, sel) {
+	sel = sel.trim();
+	if (sel && sel.charAt(0) !== '@' && !/^(from|to|\d+%)$/.test(sel)) {
+		var depth = 0, cur = '';
+		for (var i = 0; i < sel.length; i++) {
+			var ch = sel.charAt(i);
+			if (ch === '(') { depth++; } else if (ch === ')') { depth--; }
+			if (ch === ',' && depth === 0) { selectors.push(cur.trim()); cur = ''; } else { cur += ch; }
+		}
+		selectors.push(cur.trim());
+	}
+	return m;
+});
+var tutorSel = selectors.filter(function (sel) { return /\.tutor-/.test(sel); });
+var badTutor = tutorSel.filter(function (sel) { return !/body\.tq-dash-(learner|home)/.test(sel); });
+check('selectors found', true, selectors.length > 150);
+check('every Tutor selector is under body.tq-dash-learner or body.tq-dash-home', [], badTutor);
+var homeOnly = tutorSel.filter(function (sel) { return /tutor-dashboard-page|tutor-dashboard-header/.test(sel); });
+check('page width and header rules are Home-only', [], homeOnly.filter(function (sel) { return !/body\.tq-dash-home/.test(sel); }));
+var menuSel = tutorSel.filter(function (sel) { return /tutor-dashboard-(sidebar|nav-mobile)|tutor-see-all/.test(sel); });
+check('menu rules use tq-dash-learner', [], menuSel.filter(function (sel) { return !/body\.tq-dash-learner/.test(sel); }));
+var loose = selectors.filter(function (sel) { return !/\.tq-dash|body\.tq-dash-(learner|home)/.test(sel); });
+check('no selector outside our classes', [], loose);
+check('sidebar transitions off for reduced motion', true, /prefers-reduced-motion[\s\S]*tq-dash-learner \.tutor-dashboard-sidebar \*[\s\S]*transition: none/.test(css));
+check('focus ring is 2px turquoise', true, /tutor-dashboard-sidebar a:focus-visible[\s\S]*?outline: 2px solid #06d5d9/.test(css));
+check('menu colours do not depend on dark mode', [], menuSel.filter(function (sel) { return /data-tutor-theme/.test(sel); }));
+
+console.log('--- sidebar-art.svg (0.8.1)');
+var art = fs.readFileSync(path.join(root, 'assets', 'img', 'sidebar-art.svg'), 'utf8');
+check('under 6 KB', true, Buffer.byteLength(art) < 6144);
+check('no text', false, /<text|<tspan|<title|<desc/i.test(art));
+check('no script, link or image', false, /<script|<a[\s>]|href|<image|<foreignObject|on[a-z]+=/i.test(art));
+check('decorative', true, /aria-hidden="true"/.test(art));
+check('is an svg', true, /^<svg[\s\S]*<\/svg>\s*$/.test(art));
 
 console.log('\n' + (checks - failures) + ' of ' + checks + ' checks passed.');
 process.exit(failures ? 1 : 0);

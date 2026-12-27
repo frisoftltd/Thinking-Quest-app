@@ -11,10 +11,293 @@
  * 16px body text, 44px controls, visible focus, reduced motion.
  * Colours: navy #132241, turquoise #06d5d9; blue activities, green project, orange
  * examination and purple Tool Vault headers.
+ *
+ * 0.8.1: body.tq-dash-learner (a Home learner on ANY Tutor dashboard page) gets the navy menu
+ * only: sidebar, logo, Explore Courses, picture and the phone bar. Width, profile card, hero and
+ * cards stay under body.tq-dash-home (the dashboard home). The menu looks the same in Tutor's
+ * light and dark modes.
  */
 
 body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	display: none;
+}
+
+/* ---------------- 0.8.1 navy menu (every dashboard page of a Home learner) ---------------- */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-layout {
+	grid-template-columns: 220px minmax(0, 1fr);
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar {
+	box-sizing: border-box;
+	padding: 25px 15px 0;
+	border-inline-end: 0;
+	background: #132241;
+	color: #e7efff;
+	color-scheme: dark;
+	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+@media (min-width: 769px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* An original picture (rocket, hills, stars) at the foot of the menu; decorative only. */
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar::after {
+		content: "";
+		display: block;
+		flex: none;
+		height: 200px;
+		margin: auto -15px 0;
+		padding-top: 24px;
+		background: url("../../img/sidebar-art.svg") center bottom / 220px 200px no-repeat;
+		pointer-events: none;
+	}
+}
+
+@media (max-height: 899px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar::after {
+		display: none;
+	}
+}
+
+/* Logo: Tutor's dark-mode brand logo when one is set, else the site name in white. */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar-logo {
+	height: auto;
+	min-height: 48px;
+	margin: 0 7px 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	color: #ffffff;
+	text-decoration: none;
+	overflow: visible;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar-logo .tutor-brand-logo {
+	max-width: 100%;
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner.tq-dash-logo .tutor-brand-logo-light {
+	display: none;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner.tq-dash-logo .tutor-brand-logo-dark {
+	display: inline;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner.tq-dash-logo .tutor-dashboard-sidebar-logo img {
+	max-width: 100%;
+	max-height: 56px;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner:not(.tq-dash-logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo-light,
+[data-tutor-ui="kids"] body.tq-dash-learner:not(.tq-dash-logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo-dark {
+	display: none;
+}
+
+/* Without JavaScript: the site name on one line. dashboard.js splits it into two lines. */
+[data-tutor-ui="kids"] body.tq-dash-learner:not(.tq-dash-logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo:not(.tq-dash-brand)::before {
+	content: attr(aria-label);
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash-brand__name {
+	display: block;
+	color: #ffffff;
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash-brand__sub {
+	display: block;
+	margin-top: 4px;
+	color: #ffffff;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav {
+	padding: 0;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul {
+	gap: 7px;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li:nth-of-type(5):not(:last-of-type)::after {
+	display: none;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li a,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-see-all-courses {
+	gap: 14px;
+	padding: 12px 15px;
+	border: 0;
+	border-radius: 12px;
+	background: transparent;
+	color: #e7efff;
+	font-family: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.25;
+	text-decoration: none;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-see-all-courses {
+	position: static;
+	width: auto;
+	margin: 7px 0 0;
+	inset: auto;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li a:hover,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-see-all-courses:hover {
+	border-radius: 12px;
+	background: #263f67;
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li a.active {
+	border-radius: 12px;
+	background: #06d5d9;
+	color: #132241;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a:focus-visible,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile a:focus-visible,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile button:focus-visible {
+	outline: 2px solid #06d5d9 !important; /* Tutor sets outline:none!important on :focus. */
+	outline-offset: 2px;
+}
+
+/* Tutor's line icons take the text colour (currentColor). Tutor's Kids icons are drawings with fixed
+   colours: painting them in one colour would flatten them (Explore becomes a plain disc), so they are
+   shown in grey tones matched to the text: light on navy, dark on the turquoise current item. */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a svg,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile svg {
+	flex: none;
+	color: currentColor;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a svg:has([fill^="#"], [stroke^="#"]),
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile svg:has([fill^="#"], [stroke^="#"]) {
+	filter: grayscale(1) brightness(1.7) contrast(1.1);
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a.active svg:has([fill^="#"], [stroke^="#"]),
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a.active svg:has([fill^="#"], [stroke^="#"]) {
+	filter: grayscale(1) brightness(0.35) contrast(1.3);
+}
+
+/* Phones: Tutor's bottom bar and its "More" list in the same navy. */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile {
+	border-top-color: #132241;
+	background: #132241;
+	color-scheme: dark;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > button,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .tutor-dashboard-nav-mobile-text {
+	color: #e7efff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a:hover,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > button:hover,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a:hover .tutor-dashboard-nav-mobile-text,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > button:hover .tutor-dashboard-nav-mobile-text {
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a.active,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .active .tutor-dashboard-nav-mobile-text {
+	color: #06d5d9;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .tutor-dashboard-nav-mobile-icon {
+	border-radius: 10px;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .active .tutor-dashboard-nav-mobile-icon {
+	background: #06d5d9;
+	box-shadow: none;
+	color: #132241;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover {
+	border-color: #263f67;
+	background: #132241;
+	color: #e7efff;
+	color-scheme: dark;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a {
+	color: #e7efff;
+	font-size: 0.875rem;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a:hover {
+	background: #263f67;
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a.active,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a.active span {
+	color: #06d5d9;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li.tutor-dashboard-nav-mobile-more-back {
+	border-top-color: #263f67;
+}
+
+@media (max-width: 768px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* At exactly 768px Tutor hides both its sidebar and its phone bar: keep the phone bar. */
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile {
+		display: block;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar *,
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile * {
+		transition: none !important;
+	}
+}
+
+[data-tutor-motion="reduce"][data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar *,
+[data-tutor-motion="reduce"][data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile * {
+	transition: none !important;
+}
+
+/* ---------------- 0.8.1 Home only: a wider page on the pilot's dotted light blue ---------------- */
+[data-tutor-ui="kids"] body.tq-dash-home .tutor-dashboard-body {
+	background: #f0f6ff radial-gradient(rgba(212, 225, 243, 0.3) 1.4px, transparent 1.4px) 0 0 / 20px 20px;
+	color-scheme: light;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-home .tutor-dashboard-layout .tutor-dashboard-page {
+	max-width: 1350px;
+	padding-inline: 24px;
+}
+
+@media (max-width: 700px) {
+	[data-tutor-ui="kids"] body.tq-dash-home .tutor-dashboard-layout .tutor-dashboard-page {
+		padding-inline: 16px;
+	}
 }
 
 [data-tutor-ui="kids"] .tq-dash {
@@ -40,16 +323,12 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	font-size: 1rem;
 	line-height: 1.5;
 	text-align: left;
-	background: #ffffff;
+	background: transparent; /* 0.8.1: the dotted page shows through; the cards keep their own bodies. */
 	min-width: 0;
 	contain: inline-size; /* A long course or chapter name never makes Tutor's column wider than the screen. */
 }
 
-/* Tutor's dark mode: Home stays a light panel, so the selectors' labels keep their contrast. */
-[data-tutor-theme="dark"][data-tutor-ui="kids"] .tq-dash {
-	padding: 16px;
-	border-radius: 20px;
-}
+/* Tutor's dark mode: Home keeps its light dotted page (body.tq-dash-home), so its text keeps its contrast. */
 
 [data-tutor-ui="kids"] .tq-dash *,
 [data-tutor-ui="kids"] .tq-dash *::before,
@@ -122,6 +401,25 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	font-weight: 700;
 }
 
+/* 0.8.1: the label is for screen readers; a book icon stands before the course picker. */
+[data-tutor-ui="kids"] .tq-dash .tq-dash-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+[data-tutor-ui="kids"] .tq-dash__book {
+	display: inline-flex;
+	flex: none;
+	color: var(--tq-navy);
+}
+
 [data-tutor-ui="kids"] .tq-dash__select {
 	min-width: 0;
 	max-width: 100%;
@@ -164,7 +462,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	padding: 0 4px;
 	color: #0b6b4f;
 	font-size: 1rem;
-	font-weight: 800;
+	font-weight: 700;
 	text-decoration: none;
 }
 
@@ -188,7 +486,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	position: relative;
 	display: flex;
 	align-items: center;
-	min-height: clamp(280px, 28vw, 380px);
+	min-height: calc(155px + 11.8vw); /* 0.8.1: the pilot's height (325px at 1440, 276px at 1024). */
 	overflow: hidden;
 	border-radius: 24px;
 	background: var(--tq-navy);
@@ -236,7 +534,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 [data-tutor-ui="kids"] .tq-dash-hero__eyebrow {
 	color: var(--tq-turq);
 	font-size: 0.9375rem;
-	font-weight: 800;
+	font-weight: 700;
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 	overflow-wrap: anywhere;
@@ -244,8 +542,8 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 
 [data-tutor-ui="kids"] .tq-dash-hero__title {
 	color: #ffffff;
-	font-size: clamp(2rem, 1.4rem + 1.6vw, 2.75rem);
-	font-weight: 800;
+	font-size: clamp(1.625rem, 2.5vw, 2.75rem); /* 0.8.1: the pilot's size (36px at 1440, 26px at 1024). */
+	font-weight: 700;
 	line-height: 1.15;
 	overflow-wrap: anywhere;
 }
@@ -317,7 +615,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	background: var(--tq-yellow);
 	color: var(--tq-navy);
 	font-size: 1.0625rem;
-	font-weight: 800;
+	font-weight: 700;
 	text-decoration: none;
 	box-shadow: 0 4px 0 #c98f00;
 	transition: transform 0.15s ease, box-shadow 0.15s ease;
@@ -353,40 +651,48 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	min-width: 0;
 }
 
+/* 0.8.1: the pilot's card look: header colour, darker tone, light base. */
 [data-tutor-ui="kids"] .tq-dash-card {
-	--tq-head: var(--tq-blue);
-	--tq-tint: #eef4ff;
-	--tq-edge: #a9c3f2;
+	--tq-head: #2464dc;
+	--tq-tone: #15499d;
+	--tq-tint: #dfedff;
+	--tq-edge: #bccff4;
 	overflow: hidden;
-	border: 2px solid var(--tq-edge);
-	border-radius: 20px;
-	background: var(--tq-tint);
+	border: 1px solid var(--tq-head);
+	border-radius: 19px;
+	background-color: var(--tq-tint);
+	background-image: linear-gradient(125deg, var(--tq-tint), #ffffff 140%);
 	color: var(--tq-text);
 	box-shadow: 0 4px 0 var(--tq-edge);
+	box-shadow: 0 4px 0 color-mix(in srgb, var(--tq-head) 28%, white);
 }
 
 [data-tutor-ui="kids"] .tq-dash-card--project {
-	--tq-head: var(--tq-green);
-	--tq-tint: #ebf8ef;
-	--tq-edge: #9fd5b1;
+	--tq-head: #108344;
+	--tq-tone: #076634;
+	--tq-tint: #d8fae5;
+	--tq-edge: #bcdec9;
 }
 
 [data-tutor-ui="kids"] .tq-dash-card--exam {
-	--tq-head: var(--tq-orange);
-	--tq-tint: #fff3ea;
-	--tq-edge: #efbf9f;
+	--tq-head: #bc4a06;
+	--tq-tone: #963809;
+	--tq-tint: #ffead7;
+	--tq-edge: #eecab4;
 }
 
 [data-tutor-ui="kids"] .tq-dash-card--vault {
-	--tq-head: var(--tq-purple);
-	--tq-tint: #f4efff;
-	--tq-edge: #c8b2ef;
+	--tq-head: #7436d3;
+	--tq-tone: #5725aa;
+	--tq-tint: #efe5ff;
+	--tq-edge: #d5c3f2;
 }
 
 [data-tutor-ui="kids"] .tq-dash-card--topics {
 	--tq-head: #0f6c78;
-	--tq-tint: #ebf8f9;
-	--tq-edge: #9ed3d9;
+	--tq-tone: #0b525b;
+	--tq-tint: #e0f6f8;
+	--tq-edge: #bfd9dd;
 }
 
 [data-tutor-ui="kids"] .tq-dash-card > *:not(.tq-dash-card__head) {
@@ -404,9 +710,12 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px 12px;
+	min-height: 55px;
 	margin: 0 0 14px;
-	padding: 14px 20px;
-	background: var(--tq-head);
+	padding: 12px 20px;
+	border-radius: 17px 17px 0 0;
+	background-color: var(--tq-head); /* Kept under the gradient, and alone where color-mix is not supported. */
+	background-image: linear-gradient(115deg, var(--tq-head), color-mix(in srgb, var(--tq-head) 91%, black));
 	color: #ffffff;
 }
 
@@ -416,9 +725,9 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	gap: 10px;
 	min-width: 0;
 	color: #ffffff;
-	font-size: 1.375rem;
-	font-weight: 800;
-	line-height: 1.25;
+	font-size: 1.375rem; /* 0.8.1: the pilot's 22px headings (18px on phones). */
+	font-weight: 700;
+	line-height: 1.2;
 }
 
 [data-tutor-ui="kids"] .tq-dash-card__badge {
@@ -427,15 +736,30 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	background: #ffffff;
 	color: var(--tq-head);
 	font-size: 0.9375rem;
-	font-weight: 800;
+	font-weight: 700;
 	white-space: nowrap;
 }
 
-[data-tutor-ui="kids"] .tq-dash-card__sub {
-	margin-bottom: 12px;
-	color: var(--tq-muted);
+[data-tutor-ui="kids"] .tq-dash .tq-dash-card__sub {
+	margin-bottom: 9px;
+	color: #52617b;
+	font-size: 0.9375rem;
+	font-weight: 400;
+}
+
+/* 0.8.1: the activities card names the lesson, then the opening rule on a smaller line. */
+[data-tutor-ui="kids"] .tq-dash .tq-dash-card__lesson {
+	margin-bottom: 2px;
+	color: #243750;
 	font-size: 1rem;
-	font-weight: 600;
+	font-weight: 400;
+}
+
+[data-tutor-ui="kids"] .tq-dash .tq-dash-card__hint {
+	margin-bottom: 9px;
+	color: #52617b;
+	font-size: 0.875rem;
+	font-weight: 400;
 }
 
 [data-tutor-ui="kids"] .tq-dash-card__text,
@@ -486,7 +810,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	background: var(--tq-head);
 	color: #ffffff;
 	font-size: 1.125rem;
-	font-weight: 800;
+	font-weight: 700;
 	box-shadow: 0 3px 0 var(--tq-navy);
 }
 
@@ -509,7 +833,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 [data-tutor-ui="kids"] .tq-dash-row__t {
 	color: var(--tq-text);
 	font-size: 1.0625rem;
-	font-weight: 800;
+	font-weight: 700;
 	overflow-wrap: anywhere;
 }
 
@@ -534,7 +858,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	background: #e3ecfb;
 	color: #12408f;
 	font-size: 0.9375rem;
-	font-weight: 800;
+	font-weight: 700;
 	white-space: nowrap;
 }
 
@@ -585,7 +909,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	background: var(--tq-head, var(--tq-navy));
 	color: #ffffff;
 	font-size: 1rem;
-	font-weight: 800;
+	font-weight: 700;
 	text-decoration: none;
 	cursor: pointer;
 }
@@ -611,24 +935,60 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	margin-bottom: 14px;
 }
 
+/* 0.8.1: filled chips (yellow, blue, aqua in turn), like the pilot. */
 [data-tutor-ui="kids"] .tq-dash-chip {
 	display: inline-flex;
 	align-items: center;
 	min-height: 44px;
 	padding: 6px 14px;
-	border: 2px solid #c8b2ef;
-	border-radius: 12px;
-	background: #ffffff;
-	color: #4a1f99;
-	font-size: 1rem;
-	font-weight: 800;
+	border: 1px solid #ffffff;
+	border-radius: 8px;
+	background: #fff2ce;
+	color: #744600;
+	font-size: 0.9375rem;
+	font-weight: 700;
 	text-decoration: none;
-	box-shadow: 0 3px 0 #c8b2ef;
+	box-shadow: 0 3px 0 #bcb9df;
+}
+
+[data-tutor-ui="kids"] .tq-dash-chip--1 {
+	background: #dbeaff;
+	color: #124f99;
+}
+
+[data-tutor-ui="kids"] .tq-dash-chip--2 {
+	background: #d3f8f4;
+	color: #006662;
 }
 
 [data-tutor-ui="kids"] a.tq-dash-chip:hover {
-	border-color: var(--tq-purple);
-	color: #4a1f99;
+	border-color: currentColor;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-chip--0:hover {
+	color: #744600;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-chip--1:hover {
+	color: #124f99;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-chip--2:hover {
+	color: #006662;
+}
+
+/* 0.8.1: an outlined panel link (Open Tool Vault). */
+[data-tutor-ui="kids"] .tq-dash-btn--line {
+	padding: 7px 13px;
+	border: 1px solid currentColor;
+	background: #ffffff;
+	color: var(--tq-tone, var(--tq-navy));
+}
+
+[data-tutor-ui="kids"] .tq-dash-btn--line:hover {
+	background: var(--tq-tint, #ffffff);
+	color: var(--tq-tone, var(--tq-navy));
+	filter: none;
 }
 
 /* "How to unlock" (a native disclosure). */
@@ -702,7 +1062,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 [data-tutor-ui="kids"] .tq-dash-state__title {
 	color: var(--tq-text);
 	font-size: 1.375rem;
-	font-weight: 800;
+	font-weight: 700;
 }
 
 [data-tutor-ui="kids"] .tq-dash-state__actions {
@@ -737,7 +1097,8 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 @media (max-width: 1100px) {
 	[data-tutor-ui="kids"] .tq-dash-hero__text {
 		width: min(56%, 460px);
-		padding-left: 32px;
+		gap: 8px;
+		padding: 22px 0 22px 32px; /* 0.8.1: the pilot's tighter hero on tablets. */
 	}
 }
 
@@ -795,6 +1156,10 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 
 	[data-tutor-ui="kids"] .tq-dash-card__head {
 		padding: 12px 14px;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-card__title {
+		font-size: 1.125rem;
 	}
 
 	[data-tutor-ui="kids"] .tq-dash-row {

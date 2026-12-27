@@ -158,6 +158,20 @@ final class TutorAdapter {
 	}
 
 	/**
+	 * 0.8.1: title of a Tutor lesson, or '' when the post is not a Tutor lesson.
+	 *
+	 * @param int $lesson_id Lesson id.
+	 * @return string
+	 */
+	public function lesson_title( $lesson_id ) {
+		$lesson_id = (int) $lesson_id;
+		if ( $lesson_id <= 0 || ! $this->is_available() || get_post_type( $lesson_id ) !== tutor()->lesson_post_type ) {
+			return '';
+		}
+		return trim( wp_strip_all_tags( (string) get_the_title( $lesson_id ) ) );
+	}
+
+	/**
 	 * Course of a lesson, or 0 when the post is not a Tutor lesson.
 	 *
 	 * @param int $lesson_id Lesson id.
@@ -379,19 +393,46 @@ final class TutorAdapter {
 	 * @return bool
 	 */
 	public function is_dashboard_home() {
-		if ( ! $this->is_available() || is_admin() ) {
-			return false;
-		}
-		try {
-			if ( ! tutor_utils()->is_dashboard_page() ) {
-				return false;
-			}
-		} catch ( \Throwable $e ) {
+		if ( ! $this->is_dashboard_page() ) {
 			return false;
 		}
 		global $wp_query;
 		$sub = ( $wp_query && isset( $wp_query->query_vars['tutor_dashboard_page'] ) ) ? (string) $wp_query->query_vars['tutor_dashboard_page'] : '';
 		return '' === $sub || 'index' === $sub;
+	}
+
+	/**
+	 * 0.8.1: any page of Tutor's frontend dashboard (Home, Courses, Discussions, Settings ...).
+	 *
+	 * @return bool
+	 */
+	public function is_dashboard_page() {
+		if ( ! $this->is_available() || is_admin() ) {
+			return false;
+		}
+		try {
+			return (bool) tutor_utils()->is_dashboard_page();
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * 0.8.1: Tutor's "Brand Logo, Dark Mode" image is set (Tutor LMS > Settings > Design >
+	 * Appearance > Brand Logo > Dark Mode). Tutor prints it in the dashboard sidebar.
+	 *
+	 * @return bool
+	 */
+	public function has_dark_brand_logo() {
+		if ( ! $this->is_available() || ! function_exists( 'get_tutor_option' ) ) {
+			return false;
+		}
+		try {
+			$id = absint( get_tutor_option( 'brand_logo_dark', 0 ) );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+		return $id > 0 && wp_attachment_is_image( $id );
 	}
 
 	/**

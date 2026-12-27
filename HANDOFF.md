@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.8.0 (Home dashboard and saved places).
-- Previous: 0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities),
+- Released: 0.8.1 (Home look closer to the pilot: navy menu on every learner dashboard page).
+- Previous: 0.8.0 (Home dashboard and saved places),
+  0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities),
   0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload),
   0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3),
   0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match),
@@ -19,7 +20,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 13 with 0.8.0 (migration 13: saved places `tq_places`; it runs on the first page load after
+- Database schema: 13 with 0.8.0 and 0.8.1 (0.8.1 has no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
   changes for anyone until an administrator turns it on); 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
@@ -39,7 +40,7 @@
 - Phase 5: learner workspace (menu, resume, Tool Vault, My activities, private content upload) —
   released (0.7.0), reference look released (0.7.1), not tested on staging.
 - Phase 6: new Home dashboard for Tutor's learner dashboard and saved places — released (0.8.0),
-  setting off by default, not tested on staging.
+  look closer to the pilot released (0.8.1), setting off by default, not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -746,7 +747,61 @@
 - Schema 13 with the 0.7.1 code (rollback): 0.7.1's migrator does nothing on a newer database and
   never touches `tq_places` (round trip tested).
 
+### Home look closer to the pilot (0.8.1)
+
+- No migration (schema 13), nothing new stored. Setting off = 0.7.1 (20 rendered pages identical).
+- Two body classes (`Integration\TutorDashboard`):
+  - `tq-dash-learner` (menu rules) = setting on AND `TutorAdapter::is_dashboard_page()` (any page of
+    Tutor's frontend dashboard) AND `HomeService::shows_home()`;
+  - `tq-dash-home` (width, background, profile card, hero, cards) = setting on AND
+    `TutorAdapter::is_dashboard_home()` AND `shows_home()`;
+  - `tq-dash-logo` when Tutor's dark-mode brand logo is a valid image.
+  `assets/src/styles/dashboard.css` and `dashboard.js` are enqueued under `tq-dash-learner`; the
+  no-cache headers only on Home. Modern learners, teachers, administrators and learners without
+  Home get no new class and no new file (counted in the browser).
+- Logo: Tutor LMS -> Settings -> Design -> Appearance -> Brand Logo -> Dark Mode
+  (`brand_logo_dark`). Without it the menu shows the site name in two white lines (first word,
+  then the rest in small capitals), split by `dashboard.js`; one line without JavaScript. Tutor
+  prints no sidebar logo when its own "show site header" option is on.
+- Profile card: Tutor LMS -> Settings -> Advanced -> Options -> Profile Completion. Printed below
+  Home (it was above).
+- Menu (CSS only, Tutor markup untouched): navy #132241, 220px, items 12px 15px, weight 600,
+  radius 12px, hover #263f67, current item turquoise #06d5d9 with navy text, Explore Courses as
+  the last item, original rocket picture (`assets/img/sidebar-art.svg`, hidden under 900px tall
+  and on phones), navy phone bar and "More" list, 2px turquoise focus ring, no transitions with
+  reduced motion (system or Tutor setting), same in Tutor's dark mode. At exactly 768px Tutor
+  hides both its sidebar and its phone bar; the phone bar stays for these learners.
+- Tutor's Kids menu icons are drawings with fixed colours: shown in grey tones matched to the text
+  (light on navy, dark on the current item); line icons such as Tool Vault use currentColor.
+- Home: page up to 1350px wide on the pilot's dotted light blue (#f0f6ff, 20px dots), book icon
+  before the course picker ("My course" kept for screen readers), hero 325px high at 1440 and
+  276px at 1024 with the pilot's heading size, eyebrow "Chapter N · <display name>" (the lesson
+  home keeps its own eyebrow), activities card shows the Tutor lesson title then the opening rule
+  on a smaller line, open rows no longer show the tool name, card headers in the pilot's colours
+  with compass / flag / clipboard / layers icons, Tool Vault note "Explore your robot blocks.",
+  filled chips, panel links outlined with a chevron, weights 700.
+- Accepted differences from the pilot (owner decision, 0.8.1): Tutor's Kids icons (grey tones),
+  no "T" logo mark (the owner uploads a logo), Tutor's menu items instead of the pilot's, Tutor's
+  top bar without the Learner/Teacher switch and bell, no right-column cards (messages, badges,
+  live class, learn at your own pace) yet, Tutor's phone bar instead of a hamburger menu, our own
+  rocket picture.
+- Tutor Pro: the "No Notifications Yet" panel comes from Tutor Pro (not in Tutor 4.2.5 free, added
+  through `tutor_dashboard/before_header_button`); Tutor Pro's source was not available, so it is
+  not styled and its file and version are not known.
+
 ## Tests run
+
+- 0.8.1, outside the repo unless named: `php -l` on all 99 PHP files, `node --check` on all 16 JS
+  files, unit tests 24 suites 1589 checks (`dashboard.test.js` 23: name split, CSS scope, picture),
+  0.8.0 flow 425 of 425 on a local MariaDB with made-up data (new phase: body classes and
+  stylesheet requests on Home and 8 other dashboard pages, none for 9 kinds of user without Home,
+  setting off, dark logo, profile card order). Headless Edge with real key presses: menu suite
+  1131 checks (menu on Home and 4 other pages at 1920 to 360 wide, keyboard order and focus ring,
+  phone "More", Home width, hero size, cards, chips, links, Tutor content column identical with and
+  without 0.8.1, no asset request for Modern/teacher/administrator/unticked/setting off, reduced
+  motion, dark mode); Home suite (0.8.0 checks inside a mock of Tutor 4.2.5's sidebar) 45 jobs;
+  0.7.1 suite with the setting off 60 jobs (4 known INFO lines as on 0.7.1); setting-off markup
+  vs 0.7.1 20 of 20 identical; leak check: no new overlap.
 
 - 0.8.0, outside the repo unless named: `php -l` on all 99 PHP files,
   `node --check` on all 16 JS files. Unit tests (in the repo): 24 suites, 1571 checks, all pass
@@ -1010,6 +1065,12 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Home look closer to the pilot (0.8.1) — NOT RUN: WordPress staging with Tutor 4.2.5 (and Tutor Pro),
+real devices, real keyboard and screen readers. On staging: navy menu on Home, Courses,
+Discussions, Calendar and Settings for a Home learner; Tutor's own menu for a Modern learner, a
+teacher and an administrator; logo with and without a dark-mode brand logo; profile card below
+Home with Profile Completion on; phone bar and "More" list; Tutor Pro's notifications panel.
+
 New Home dashboard (0.8.0) — NOT RUN: WordPress staging, real devices (phone, tablet, computer)
 and screen readers. Staging list (take a database backup first):
 
@@ -1259,6 +1320,16 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Home look closer to the pilot (0.8.1):
+
+- Tutor's Kids menu icons cannot take the text colour without losing their drawing (Explore would
+  become a plain disc); they are shown in grey tones.
+- At exactly 768px wide Tutor shows no menu at all; we keep the phone bar for Home learners only.
+- The Settings page is not in Tutor's menu, so no item is current there (as in Tutor).
+- Tutor Pro's notifications panel is not styled (source not available).
+- The Tool Vault note is a fixed sentence ("Explore your robot blocks.") for every chapter.
+- Rollback to 0.8.0: install the 0.8.0 zip; no data change (no migration, nothing stored).
+
 New Home dashboard (0.8.0), differences from the plan and the pilot:
 
 - Activity 2 trial tabs are 1-4 (the 4th is Compare), not 1-3; a bad position is 400, not 422.
@@ -1460,6 +1531,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.8.1 release: on staging, update, check `tq_db_version` = 13, run the 0.8.1 NOT RUN list
+(setting off first, then on) with test accounts (synthetic email addresses) and made-up data only;
+then the 0.8.0 list.
 
 After the 0.8.0 release: back up the staging database, update, check `tq_db_version` = 13, then
 run the 0.8.0 staging list (setting off first, then on) with test accounts (synthetic email

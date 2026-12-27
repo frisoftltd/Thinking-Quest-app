@@ -31,7 +31,9 @@ final class HomeView {
 		'clock' => 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 3',
 		'edit'  => 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
 		'play'  => 'M8 5v14l11-7z',
-		'tools' => 'M14 7l3-3 3 3-3 3 M17 4l-9 9 M4 20l4-1 1-4-3 0z',
+		'compass' => 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M15.5 8.5l-2 5-5 2 2-5z',
+		'flag'    => 'M5 21V4 M5 4h11l-2.5 4 2.5 4H5',
+		'layers' => 'M12 3l9 5-9 5-9-5z M3 12.5l9 5 9-5 M3 16.5l9 5 9-5',
 		'book'  => 'M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z M20 4h-4a3 3 0 0 0-3 3',
 		'star'  => 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
 	);
@@ -78,7 +80,8 @@ final class HomeView {
 		<div class="tq-dash" data-tq-dash data-tq-dash-config="<?php echo esc_attr( (string) wp_json_encode( $config ) ); ?>">
 			<div class="tq-dash__bar">
 				<form class="tq-dash__pick" method="get" action="<?php echo esc_url( $v['action'] ); ?>" data-tq-dash-form>
-					<label class="tq-dash__label" for="tq-dash-course"><?php esc_html_e( 'My course', 'tangnest-thinking-quest' ); ?></label>
+					<label class="tq-dash__label tq-dash-sr" for="tq-dash-course"><?php esc_html_e( 'My course', 'tangnest-thinking-quest' ); ?></label>
+					<span class="tq-dash__book" aria-hidden="true"><?php echo self::icon( 'book', 22 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
 					<select class="tq-dash__select" id="tq-dash-course" name="tq_course" data-tq-dash-course>
 						<?php foreach ( $v['courses'] as $course ) : ?>
 							<option value="<?php echo esc_attr( (string) $course['id'] ); ?>"<?php selected( (int) $course['id'], (int) $v['course'] ); ?>><?php echo esc_html( $course['title'] ); ?></option>
@@ -375,7 +378,7 @@ final class HomeView {
 		?>
 		<section class="tq-dash-card tq-dash-card--acts" aria-labelledby="tq-dash-acts-title">
 			<header class="tq-dash-card__head">
-				<h3 class="tq-dash-card__title" id="tq-dash-acts-title"><?php echo self::icon( 'clipboard', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'My activities', 'tangnest-thinking-quest' ); ?></span></h3>
+				<h3 class="tq-dash-card__title" id="tq-dash-acts-title"><?php echo self::icon( 'compass', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'My activities', 'tangnest-thinking-quest' ); ?></span></h3>
 				<span class="tq-dash-card__badge">
 					<?php
 					/* translators: 1: verified activities, 2: activities. */
@@ -383,7 +386,10 @@ final class HomeView {
 					?>
 				</span>
 			</header>
-			<p class="tq-dash-card__sub"><?php esc_html_e( 'Each activity opens when you submit the one before it.', 'tangnest-thinking-quest' ); ?></p>
+			<?php if ( isset( $c['lesson'] ) && '' !== (string) $c['lesson'] ) : ?>
+				<p class="tq-dash-card__lesson"><?php echo esc_html( $c['lesson'] ); ?></p>
+			<?php endif; ?>
+			<p class="tq-dash-card__hint"><?php esc_html_e( 'Each activity opens when you submit the one before it.', 'tangnest-thinking-quest' ); ?></p>
 			<ol class="tq-dash-rows">
 				<?php foreach ( $c['rows'] as $row ) : ?>
 					<?php
@@ -392,7 +398,7 @@ final class HomeView {
 					$sub    = $row['locked'] > 0
 						/* translators: %d: number of the activity to submit first. */
 						? sprintf( __( 'Opens when you submit Activity %d.', 'tangnest-thinking-quest' ), (int) $row['locked'] )
-						: $row['sub'];
+						: ''; // 0.8.1: open rows show the title only, like the pilot.
 					$inner  = '<span class="tq-dash-row__n" aria-hidden="true">' . esc_html( (string) $row['n'] ) . '</span>'
 						. '<span class="tq-dash-row__body"><small class="tq-dash-row__k">' . esc_html( $number ) . '</small>'
 						. '<b class="tq-dash-row__t">' . esc_html( $row['title'] ) . '</b>'
@@ -420,7 +426,7 @@ final class HomeView {
 		?>
 		<section class="tq-dash-card tq-dash-card--project" aria-labelledby="tq-dash-project-title">
 			<header class="tq-dash-card__head">
-				<h3 class="tq-dash-card__title" id="tq-dash-project-title"><?php echo self::icon( 'folder', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'My project', 'tangnest-thinking-quest' ); ?></span></h3>
+				<h3 class="tq-dash-card__title" id="tq-dash-project-title"><?php echo self::icon( 'flag', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'My project', 'tangnest-thinking-quest' ); ?></span></h3>
 				<?php echo $c['unlocked'] ? self::pill( $c['status'] ) : self::pill( HomeSummary::LOCKED ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill(). ?>
 			</header>
 			<?php if ( '' !== $sub ) : ?>
@@ -429,7 +435,7 @@ final class HomeView {
 			<?php if ( ! $c['unlocked'] ) : ?>
 				<p class="tq-dash-card__text"><?php esc_html_e( 'Your teacher needs to verify all your activities to unlock your project.', 'tangnest-thinking-quest' ); ?></p>
 				<details class="tq-dash-unlock">
-					<summary class="tq-dash-btn tq-dash-btn--plain"><?php esc_html_e( 'How to unlock', 'tangnest-thinking-quest' ); ?></summary>
+					<summary class="tq-dash-btn tq-dash-btn--line"><?php esc_html_e( 'How to unlock', 'tangnest-thinking-quest' ); ?></summary>
 					<p><?php esc_html_e( 'Still to be verified:', 'tangnest-thinking-quest' ); ?></p>
 					<ul class="tq-dash-unlock__list">
 						<?php foreach ( $c['waits'] as $wait ) : ?>
@@ -463,7 +469,7 @@ final class HomeView {
 					</span>
 				</p>
 				<?php if ( '' !== (string) $c['url'] ) : ?>
-					<a class="tq-dash-btn tq-dash-btn--green" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open my project', 'tangnest-thinking-quest' ); ?></a>
+					<a class="tq-dash-btn tq-dash-btn--line" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open my project', 'tangnest-thinking-quest' ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
 				<?php endif; ?>
 			<?php endif; ?>
 		</section>
@@ -478,7 +484,7 @@ final class HomeView {
 		?>
 		<section class="tq-dash-card tq-dash-card--exam" aria-labelledby="tq-dash-exam-title">
 			<header class="tq-dash-card__head">
-				<h3 class="tq-dash-card__title" id="tq-dash-exam-title"><?php echo self::icon( 'chart', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Examination', 'tangnest-thinking-quest' ); ?></span></h3>
+				<h3 class="tq-dash-card__title" id="tq-dash-exam-title"><?php echo self::icon( 'clipboard', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Examination', 'tangnest-thinking-quest' ); ?></span></h3>
 				<?php echo self::pill( HomeSummary::SOON ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill(). ?>
 			</header>
 			<?php if ( '' !== $sub ) : ?>
@@ -496,26 +502,25 @@ final class HomeView {
 		?>
 		<section class="tq-dash-card tq-dash-card--vault" aria-labelledby="tq-dash-vault-title">
 			<header class="tq-dash-card__head">
-				<h3 class="tq-dash-card__title" id="tq-dash-vault-title"><?php echo self::icon( 'tools', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Tool Vault', 'tangnest-thinking-quest' ); ?></span></h3>
+				<h3 class="tq-dash-card__title" id="tq-dash-vault-title"><?php echo self::icon( 'layers', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Tool Vault', 'tangnest-thinking-quest' ); ?></span></h3>
 			</header>
-			<?php if ( '' !== (string) $c['title'] ) : ?>
-				<p class="tq-dash-card__sub"><?php echo esc_html( $c['title'] ); ?></p>
-			<?php endif; ?>
+			<p class="tq-dash-card__sub"><?php esc_html_e( 'Explore your robot blocks.', 'tangnest-thinking-quest' ); ?></p>
 			<?php if ( $c['chips'] ) : ?>
 				<ul class="tq-dash-chips">
-					<?php foreach ( $c['chips'] as $chip ) : ?>
+					<?php foreach ( array_values( $c['chips'] ) as $i => $chip ) : ?>
+						<?php $tone = 'tq-dash-chip tq-dash-chip--' . ( (int) $i % 3 ); ?>
 						<li>
 							<?php if ( '' !== (string) $chip['url'] ) : ?>
-								<a class="tq-dash-chip" href="<?php echo esc_url( $chip['url'] ); ?>"><?php echo esc_html( $chip['name'] ); ?></a>
+								<a class="<?php echo esc_attr( $tone ); ?>" href="<?php echo esc_url( $chip['url'] ); ?>"><?php echo esc_html( $chip['name'] ); ?></a>
 							<?php else : ?>
-								<span class="tq-dash-chip"><?php echo esc_html( $chip['name'] ); ?></span>
+								<span class="<?php echo esc_attr( $tone ); ?>"><?php echo esc_html( $chip['name'] ); ?></span>
 							<?php endif; ?>
 						</li>
 					<?php endforeach; ?>
 				</ul>
 			<?php endif; ?>
 			<?php if ( '' !== (string) $c['url'] ) : ?>
-				<a class="tq-dash-btn tq-dash-btn--purple" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open Tool Vault', 'tangnest-thinking-quest' ); ?></a>
+				<a class="tq-dash-btn tq-dash-btn--line" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open Tool Vault', 'tangnest-thinking-quest' ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
 			<?php endif; ?>
 		</section>
 		<?php
@@ -561,7 +566,7 @@ final class HomeView {
 				<?php endif; ?>
 			<?php endif; ?>
 			<?php if ( '' !== (string) $c['url'] ) : ?>
-				<a class="tq-dash-btn tq-dash-btn--plain" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open the course page', 'tangnest-thinking-quest' ); ?></a>
+				<a class="tq-dash-btn tq-dash-btn--line" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open the course page', 'tangnest-thinking-quest' ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
 			<?php endif; ?>
 		</section>
 		<?php

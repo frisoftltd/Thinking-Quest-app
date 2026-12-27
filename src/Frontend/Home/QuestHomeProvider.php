@@ -205,6 +205,7 @@ final class QuestHomeProvider implements HomeProvider {
 		}
 		$panel['cards'][] = array(
 			'type'     => 'activities',
+			'lesson'   => '' !== $lesson ? $this->adapter->lesson_title( (int) $chapter['tutor_lesson_id'] ) : '',
 			'rows'     => $act_rows,
 			'verified' => $verified_acts,
 			'total'    => count( $activity_keys ),
@@ -291,7 +292,8 @@ final class QuestHomeProvider implements HomeProvider {
 			$hash = $unlocked ? '#tq-project' : '#tq-activities';
 		}
 		$panel['hero'] = array(
-			'eyebrow'        => isset( $texts['eyebrow'] ) ? (string) $texts['eyebrow'] : (string) $chapter['title'],
+			/* translators: 1: chapter number, 2: chapter name. */
+			'eyebrow'        => sprintf( __( 'Chapter %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $chapter['position'], isset( $texts['display'] ) && '' !== (string) $texts['display'] ? (string) $texts['display'] : (string) $chapter['title'] ),
 			'heading'        => isset( $texts['title'] ) ? (string) $texts['title'] : (string) $chapter['title'],
 			'text'           => isset( $texts['text'] ) ? (string) $texts['text'] : '',
 			'progress_label' => 'chapter',

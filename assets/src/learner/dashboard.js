@@ -7,7 +7,10 @@
  * Nothing is stored in the browser (no localStorage, no IndexedDB). When the page comes back
  * from the browser's Back/Forward cache it is reloaded, so Home always shows fresh state.
  *
- * Node: window is absent; only the pure helper is exported for the unit tests.
+ * 0.8.1: on every dashboard page of a Home learner, when Tutor shows the site name instead of a
+ * dark-mode logo, the name is split into two lines in the menu ("Tangnest" over "STEM ACADEMY").
+ *
+ * Node: window is absent; only the pure helpers are exported for the unit tests.
  */
 (function () {
 	'use strict';
@@ -19,6 +22,43 @@
 			out.chapter = Number(chapter);
 		}
 		return out;
+	}
+
+	/** 0.8.1: the site name as two lines: the first word, then the rest (may be empty). */
+	function brandParts(name) {
+		var words = String(name || '').replace(/\s+/g, ' ').trim().split(' ');
+		var first = words.shift() || '';
+		return { name: first, sub: words.join(' ') };
+	}
+
+	function brand() {
+		var body = document.body;
+		if (!body || !body.classList.contains('tq-dash-learner') || body.classList.contains('tq-dash-logo')) {
+			return;
+		}
+		var logo = document.querySelector('.tutor-dashboard-sidebar-logo .tutor-brand-logo');
+		if (!logo || logo.classList.contains('tq-dash-brand')) {
+			return;
+		}
+		var parts = brandParts(logo.getAttribute('aria-label'));
+		if (!parts.name) {
+			return;
+		}
+		var wrap = document.createElement('span');
+		wrap.setAttribute('aria-hidden', 'true');
+		var line = document.createElement('span');
+		line.className = 'tq-dash-brand__name';
+		line.textContent = parts.name;
+		wrap.appendChild(line);
+		if (parts.sub) {
+			var sub = document.createElement('span');
+			sub.className = 'tq-dash-brand__sub';
+			sub.textContent = parts.sub;
+			wrap.appendChild(sub);
+		}
+		logo.classList.add('tq-dash-brand');
+		logo.setAttribute('role', 'img');
+		logo.appendChild(wrap);
 	}
 
 	function init(root) {
@@ -120,6 +160,7 @@
 			}
 		});
 		var start = function () {
+			brand();
 			Array.prototype.forEach.call(document.querySelectorAll('[data-tq-dash]'), init);
 		};
 		if (document.readyState === 'loading') {
@@ -129,6 +170,6 @@
 		}
 	}
 	if (typeof module !== 'undefined' && module.exports) {
-		module.exports = { body: body };
+		module.exports = { body: body, brandParts: brandParts };
 	}
 }());
