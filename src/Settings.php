@@ -60,4 +60,48 @@ final class Settings {
 		$all['auto_show_in_lesson'] = (bool) $show;
 		update_option( self::OPTION, $all, false );
 	}
+
+	/**
+	 * 0.8.0: whether the new Home dashboard replaces Tutor's learner dashboard home (off by default).
+	 *
+	 * @return bool
+	 */
+	public static function home_dashboard() {
+		$all = self::all();
+		return ! empty( $all['home_dashboard'] );
+	}
+
+	/**
+	 * @param bool $on Use the new Home.
+	 */
+	public static function set_home_dashboard( $on ) {
+		$all                   = self::all();
+		$all['home_dashboard'] = (bool) $on;
+		update_option( self::OPTION, $all, false );
+	}
+
+	/**
+	 * 0.8.0: Tutor courses the administrator ticked for the new Home (courses with a mapped,
+	 * published chapter are always included, see DashboardRules::listed_courses()).
+	 *
+	 * @return int[]
+	 */
+	public static function home_courses() {
+		$all = self::all();
+		$ids = isset( $all['home_courses'] ) && is_array( $all['home_courses'] ) ? $all['home_courses'] : array();
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		sort( $ids );
+		return $ids;
+	}
+
+	/**
+	 * @param int[] $ids Course ids.
+	 */
+	public static function set_home_courses( $ids ) {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+		sort( $ids );
+		$all                 = self::all();
+		$all['home_courses'] = $ids;
+		update_option( self::OPTION, $all, false );
+	}
 }

@@ -23,6 +23,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration009FinalProject;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration010Reviews;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration011ActivitiesV3;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration012Workspace;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration013Places;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -52,6 +53,9 @@ final class Migrator {
 	/** The learner workspace needs migration 12 (resume place, chapter status, private content). 0.7.0 */
 	const WORKSPACE_SCHEMA = 12;
 
+	/** Saved places per activity and stage (tq_places) need migration 13. 0.8.0 */
+	const PLACES_SCHEMA = 13;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -71,6 +75,7 @@ final class Migrator {
 			10 => Migration010Reviews::class,
 			11 => Migration011ActivitiesV3::class,
 			12 => Migration012Workspace::class,
+			13 => Migration013Places::class,
 		);
 	}
 
@@ -139,6 +144,16 @@ final class Migrator {
 	 */
 	public static function workspace_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::WORKSPACE_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has the saved-places table (0.8.0). Below 13 places live only
+	 * in the tq_progress resume columns, as in 0.7.1, and the new Home stays off.
+	 *
+	 * @return bool
+	 */
+	public static function places_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::PLACES_SCHEMA;
 	}
 
 	/**

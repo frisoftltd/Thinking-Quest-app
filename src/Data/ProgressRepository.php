@@ -103,6 +103,31 @@ final class ProgressRepository {
 	}
 
 	/**
+	 * 0.8.0: the learner's records in one course with their last place (Home: the chapter used
+	 * last and the old single place). One query. Needs Migration012.
+	 *
+	 * @param int $course_id Course id.
+	 * @param int $user_id   User id.
+	 * @return array<int, array> chapter id => row (id, chapter_id and the resume_* columns).
+	 */
+	public function places_for_course( $course_id, $user_id ) {
+		global $wpdb;
+		if ( (int) $course_id <= 0 || (int) $user_id <= 0 ) {
+			return array();
+		}
+		$table = Tables::progress();
+		$rows  = $wpdb->get_results(
+			$wpdb->prepare( "SELECT id, chapter_id, resume_kind, resume_key, resume_step, resume_field, resume_content_version_id, resume_at FROM {$table} WHERE course_id = %d AND user_id = %d", (int) $course_id, (int) $user_id ),
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			$out[ (int) $row['chapter_id'] ] = $row;
+		}
+		return $out;
+	}
+
+	/**
 	 * 0.7.0: stores the learner's last place (no text). Needs Migration012.
 	 *
 	 * @param int   $id                 Record id.

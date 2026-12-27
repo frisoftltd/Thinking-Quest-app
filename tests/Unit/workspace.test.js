@@ -136,5 +136,26 @@ check('all done, place gone: newest save', 'activity-2', W.nextActivity(acts, do
 check('all done, nothing saved: the last one', 'activity-3', W.nextActivity(acts, { 'activity-1': { status: 'verified' }, 'activity-2': { status: 'verified' }, 'activity-3': { status: 'submitted' } }, null, null));
 check('no activities', null, W.nextActivity([], {}, null, null));
 
+console.log('--- placeFor turn (0.8.0)');
+check('prediction page on step 0', 2, W.placeFor({ key: 'activity-2', step: 0, v3: true, turn: { prediction: 2 } }).prediction);
+check('trial tab on step 1', 4, W.placeFor({ key: 'activity-2', step: 1, v3: true, turn: { trial: 4 } }).trial);
+check('prediction ignored on step 1', undefined, W.placeFor({ key: 'activity-2', step: 1, v3: true, turn: { prediction: 2 } }).prediction);
+check('trial ignored on step 0', undefined, W.placeFor({ key: 'activity-2', step: 0, v3: true, turn: { trial: 2 } }).trial);
+check('prediction 0 ignored', undefined, W.placeFor({ key: 'activity-2', step: 0, v3: true, turn: { prediction: 0 } }).prediction);
+check('string ignored', undefined, W.placeFor({ key: 'activity-2', step: 0, v3: true, turn: { prediction: '2' } }).prediction);
+check('no turn: as 0.7.1', { kind: 'activity', key: 'activity-2', step: '0', field: '' }, W.placeFor({ key: 'activity-2', step: 0, v3: true }));
+check('v2 activity: no turn', { kind: 'activity', key: 'activity-1', step: '', field: '' }, W.placeFor({ key: 'activity-1', step: 0, v3: false, turn: { prediction: 1 } }));
+
+console.log('--- dashRedirect (0.8.0)');
+[['', true, true], ['#', true, true], ['#tq-home', true, true], ['#tq-activity-2', true, false], ['#tq-vault-start', true, false], ['', false, false], ['#tq-home', null, false]].forEach(function (c) {
+	check('dashRedirect(' + JSON.stringify(c[0]) + ', ' + c[1] + ')', c[2], W.dashRedirect(c[0], c[1]));
+});
+
+console.log('--- vaultAnchor (0.8.0)');
+check('when_started', 'start', W.vaultAnchor('when_started'));
+check('drive', 'drive', W.vaultAnchor('drive'));
+check('turn', 'turn', W.vaultAnchor('turn'));
+check('none', '', W.vaultAnchor(null));
+
 console.log('\n' + (checks - failures) + ' of ' + checks + ' checks passed.');
 process.exit(failures ? 1 : 0);

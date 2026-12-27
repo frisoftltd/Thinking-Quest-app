@@ -111,6 +111,8 @@ final class LearnerMenu {
 	 *     @type array  $items  items().
 	 *     @type string $back   Course page URL ('' = none).
 	 *     @type bool   $lesson On the mapped lesson ("Course lessons" opens Tutor's list).
+	 *     @type string $dash   0.8.0: dashboard address for a learner who gets the new Home ('' = none;
+	 *                          then CSS hides this menu and the top bar has "← Dashboard").
 	 * }
 	 */
 	public function render( $m ) {
@@ -118,7 +120,7 @@ final class LearnerMenu {
 		$groups = self::groups();
 		$soon   = __( 'Opening soon', 'tangnest-thinking-quest' );
 		?>
-		<div class="tq-chapter tq-shell" data-tq-shell>
+		<div class="tq-chapter tq-shell<?php echo ! empty( $m['dash'] ) ? ' tq-shell--dash' : ''; ?>" data-tq-shell>
 			<nav class="tq-nav" id="<?php echo esc_attr( $nav_id ); ?>" aria-label="<?php esc_attr_e( 'Learner menu', 'tangnest-thinking-quest' ); ?>">
 				<div class="tq-nav__head">
 					<p class="tq-logo"><?php echo self::logo_mark(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-logo__text">Tangnest<small><?php esc_html_e( 'Thinking Quest', 'tangnest-thinking-quest' ); ?></small></span></p>
@@ -181,19 +183,24 @@ final class LearnerMenu {
 	 *     @type int    $current  This chapter's id.
 	 *     @type string $display  This chapter's display name (content home.php).
 	 *     @type bool   $switch   Show the Learner / Teacher switch (staff who may open Review work).
+	 *     @type string $dash     0.8.0: dashboard address ("← Dashboard" and "Course lessons"), or ''.
 	 * }
 	 */
 	public function topbar( $t ) {
 		$nav_id    = 'tq-nav-' . $t['id'];
 		$select_id = 'tq-chapter-pick-' . $t['id'];
+		$dash      = isset( $t['dash'] ) ? (string) $t['dash'] : '';
+		// With no dashboard address the output is byte for byte the 0.7.1 top bar.
 		?>
-		<header class="tq-tb" data-tq-topbar>
+		<header class="tq-tb<?php echo '' !== $dash ? ' tq-tb--dash' : ''; ?>" data-tq-topbar>
 			<div class="tq-tb__who">
-				<button type="button" class="tq-tb__menu" data-tq-nav-open aria-controls="<?php echo esc_attr( $nav_id ); ?>" aria-expanded="false"><?php echo self::icon( 'menu', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-sr"><?php esc_html_e( 'Menu', 'tangnest-thinking-quest' ); ?></span></button>
-				<b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b>
+				<?php if ( '' !== $dash ) : ?><a class="tq-tb__dash" href="<?php echo esc_url( $dash ); ?>" data-tq-dash-back><?php echo self::icon( 'back', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Dashboard', 'tangnest-thinking-quest' ); ?></span></a>
+				<?php endif; ?><?php if ( '' === $dash ) : ?><button type="button" class="tq-tb__menu" data-tq-nav-open aria-controls="<?php echo esc_attr( $nav_id ); ?>" aria-expanded="false"><?php echo self::icon( 'menu', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-sr"><?php esc_html_e( 'Menu', 'tangnest-thinking-quest' ); ?></span></button>
+<?php endif; ?>				<b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b>
 			</div>
 			<div class="tq-tb__tools">
-				<select class="tq-tb__pick" id="<?php echo esc_attr( $select_id ); ?>" data-tq-chapter-pick aria-label="<?php esc_attr_e( 'Chapter', 'tangnest-thinking-quest' ); ?>">
+				<?php if ( '' !== $dash ) : ?><button type="button" class="tq-tb__lessons" data-tq-course-lessons aria-expanded="false"><?php echo self::icon( 'menu', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Course lessons', 'tangnest-thinking-quest' ); ?></span></button>
+				<?php endif; ?><select class="tq-tb__pick" id="<?php echo esc_attr( $select_id ); ?>" data-tq-chapter-pick aria-label="<?php esc_attr_e( 'Chapter', 'tangnest-thinking-quest' ); ?>">
 					<?php foreach ( $t['chapters'] as $chapter ) : ?>
 						<?php
 						$published = ChapterRepository::is_published( $chapter );
@@ -229,8 +236,8 @@ final class LearnerMenu {
 	 *
 	 * @return array<string, mixed>
 	 */
-	public static function strings() {
-		return array(
+	public static function strings( $dash = false ) {
+		$out = array(
 			'continue'         => __( 'Continue where I left off', 'tangnest-thinking-quest' ),
 			'explore'          => __( 'Explore the Tool Vault', 'tangnest-thinking-quest' ),
 			'noteChanged'      => __( 'This activity was updated, so we opened its beginning. Your saved text is still here.', 'tangnest-thinking-quest' ),
@@ -258,5 +265,15 @@ final class LearnerMenu {
 			/* translators: 1: number verified, 2: number of parts. */
 			'verifiedOf'       => __( '%1$s of %2$s verified', 'tangnest-thinking-quest' ),
 		);
+		if ( $dash ) {
+			// 0.8.0: the lesson page of a learner who gets the new Home (absent otherwise, as in 0.7.1).
+			$out['dashSaving']     = __( 'Saving your work before you leave…', 'tangnest-thinking-quest' );
+			$out['dashFailed']     = __( 'Your latest work is not saved yet, so you stayed here. Your text is still on this page. Check your connection, then try again.', 'tangnest-thinking-quest' );
+			$out['dashRetry']      = __( 'Try again', 'tangnest-thinking-quest' );
+			/* translators: %s: activity number. */
+			$out['returnActivity'] = __( 'Return to Activity %s', 'tangnest-thinking-quest' );
+			$out['returnProject']  = __( 'Return to my project', 'tangnest-thinking-quest' );
+		}
+		return $out;
 	}
 }

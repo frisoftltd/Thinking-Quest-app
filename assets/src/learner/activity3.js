@@ -838,6 +838,7 @@
 						ui.trial = i;
 						self.act3Fill(key);
 						self.act3FocusStep();
+						self.act3Placed();
 					}
 				}, name);
 				buttons.push(b);
@@ -898,6 +899,14 @@
 			this.act3Fill(key);
 			if (!extra || !extra.noFocus) {
 				this.act3FocusStep();
+			}
+			this.act3Placed();
+		};
+
+		/** 0.8.0: the new step, prediction page or trial tab is the learner's place (only while saved places are on). */
+		App.prototype.act3Placed = function () {
+			if (this.wsQueue && this.ws && this.ws.places) {
+				this.wsQueue();
 			}
 		};
 
@@ -1662,6 +1671,7 @@
 							ui.trial = j;
 							self.act3Fill(key);
 							self.act3FocusStep();
+							self.act3Placed();
 						} })
 					]);
 				});

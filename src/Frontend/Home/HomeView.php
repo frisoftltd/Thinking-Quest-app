@@ -1,0 +1,569 @@
+<?php
+/**
+ * 0.8.0: the new Home markup (inside Tutor's learner dashboard, Kids mode).
+ *
+ * Everything is escaped here; every text is translatable. Course, chapter, activity and tool
+ * names come from the panel (Tutor or the published chapter content), never from this file.
+ * Styles: assets/src/styles/dashboard.css, all under [data-tutor-ui="kids"] .tq-dash.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Frontend\Home;
+
+use Tangnest\ThinkingQuest\Domain\DashboardRules;
+use Tangnest\ThinkingQuest\Domain\HomeSummary;
+use Tangnest\ThinkingQuest\Frontend\LearnerMenu;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class HomeView {
+
+	const IMG      = 'assets/img/castle-explorer.webp';
+	const IMG_SMALL = 'assets/img/castle-explorer-800.webp';
+
+	/** Extra line icons (24 x 24, stroke). */
+	const ICONS = array(
+		'lock'  => 'M6 11h12v10H6z M8 11V7a4 4 0 0 1 8 0v4',
+		'check' => 'M5 12l5 5L20 7',
+		'clock' => 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M12 7v5l3 3',
+		'edit'  => 'M4 20h4L19 9l-4-4L4 16z M14 6l4 4',
+		'play'  => 'M8 5v14l11-7z',
+		'tools' => 'M14 7l3-3 3 3-3 3 M17 4l-9 9 M4 20l4-1 1-4-3 0z',
+		'book'  => 'M4 4h7a3 3 0 0 1 3 3v13a2 2 0 0 0-2-2H4z M20 4h-4a3 3 0 0 0-3 3',
+		'star'  => 'M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z',
+	);
+
+	/**
+	 * @param string $name Icon key (ours or LearnerMenu's).
+	 * @param int    $size Size in px.
+	 * @return string Safe HTML.
+	 */
+	public static function icon( $name, $size = 18 ) {
+		if ( ! isset( self::ICONS[ $name ] ) ) {
+			return LearnerMenu::icon( $name, $size );
+		}
+		$size = (int) $size;
+		return '<svg class="tq-ic" aria-hidden="true" focusable="false" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' . esc_attr( self::ICONS[ $name ] ) . '"/></svg>';
+	}
+
+	/**
+	 * The whole Home: course selector and the selected course's panel.
+	 *
+	 * @param array $v {
+	 *     @type array  $courses   id => array( id, title, url ): the learner's courses (selector).
+	 *     @type int    $course    Selected course id.
+	 *     @type array  $panel     HomeProvider panel.
+	 *     @type string $name      Learner's first name.
+	 *     @type string $action    Dashboard address (the selector's form).
+	 *     @type string $courses_url Tutor's "Courses" page.
+	 *     @type string $rest      REST base address.
+	 *     @type string $nonce     REST nonce.
+	 * }
+	 * @return string
+	 */
+	public function render( $v ) {
+		$config = array(
+			'restUrl' => (string) $v['rest'],
+			'nonce'   => (string) $v['nonce'],
+			'i18n'    => array(
+				'loading' => __( 'Loading…', 'tangnest-thinking-quest' ),
+				'failed'  => __( 'This course could not be loaded. Please try again.', 'tangnest-thinking-quest' ),
+			),
+		);
+		ob_start();
+		?>
+		<div class="tq-dash" data-tq-dash data-tq-dash-config="<?php echo esc_attr( (string) wp_json_encode( $config ) ); ?>">
+			<div class="tq-dash__bar">
+				<form class="tq-dash__pick" method="get" action="<?php echo esc_url( $v['action'] ); ?>" data-tq-dash-form>
+					<label class="tq-dash__label" for="tq-dash-course"><?php esc_html_e( 'My course', 'tangnest-thinking-quest' ); ?></label>
+					<select class="tq-dash__select" id="tq-dash-course" name="tq_course" data-tq-dash-course>
+						<?php foreach ( $v['courses'] as $course ) : ?>
+							<option value="<?php echo esc_attr( (string) $course['id'] ); ?>"<?php selected( (int) $course['id'], (int) $v['course'] ); ?>><?php echo esc_html( $course['title'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<button type="submit" class="tq-dash__go" data-tq-dash-go><?php esc_html_e( 'Show', 'tangnest-thinking-quest' ); ?></button>
+				</form>
+				<?php if ( '' !== (string) $v['courses_url'] ) : ?>
+					<a class="tq-dash__mycourses" href="<?php echo esc_url( $v['courses_url'] ); ?>"><?php esc_html_e( 'My courses', 'tangnest-thinking-quest' ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+				<?php endif; ?>
+			</div>
+			<div class="tq-dash__panel" data-tq-dash-panel aria-live="polite" aria-busy="false">
+				<?php echo $this->panel( $v['panel'], $v['name'], $v['action'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in panel(). ?>
+			</div>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * One course's panel (also sent by the REST route when the selector changes).
+	 *
+	 * @param array  $p      Panel.
+	 * @param string $name   Learner's first name.
+	 * @param string $action Dashboard address.
+	 * @return string
+	 */
+	public function panel( $p, $name, $action ) {
+		ob_start();
+		if ( 'error' === $p['state'] ) {
+			$this->error_state( $p, $action );
+			return (string) ob_get_clean();
+		}
+		if ( 'quest' === $p['kind'] && count( $p['chapters'] ) > 1 ) {
+			$this->chapter_pick( $p, $action );
+		}
+		if ( 'empty' === $p['state'] ) {
+			?>
+			<section class="tq-dash-state" aria-labelledby="tq-dash-state-title">
+				<h2 class="tq-dash-state__title" id="tq-dash-state-title"><?php esc_html_e( 'This chapter is not published yet.', 'tangnest-thinking-quest' ); ?></h2>
+				<p><?php esc_html_e( 'Choose another chapter or open the course.', 'tangnest-thinking-quest' ); ?></p>
+				<?php if ( '' !== (string) $p['course']['url'] ) : ?>
+					<a class="tq-dash-btn" href="<?php echo esc_url( $p['course']['url'] ); ?>"><?php esc_html_e( 'Open the course', 'tangnest-thinking-quest' ); ?></a>
+				<?php endif; ?>
+			</section>
+			<?php
+			return (string) ob_get_clean();
+		}
+		$this->hero( $p, $name );
+		$left  = array();
+		$right = array();
+		foreach ( $p['cards'] as $card ) {
+			if ( 'vault' === $card['type'] ) {
+				$right[] = $card;
+			} else {
+				$left[] = $card;
+			}
+		}
+		?>
+		<div class="tq-dash-grid<?php echo $right ? '' : ' tq-dash-grid--one'; ?>">
+			<div class="tq-dash-col">
+				<?php
+				foreach ( $left as $card ) {
+					$this->card( $card, $p );
+				}
+				?>
+			</div>
+			<?php if ( $right ) : ?>
+				<div class="tq-dash-col tq-dash-col--side">
+					<?php
+					foreach ( $right as $card ) {
+						$this->card( $card, $p );
+					}
+					?>
+				</div>
+			<?php endif; ?>
+		</div>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * @param array  $p      Panel.
+	 * @param string $action Dashboard address.
+	 */
+	private function chapter_pick( $p, $action ) {
+		?>
+		<form class="tq-dash__pick tq-dash__pick--chapter" method="get" action="<?php echo esc_url( $action ); ?>" data-tq-dash-form>
+			<input type="hidden" name="tq_course" value="<?php echo esc_attr( (string) $p['course']['id'] ); ?>">
+			<label class="tq-dash__label" for="tq-dash-chapter"><?php esc_html_e( 'Chapter', 'tangnest-thinking-quest' ); ?></label>
+			<select class="tq-dash__select" id="tq-dash-chapter" name="tq_chapter" data-tq-dash-chapter>
+				<?php foreach ( $p['chapters'] as $chapter ) : ?>
+					<?php
+					$label = $chapter['published']
+						? $chapter['label']
+						/* translators: %s: chapter name. */
+						: sprintf( __( '%s · Not published yet', 'tangnest-thinking-quest' ), $chapter['label'] );
+					?>
+					<option value="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php selected( $chapter['current'] ); ?><?php disabled( ! $chapter['published'] ); ?>><?php echo esc_html( $label ); ?></option>
+				<?php endforeach; ?>
+			</select>
+			<button type="submit" class="tq-dash__go" data-tq-dash-go><?php esc_html_e( 'Show', 'tangnest-thinking-quest' ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
+	 * @param array  $p      Panel.
+	 * @param string $action Dashboard address.
+	 */
+	private function error_state( $p, $action ) {
+		$retry = add_query_arg( 'tq_course', (int) $p['course']['id'], $action );
+		?>
+		<section class="tq-dash-state tq-dash-state--error" role="alert" aria-labelledby="tq-dash-state-title">
+			<h2 class="tq-dash-state__title" id="tq-dash-state-title"><?php esc_html_e( 'This course could not be loaded.', 'tangnest-thinking-quest' ); ?></h2>
+			<p><?php esc_html_e( 'Your work is safe. Try again, choose another course or open the course page.', 'tangnest-thinking-quest' ); ?></p>
+			<p class="tq-dash-state__actions">
+				<?php if ( (int) $p['course']['id'] > 0 ) : ?>
+					<a class="tq-dash-btn" href="<?php echo esc_url( $retry ); ?>"><?php esc_html_e( 'Try again', 'tangnest-thinking-quest' ); ?></a>
+				<?php endif; ?>
+				<?php if ( '' !== (string) $p['course']['url'] ) : ?>
+					<a class="tq-dash-btn tq-dash-btn--plain" href="<?php echo esc_url( $p['course']['url'] ); ?>"><?php esc_html_e( 'Open the course', 'tangnest-thinking-quest' ); ?></a>
+				<?php endif; ?>
+			</p>
+		</section>
+		<?php
+	}
+
+	/**
+	 * @param array  $p    Panel.
+	 * @param string $name First name.
+	 */
+	private function hero( $p, $name ) {
+		$h       = $p['hero'];
+		$quest   = 'chapter' === $h['progress_label'];
+		$label   = $quest ? __( 'Chapter progress', 'tangnest-thinking-quest' ) : __( 'Course progress', 'tangnest-thinking-quest' );
+		$percent = (int) $h['progress'];
+		$button  = self::hero_button( $h['mode'] );
+		$note    = '';
+		if ( ! $quest && 'complete' === $h['mode'] ) {
+			$note = __( 'You finished this course. Well done!', 'tangnest-thinking-quest' );
+		} elseif ( ! $quest && 'empty' === $h['mode'] ) {
+			$note = __( 'This course has no lessons yet.', 'tangnest-thinking-quest' );
+		} elseif ( $quest && ! empty( $h['complete'] ) ) {
+			$note = __( 'Every activity and project stage of this chapter is verified. Well done!', 'tangnest-thinking-quest' );
+		}
+		$greeting = '' !== (string) $name
+			/* translators: %s: learner's first name. */
+			? sprintf( __( 'Hi, %s!', 'tangnest-thinking-quest' ), $name )
+			: __( 'Hi!', 'tangnest-thinking-quest' );
+		?>
+		<section class="tq-dash-hero" aria-labelledby="tq-dash-hero-title">
+			<div class="tq-dash-hero__text">
+				<p class="tq-dash-hero__eyebrow"><?php echo esc_html( '' !== (string) $h['eyebrow'] ? $h['eyebrow'] : $h['heading'] ); ?></p>
+				<h2 class="tq-dash-hero__title" id="tq-dash-hero-title"><?php echo esc_html( $greeting ); ?></h2>
+				<p class="tq-dash-hero__lead"><?php echo esc_html( self::hero_line( $h, $quest ) ); ?></p>
+				<div class="tq-dash-hero__progress">
+					<p class="tq-dash-hero__plabel" id="tq-dash-progress-label"><span><?php echo esc_html( $label ); ?></span> <b><?php echo esc_html( number_format_i18n( $percent ) . '%' ); ?></b></p>
+					<div class="tq-dash-meter" role="progressbar" aria-labelledby="tq-dash-progress-label" aria-valuemin="0" aria-valuemax="100" aria-valuenow="<?php echo esc_attr( (string) $percent ); ?>"><span style="width:<?php echo esc_attr( (string) $percent ); ?>%"></span></div>
+					<?php if ( $quest ) : ?>
+						<p class="tq-dash-hero__count">
+							<?php
+							/* translators: 1: verified items, 2: all items of the chapter. */
+							printf( esc_html__( '%1$d of %2$d verified', 'tangnest-thinking-quest' ), (int) $h['done'], (int) $h['total'] );
+							?>
+						</p>
+					<?php elseif ( ! empty( $h['next'] ) && 'complete' !== $h['mode'] ) : ?>
+						<p class="tq-dash-hero__count">
+							<?php
+							/* translators: %s: lesson, quiz or assignment title. */
+							printf( esc_html__( 'Next: %s', 'tangnest-thinking-quest' ), esc_html( $h['next'] ) );
+							?>
+						</p>
+					<?php endif; ?>
+				</div>
+				<?php if ( '' !== $note ) : ?>
+					<p class="tq-dash-hero__note" role="status"><?php echo self::icon( 'star', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php echo esc_html( $note ); ?></span></p>
+				<?php endif; ?>
+				<?php if ( '' !== (string) $h['url'] ) : ?>
+					<a class="tq-dash-hero__btn" href="<?php echo esc_url( $h['url'] ); ?>" data-tq-dash-hero><span><?php echo esc_html( $button ); ?></span><?php echo self::icon( 'arrow', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+				<?php endif; ?>
+			</div>
+			<picture class="tq-dash-hero__art">
+				<source media="(min-width: 801px)" srcset="<?php echo esc_url( TQ_PLUGIN_URL . self::IMG ); ?>" width="1650" height="550">
+				<img src="<?php echo esc_url( TQ_PLUGIN_URL . self::IMG_SMALL ); ?>" width="800" height="267" alt="" fetchpriority="high">
+			</picture>
+		</section>
+		<?php
+	}
+
+	/**
+	 * The line under the greeting, from the learner's state.
+	 *
+	 * @param array $h     Hero.
+	 * @param bool  $quest Thinking Quest course.
+	 * @return string
+	 */
+	public static function hero_line( $h, $quest ) {
+		if ( ! $quest ) {
+			switch ( $h['mode'] ) {
+				case 'complete':
+					return __( 'You finished this course.', 'tangnest-thinking-quest' );
+				case 'empty':
+					return __( 'Lessons will appear here soon.', 'tangnest-thinking-quest' );
+				case 'continue':
+					return __( 'Pick up where you left off.', 'tangnest-thinking-quest' );
+				default:
+					return __( 'Let’s start your first lesson.', 'tangnest-thinking-quest' );
+			}
+		}
+		switch ( $h['mode'] ) {
+			case DashboardRules::HERO_CONTINUE:
+				return __( 'Pick up where you left off.', 'tangnest-thinking-quest' );
+			case DashboardRules::HERO_REVIEW:
+				return __( 'Your teacher asked you to improve some work.', 'tangnest-thinking-quest' );
+			case DashboardRules::HERO_DONE:
+				return ! empty( $h['complete'] ) ? __( 'You finished this chapter.', 'tangnest-thinking-quest' ) : __( 'Your work is with your teacher.', 'tangnest-thinking-quest' );
+			default:
+				return __( 'Let’s start your first activity.', 'tangnest-thinking-quest' );
+		}
+	}
+
+	/**
+	 * @param string $mode Hero mode.
+	 * @return string
+	 */
+	public static function hero_button( $mode ) {
+		switch ( $mode ) {
+			case DashboardRules::HERO_CONTINUE:
+			case 'continue':
+				return __( 'Continue learning', 'tangnest-thinking-quest' );
+			case DashboardRules::HERO_REVIEW:
+				return __( 'Review my work', 'tangnest-thinking-quest' );
+			case DashboardRules::HERO_DONE:
+				return __( 'See my work', 'tangnest-thinking-quest' );
+			case 'complete':
+			case 'empty':
+				return __( 'Open the course', 'tangnest-thinking-quest' );
+			default:
+				return __( 'Start learning', 'tangnest-thinking-quest' );
+		}
+	}
+
+	/**
+	 * @param array $card Card.
+	 * @param array $p    Panel.
+	 */
+	private function card( $card, $p ) {
+		switch ( $card['type'] ) {
+			case 'activities':
+				$this->card_activities( $card );
+				break;
+			case 'project':
+				$this->card_project( $card );
+				break;
+			case 'exam':
+				$this->card_exam( $card );
+				break;
+			case 'vault':
+				$this->card_vault( $card );
+				break;
+			case 'topics':
+				$this->card_topics( $card, $p );
+				break;
+		}
+	}
+
+	/**
+	 * @param string $status HomeSummary status.
+	 * @return string Safe HTML.
+	 */
+	private static function pill( $status ) {
+		$labels = array(
+			HomeSummary::START     => array( 'play', __( 'Ready', 'tangnest-thinking-quest' ) ),
+			HomeSummary::CONTINUE  => array( 'edit', __( 'In progress', 'tangnest-thinking-quest' ) ),
+			HomeSummary::SUBMITTED => array( 'clock', __( 'Submitted', 'tangnest-thinking-quest' ) ),
+			HomeSummary::REVISE    => array( 'edit', __( 'Needs changes', 'tangnest-thinking-quest' ) ),
+			HomeSummary::VERIFIED  => array( 'check', __( 'Verified', 'tangnest-thinking-quest' ) ),
+			HomeSummary::LOCKED    => array( 'lock', __( 'Locked', 'tangnest-thinking-quest' ) ),
+			HomeSummary::SOON      => array( 'clock', __( 'Coming soon', 'tangnest-thinking-quest' ) ),
+			'done'                 => array( 'check', __( 'Done', 'tangnest-thinking-quest' ) ),
+			'next'                 => array( 'play', __( 'Up next', 'tangnest-thinking-quest' ) ),
+			'started'              => array( 'edit', __( 'Started', 'tangnest-thinking-quest' ) ),
+			'todo'                 => array( 'book', __( 'Not started', 'tangnest-thinking-quest' ) ),
+		);
+		$l = isset( $labels[ $status ] ) ? $labels[ $status ] : $labels[ HomeSummary::START ];
+		return '<span class="tq-dash-pill tq-dash-pill--' . esc_attr( $status ) . '">' . self::icon( $l[0], 15 ) . '<span>' . esc_html( $l[1] ) . '</span></span>';
+	}
+
+	/**
+	 * @param array $c Card.
+	 */
+	private function card_activities( $c ) {
+		?>
+		<section class="tq-dash-card tq-dash-card--acts" aria-labelledby="tq-dash-acts-title">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-acts-title"><?php echo self::icon( 'clipboard', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'My activities', 'tangnest-thinking-quest' ); ?></span></h3>
+				<span class="tq-dash-card__badge">
+					<?php
+					/* translators: 1: verified activities, 2: activities. */
+					printf( esc_html__( '%1$d of %2$d verified', 'tangnest-thinking-quest' ), (int) $c['verified'], (int) $c['total'] );
+					?>
+				</span>
+			</header>
+			<p class="tq-dash-card__sub"><?php esc_html_e( 'Each activity opens when you submit the one before it.', 'tangnest-thinking-quest' ); ?></p>
+			<ol class="tq-dash-rows">
+				<?php foreach ( $c['rows'] as $row ) : ?>
+					<?php
+					/* translators: %d: activity number. */
+					$number = sprintf( __( 'Activity %d', 'tangnest-thinking-quest' ), (int) $row['n'] );
+					$sub    = $row['locked'] > 0
+						/* translators: %d: number of the activity to submit first. */
+						? sprintf( __( 'Opens when you submit Activity %d.', 'tangnest-thinking-quest' ), (int) $row['locked'] )
+						: $row['sub'];
+					$inner  = '<span class="tq-dash-row__n" aria-hidden="true">' . esc_html( (string) $row['n'] ) . '</span>'
+						. '<span class="tq-dash-row__body"><small class="tq-dash-row__k">' . esc_html( $number ) . '</small>'
+						. '<b class="tq-dash-row__t">' . esc_html( $row['title'] ) . '</b>'
+						. ( '' !== (string) $sub ? '<span class="tq-dash-row__s">' . esc_html( $sub ) . '</span>' : '' ) . '</span>'
+						. self::pill( $row['status'] );
+					?>
+					<li>
+						<?php if ( '' !== (string) $row['url'] ) : ?>
+							<a class="tq-dash-row tq-dash-row--<?php echo esc_attr( $row['status'] ); ?>" href="<?php echo esc_url( $row['url'] ); ?>" data-tq-dash-row="<?php echo esc_attr( $row['key'] ); ?>"><?php echo $inner; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?><?php echo self::icon( 'chevron', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+						<?php else : ?>
+							<div class="tq-dash-row tq-dash-row--locked" aria-disabled="true" data-tq-dash-row="<?php echo esc_attr( $row['key'] ); ?>"><?php echo $inner; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above. ?></div>
+						<?php endif; ?>
+					</li>
+				<?php endforeach; ?>
+			</ol>
+		</section>
+		<?php
+	}
+
+	/**
+	 * @param array $c Card.
+	 */
+	private function card_project( $c ) {
+		$sub = implode( ' · ', array_filter( array( (string) $c['title'], (string) $c['text'] ), 'strlen' ) );
+		?>
+		<section class="tq-dash-card tq-dash-card--project" aria-labelledby="tq-dash-project-title">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-project-title"><?php echo self::icon( 'folder', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'My project', 'tangnest-thinking-quest' ); ?></span></h3>
+				<?php echo $c['unlocked'] ? self::pill( $c['status'] ) : self::pill( HomeSummary::LOCKED ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill(). ?>
+			</header>
+			<?php if ( '' !== $sub ) : ?>
+				<p class="tq-dash-card__sub"><?php echo esc_html( $sub ); ?></p>
+			<?php endif; ?>
+			<?php if ( ! $c['unlocked'] ) : ?>
+				<p class="tq-dash-card__text"><?php esc_html_e( 'Your teacher needs to verify all your activities to unlock your project.', 'tangnest-thinking-quest' ); ?></p>
+				<details class="tq-dash-unlock">
+					<summary class="tq-dash-btn tq-dash-btn--plain"><?php esc_html_e( 'How to unlock', 'tangnest-thinking-quest' ); ?></summary>
+					<p><?php esc_html_e( 'Still to be verified:', 'tangnest-thinking-quest' ); ?></p>
+					<ul class="tq-dash-unlock__list">
+						<?php foreach ( $c['waits'] as $wait ) : ?>
+							<li>
+								<?php
+								/* translators: 1: activity number, 2: activity title. */
+								echo esc_html( sprintf( __( 'Activity %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $wait['n'], $wait['title'] ) );
+								?>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				</details>
+			<?php else : ?>
+				<?php
+				$n   = (int) $c['counts']['submitted'];
+				$m   = (int) $c['counts']['total'];
+				$ver = (int) $c['counts']['verified'];
+				?>
+				<p class="tq-dash-split">
+					<span><b>
+						<?php
+						/* translators: 1: submitted stages, 2: stages, 3: percent submitted. */
+						printf( esc_html__( '%1$d of %2$d stages submitted (%3$d%%)', 'tangnest-thinking-quest' ), $n, $m, DashboardRules::percent( $n, $m ) );
+						?>
+					</b></span>
+					<span>
+						<?php
+						/* translators: 1: verified stages, 2: stages. */
+						printf( esc_html__( '%1$d of %2$d verified by your teacher', 'tangnest-thinking-quest' ), $ver, $m );
+						?>
+					</span>
+				</p>
+				<?php if ( '' !== (string) $c['url'] ) : ?>
+					<a class="tq-dash-btn tq-dash-btn--green" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open my project', 'tangnest-thinking-quest' ); ?></a>
+				<?php endif; ?>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * @param array $c Card.
+	 */
+	private function card_exam( $c ) {
+		$sub = implode( ' · ', array_filter( array( (string) $c['title'], (string) $c['text'] ), 'strlen' ) );
+		?>
+		<section class="tq-dash-card tq-dash-card--exam" aria-labelledby="tq-dash-exam-title">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-exam-title"><?php echo self::icon( 'chart', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Examination', 'tangnest-thinking-quest' ); ?></span></h3>
+				<?php echo self::pill( HomeSummary::SOON ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill(). ?>
+			</header>
+			<?php if ( '' !== $sub ) : ?>
+				<p class="tq-dash-card__sub"><?php echo esc_html( $sub ); ?></p>
+			<?php endif; ?>
+			<p class="tq-dash-card__text"><?php esc_html_e( 'The examination is not open yet.', 'tangnest-thinking-quest' ); ?></p>
+		</section>
+		<?php
+	}
+
+	/**
+	 * @param array $c Card.
+	 */
+	private function card_vault( $c ) {
+		?>
+		<section class="tq-dash-card tq-dash-card--vault" aria-labelledby="tq-dash-vault-title">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-vault-title"><?php echo self::icon( 'tools', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Tool Vault', 'tangnest-thinking-quest' ); ?></span></h3>
+			</header>
+			<?php if ( '' !== (string) $c['title'] ) : ?>
+				<p class="tq-dash-card__sub"><?php echo esc_html( $c['title'] ); ?></p>
+			<?php endif; ?>
+			<?php if ( $c['chips'] ) : ?>
+				<ul class="tq-dash-chips">
+					<?php foreach ( $c['chips'] as $chip ) : ?>
+						<li>
+							<?php if ( '' !== (string) $chip['url'] ) : ?>
+								<a class="tq-dash-chip" href="<?php echo esc_url( $chip['url'] ); ?>"><?php echo esc_html( $chip['name'] ); ?></a>
+							<?php else : ?>
+								<span class="tq-dash-chip"><?php echo esc_html( $chip['name'] ); ?></span>
+							<?php endif; ?>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+			<?php endif; ?>
+			<?php if ( '' !== (string) $c['url'] ) : ?>
+				<a class="tq-dash-btn tq-dash-btn--purple" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open Tool Vault', 'tangnest-thinking-quest' ); ?></a>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+
+	/**
+	 * @param array $c Card.
+	 * @param array $p Panel.
+	 */
+	private function card_topics( $c, $p ) {
+		?>
+		<section class="tq-dash-card tq-dash-card--topics" aria-labelledby="tq-dash-topics-title">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-topics-title"><?php echo self::icon( 'book', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Course topics', 'tangnest-thinking-quest' ); ?></span></h3>
+			</header>
+			<?php if ( $c['empty'] ) : ?>
+				<p class="tq-dash-card__sub"><?php esc_html_e( 'This course has no lessons yet.', 'tangnest-thinking-quest' ); ?></p>
+			<?php else : ?>
+				<ol class="tq-dash-rows tq-dash-rows--topics">
+					<?php foreach ( $c['topics'] as $i => $topic ) : ?>
+						<li class="tq-dash-row tq-dash-row--topic">
+							<span class="tq-dash-row__n" aria-hidden="true"><?php echo esc_html( (string) ( $i + 1 ) ); ?></span>
+							<span class="tq-dash-row__body">
+								<b class="tq-dash-row__t"><?php echo esc_html( $topic['title'] ); ?></b>
+								<span class="tq-dash-row__s">
+									<?php
+									/* translators: 1: finished items, 2: items of the topic. */
+									printf( esc_html__( '%1$d of %2$d done', 'tangnest-thinking-quest' ), (int) $topic['done'], (int) $topic['total'] );
+									?>
+								</span>
+							</span>
+							<?php echo self::pill( $topic['state'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill(). ?>
+						</li>
+					<?php endforeach; ?>
+				</ol>
+				<?php if ( $c['more'] > 0 ) : ?>
+					<p class="tq-dash-card__more">
+						<?php
+						/* translators: %d: number of further topics. */
+						printf( esc_html( _n( 'And %d more topic on the course page.', 'And %d more topics on the course page.', (int) $c['more'], 'tangnest-thinking-quest' ) ), (int) $c['more'] );
+						?>
+					</p>
+				<?php endif; ?>
+			<?php endif; ?>
+			<?php if ( '' !== (string) $c['url'] ) : ?>
+				<a class="tq-dash-btn tq-dash-btn--plain" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open the course page', 'tangnest-thinking-quest' ); ?></a>
+			<?php endif; ?>
+		</section>
+		<?php
+	}
+}

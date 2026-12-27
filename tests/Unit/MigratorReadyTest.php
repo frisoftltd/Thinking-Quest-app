@@ -77,8 +77,10 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 12 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 12', 12, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 13 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 13', 13, Migrator::target_version() );
+tq_check( 'migration 13 is the saved places (0.8.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration013Places', Migrator::migrations()[13] );
+tq_check( 'saved places need schema 13', 13, Migrator::PLACES_SCHEMA );
 tq_check( 'migration 12 is the learner workspace', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration012Workspace', Migrator::migrations()[12] );
 tq_check( 'the learner workspace needs schema 12', 12, Migrator::WORKSPACE_SCHEMA );
 tq_check( 'migration 11 is the redesigned activities', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration011ActivitiesV3', Migrator::migrations()[11] );
@@ -149,6 +151,14 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 11 (0.6.0)' =
 $tq_options = array( Migrator::OPTION => 12 );
 tq_check( 'schema 12: activities_v3_ready too', true, Migrator::activities_v3_ready() );
 tq_check( 'schema 12: review_ready too', true, Migrator::review_ready() );
+
+echo '--- Saved places guard (0.8.0)' . PHP_EOL;
+foreach ( array( 'option missing' => array( null, false ), 'schema 12 (0.7.1)' => array( 12, false ), 'schema 13' => array( 13, true ), 'string "13"' => array( '13', true ), 'string "12"' => array( '12', false ), 'junk value' => array( 'abc', false ), 'schema 14 (later)' => array( 14, true ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': places_ready', $case[1], Migrator::places_ready() );
+}
+$tq_options = array( Migrator::OPTION => 13 );
+tq_check( 'schema 13: workspace_ready too', true, Migrator::workspace_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

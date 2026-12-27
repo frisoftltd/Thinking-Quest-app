@@ -18,17 +18,23 @@ use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Data\PlaceRepository;
 use Tangnest\ThinkingQuest\Data\PrivateContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\MappingService;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Frontend\ChapterShortcode;
+use Tangnest\ThinkingQuest\Frontend\Home\CourseHomeProvider;
+use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
+use Tangnest\ThinkingQuest\Frontend\Home\QuestHomeProvider;
 use Tangnest\ThinkingQuest\Frontend\LessonLayout;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\CompletionGuard;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+use Tangnest\ThinkingQuest\Integration\TutorDashboard;
 use Tangnest\ThinkingQuest\Rest\FileController;
+use Tangnest\ThinkingQuest\Rest\HomeController;
 use Tangnest\ThinkingQuest\Rest\PositionController;
 use Tangnest\ThinkingQuest\Rest\RestController;
 use Tangnest\ThinkingQuest\Rest\ReviewController;
@@ -74,7 +80,15 @@ final class Plugin {
 		$items    = new ItemRepository();
 		$work     = new WorkService( $content, $items, $access );
 
-		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work );
+		$places    = new PlaceRepository(); // 0.8.0
+
+		// 0.8.0: the new Home (off by default). One provider per kind of course; the first that
+		// supports a course is used, so the Thinking Quest provider comes first.
+		$home = new HomeService( $adapter, $chapters );
+		$home->add_provider( new QuestHomeProvider( $adapter, $chapters, $progress, $items, $content, $places, $access ) );
+		$home->add_provider( new CourseHomeProvider( $adapter ) );
+
+		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work, $home, $places );
 
 		( new CompletionGuard( $adapter, $chapters, $audit ) )->register();
 		$shortcode->register();
@@ -83,7 +97,9 @@ final class Plugin {
 		( new WorkController( $chapters, $content, $items, $access, $work ) )->register();
 		( new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit, $work ) )->register();
 		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
-		( new PositionController( $chapters, $progress, $access, $work ) )->register(); // 0.7.0
+		( new PositionController( $chapters, $progress, $access, $work, $places ) )->register(); // 0.7.0, places 0.8.0
+		( new TutorDashboard( $adapter, $home ) )->register(); // 0.8.0
+		( new HomeController( $adapter, $home ) )->register(); // 0.8.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();

@@ -1,0 +1,248 @@
+<?php
+/**
+ * 0.8.0: the new Home inside Tutor's learner dashboard.
+ *
+ * - tutor_get_template_path (110): our dashboard/student/dashboard.php, only when Home is shown.
+ * - tutor_user_preference_defaults (20): Kids is the default for qualifying learners.
+ * - tutor_user_preference_data (20): keeps a learner's own Kids / Modern choice (rules in
+ *   DashboardRules::preference_data()), only inside Tutor's own save request, only for the
+ *   current user, only while the setting is on and the learner qualifies.
+ * - tutor_student_dashboard_nav (99): "Tool Vault" after "Courses", only for a learner with a
+ *   Thinking Quest course who gets Home.
+ * - body_class, wp_enqueue_scripts: the Home styles and script, on the dashboard home only.
+ *
+ * With the setting off every filter returns its input unchanged (exactly 0.7.1).
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Integration;
+
+use Tangnest\ThinkingQuest\Domain\DashboardRules;
+use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
+use Tangnest\ThinkingQuest\Frontend\Home\HomeView;
+use Tangnest\ThinkingQuest\Rest\RestController;
+use Tangnest\ThinkingQuest\Settings;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class TutorDashboard {
+
+	const TEMPLATE = 'templates/tutor/dashboard/student/dashboard.php';
+	const HANDLE   = 'tq-dashboard';
+	const CSS      = 'assets/src/styles/dashboard.css';
+	const JS       = 'assets/src/learner/dashboard.js';
+
+	/** @var TutorAdapter */
+	private $adapter;
+
+	/** @var HomeService */
+	private $home;
+
+	/** @var bool|null Home is shown on this dashboard request. */
+	private $on_home = null;
+
+	public function __construct( TutorAdapter $adapter, HomeService $home ) {
+		$this->adapter = $adapter;
+		$this->home    = $home;
+	}
+
+	public function register() {
+		add_filter( 'tutor_get_template_path', array( $this, 'template_path' ), 110, 2 );
+		add_filter( 'tutor_user_preference_defaults', array( $this, 'preference_defaults' ), 20 );
+		add_filter( 'tutor_user_preference_data', array( $this, 'preference_data' ), 20, 2 );
+		add_filter( 'tutor_student_dashboard_nav', array( $this, 'nav' ), 99 );
+		add_filter( 'body_class', array( $this, 'body_class' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ), 20 );
+		add_action( 'tangnest_quest_dashboard_home', array( $this, 'render' ) );
+	}
+
+	/**
+	 * Is the setting on at all? Cheap check first, so the filters cost nothing when it is off.
+	 *
+	 * @return bool
+	 */
+	private function enabled() {
+		return Settings::home_dashboard();
+	}
+
+	/**
+	 * @param string $location Tutor's template file.
+	 * @param string $template Template name (dots already turned into folder separators).
+	 * @return string
+	 */
+	public function template_path( $location, $template = '' ) {
+		if ( ! $this->enabled() ) {
+			return $location;
+		}
+		$name = str_replace( '\\', '/', (string) $template );
+		if ( 'dashboard/student/dashboard' !== $name ) {
+			return $location;
+		}
+		if ( ! $this->home->shows_home() ) {
+			return $location;
+		}
+		$file = TQ_PLUGIN_DIR . self::TEMPLATE;
+		return is_readable( $file ) ? $file : $location;
+	}
+
+	/**
+	 * @param mixed $defaults Tutor's default preferences.
+	 * @return mixed
+	 */
+	public function preference_defaults( $defaults ) {
+		if ( ! is_array( $defaults ) || ! $this->enabled() || ! $this->home->qualifies() ) {
+			return $defaults;
+		}
+		$defaults['learning_mood'] = DashboardRules::MOOD_KIDS;
+		return $defaults;
+	}
+
+	/**
+	 * @param mixed $prefs   Tutor's combined preferences about to be stored.
+	 * @param int   $user_id User whose preferences are saved.
+	 * @return mixed
+	 */
+	public function preference_data( $prefs, $user_id = 0 ) {
+		if ( ! is_array( $prefs ) || ! $this->enabled() || ! $this->adapter->is_preference_save_request() ) {
+			return $prefs;
+		}
+		$current = (int) get_current_user_id();
+		if ( $current <= 0 || (int) $user_id !== $current || ! $this->home->qualifies() ) {
+			return $prefs;
+		}
+		return DashboardRules::preference_data( $prefs, $this->adapter->posted_learning_mood(), $this->adapter->stored_learning_mood( $current ) );
+	}
+
+	/**
+	 * @param mixed $items Tutor's learner menu.
+	 * @return mixed
+	 */
+	public function nav( $items ) {
+		if ( ! is_array( $items ) || ! $this->enabled() || ! $this->home->shows_home() || ! $this->home->has_quest_course() ) {
+			return $items;
+		}
+		$url = $this->home->vault_url();
+		if ( '' === $url || isset( $items['tq-tool-vault'] ) ) {
+			return $items;
+		}
+		$entry = array(
+			'tq-tool-vault' => array(
+				'title'       => __( 'Tool Vault', 'tangnest-thinking-quest' ),
+				'icon'        => 'bulb-line',
+				'active_icon' => 'bulb',
+				'url'         => $url,
+			),
+		);
+		$out   = array();
+		$added = false;
+		foreach ( $items as $key => $item ) {
+			$out[ $key ] = $item;
+			if ( 'courses' === $key ) {
+				$out   = array_merge( $out, $entry );
+				$added = true;
+			}
+		}
+		return $added ? $out : array_merge( $out, $entry );
+	}
+
+	/**
+	 * Home is shown on this request (Tutor's dashboard home for a learner who gets Home).
+	 *
+	 * @return bool
+	 */
+	private function on_home() {
+		if ( null === $this->on_home ) {
+			$this->on_home = $this->enabled() && $this->adapter->is_dashboard_home() && $this->home->shows_home();
+		}
+		return $this->on_home;
+	}
+
+	/**
+	 * @param string[] $classes Body classes.
+	 * @return string[]
+	 */
+	public function body_class( $classes ) {
+		if ( $this->on_home() ) {
+			$classes[] = 'tq-dash-home'; // dashboard.css hides Tutor's header greeting: Home greets once.
+		}
+		return $classes;
+	}
+
+	public function enqueue() {
+		if ( ! $this->on_home() ) {
+			return;
+		}
+		if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+			define( 'DONOTCACHEPAGE', true );
+		}
+		nocache_headers();
+		wp_enqueue_style( self::HANDLE, TQ_PLUGIN_URL . self::CSS, array(), TQ_VERSION );
+		wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
+	}
+
+	/**
+	 * Our template: Tutor's hooks and notices, then Home.
+	 */
+	public function render() {
+		$user_id = (int) get_current_user_id();
+		do_action( 'tutor_before_dashboard_content' );
+		$this->adapter->load_template( 'dashboard.components.profile-completion' );
+		if ( $this->adapter->has_pending_instructor_application( $user_id ) ) {
+			$this->adapter->load_template( 'dashboard.instructor.instructor-request-alert' );
+		}
+		if ( ! wp_style_is( self::HANDLE, 'done' ) && ! wp_style_is( self::HANDLE, 'enqueued' ) ) {
+			// The page was not recognised as the dashboard home early enough: print the styles here.
+			$css = is_readable( TQ_PLUGIN_DIR . self::CSS ) ? (string) file_get_contents( TQ_PLUGIN_DIR . self::CSS ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+			echo '<style id="tq-dashboard-inline-css">' . str_ireplace( '</style', '<\/style', $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
+			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
+		}
+		echo $this->markup( isset( $_GET['tq_course'] ) ? absint( wp_unslash( $_GET['tq_course'] ) ) : 0, isset( $_GET['tq_chapter'] ) ? absint( wp_unslash( $_GET['tq_chapter'] ) ) : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped,WordPress.Security.NonceVerification.Recommended -- escaped in HomeView; a course id is checked against enrolment.
+		do_action( 'tutor_after_continue_learning_section' );
+	}
+
+	/**
+	 * The Home markup for the current learner.
+	 *
+	 * @param int $course_id  Course asked for (0 = default).
+	 * @param int $chapter_id Chapter asked for (0 = default).
+	 * @return string
+	 */
+	public function markup( $course_id, $chapter_id ) {
+		$courses = $this->home->enrolled_courses();
+		$course  = $this->home->choose_course( $course_id );
+		if ( $course > 0 && $course === (int) $course_id ) {
+			$this->home->remember_course( $course );
+		}
+		$view = new HomeView();
+		return $view->render(
+			array(
+				'courses'     => $courses,
+				'course'      => $course,
+				'panel'       => $this->home->panel( $course, $course === (int) $course_id ? $chapter_id : 0 ),
+				'name'        => self::first_name( (int) get_current_user_id() ),
+				'action'      => $this->adapter->dashboard_url(),
+				'courses_url' => $this->adapter->dashboard_url( 'courses' ),
+				'rest'        => esc_url_raw( rest_url( RestController::NAMESPACE_V1 . '/' ) ),
+				'nonce'       => wp_create_nonce( 'wp_rest' ),
+			)
+		);
+	}
+
+	/**
+	 * The learner's first name (profile "First name"), or the display name.
+	 *
+	 * @param int $user_id User id.
+	 * @return string
+	 */
+	public static function first_name( $user_id ) {
+		$first = trim( (string) get_user_meta( (int) $user_id, 'first_name', true ) );
+		if ( '' !== $first ) {
+			return $first;
+		}
+		$user = get_userdata( (int) $user_id );
+		return $user ? trim( (string) $user->display_name ) : '';
+	}
+}

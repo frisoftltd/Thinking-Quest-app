@@ -49,7 +49,8 @@ final class ResumeRules {
 		if ( ! is_array( $raw ) ) {
 			return null;
 		}
-		$allowed = array( 'kind', 'key', 'step', 'field' );
+		// 0.8.0: prediction and trial are checked by turn(); here only their names are allowed.
+		$allowed = array( 'kind', 'key', 'step', 'field', 'prediction', 'trial' );
 		foreach ( array_keys( $raw ) as $name ) {
 			if ( ! in_array( $name, $allowed, true ) ) {
 				return null;
@@ -102,6 +103,53 @@ final class ResumeRules {
 			'step'  => $step,
 			'field' => $field,
 		);
+	}
+
+	/**
+	 * 0.8.0: the Activity 2 ("turns") prediction page and trial tab of a place.
+	 *
+	 * prediction: which prediction page is open on step 0 (1 to the number of trials).
+	 * trial: which tab is open on step 1 (1 to the number of trials, plus one for the compare tab).
+	 * Both are optional and never sent together. They are refused for any other kind, step or
+	 * flow, so a forged value cannot reach the database.
+	 *
+	 * @param mixed $raw    Decoded JSON body (already accepted by clean()).
+	 * @param array $place  clean() result.
+	 * @param int   $trials Number of trials of the activity's "turns" flow; 0 for any other flow.
+	 * @return array{prediction: int, trial: int}|null Null when refused; 0 = not sent.
+	 */
+	public static function turn( $raw, $place, $trials ) {
+		$out = array(
+			'prediction' => 0,
+			'trial'      => 0,
+		);
+		if ( ! is_array( $raw ) || ! is_array( $place ) ) {
+			return null;
+		}
+		$has_p = array_key_exists( 'prediction', $raw ) && null !== $raw['prediction'];
+		$has_t = array_key_exists( 'trial', $raw ) && null !== $raw['trial'];
+		if ( ! $has_p && ! $has_t ) {
+			return $out;
+		}
+		$trials = (int) $trials;
+		if ( ( $has_p && $has_t ) || self::KIND_ACTIVITY !== $place['kind'] || $trials <= 0 || $trials > self::MAX_STEP ) {
+			return null;
+		}
+		$name  = $has_p ? 'prediction' : 'trial';
+		$value = $raw[ $name ];
+		if ( is_string( $value ) && preg_match( '/^[0-9]{1,2}$/D', $value ) ) {
+			$value = (int) $value;
+		}
+		if ( ! is_int( $value ) ) {
+			return null;
+		}
+		$max  = $has_p ? $trials : $trials + 1;
+		$step = $has_p ? '0' : '1';
+		if ( $value < 1 || $value > $max || $step !== $place['step'] ) {
+			return null;
+		}
+		$out[ $name ] = $value;
+		return $out;
 	}
 
 	/**

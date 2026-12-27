@@ -7,6 +7,10 @@
  * field id only, never text. Below schema 12 the route answers 503. The browser ignores every
  * failure, so a failed save never blocks the learner or shows an error over their work.
  *
+ * 0.8.0: optional prediction and trial for the Activity 2 ("turns") steps (ResumeRules::turn()),
+ * 409 tq_activity_locked for an activity that waits for the previous one, and from schema 13 a
+ * separate place per activity and stage in tq_places (Home and Tool Vault only update tq_progress).
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -14,6 +18,7 @@ namespace Tangnest\ThinkingQuest\Rest;
 
 use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\PlaceRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
@@ -40,11 +45,15 @@ final class PositionController {
 	/** @var WorkService */
 	private $work;
 
-	public function __construct( ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work ) {
+	/** @var PlaceRepository 0.8.0 */
+	private $places;
+
+	public function __construct( ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work, ?PlaceRepository $places = null ) {
 		$this->chapters = $chapters;
 		$this->progress = $progress;
 		$this->access   = $access;
 		$this->work     = $work;
+		$this->places   = $places ? $places : new PlaceRepository();
 	}
 
 	public function register() {
@@ -109,16 +118,41 @@ final class PositionController {
 			return $this->not_found(); // Staff preview and anyone but the owner: nothing is saved.
 		}
 
-		$place = ResumeRules::clean( $request->get_json_params(), array_keys( $context['items'] ) );
+		$raw   = $request->get_json_params();
+		$place = ResumeRules::clean( $raw, array_keys( $context['items'] ) );
 		if ( ! $place ) {
 			return $this->invalid();
 		}
-		$version = 0;
-		if ( '' !== $place['key'] && isset( $context['items'][ $place['key'] ] ) ) {
-			$version = (int) $context['items'][ $place['key'] ]['content_version_id'];
+		$item    = ( '' !== $place['key'] && isset( $context['items'][ $place['key'] ] ) ) ? $context['items'][ $place['key'] ] : null;
+		$version = $item ? (int) $item['content_version_id'] : 0;
+
+		// 0.8.0: Activity 2 prediction page and trial tab, checked against the item's own activity.
+		$trials = 0;
+		if ( $item && ResumeRules::KIND_ACTIVITY === $place['kind'] ) {
+			$info     = $this->work->item_version( $chapter, $item );
+			$activity = is_array( $info['activity'] ) ? $info['activity'] : array();
+			if ( isset( $activity['flow'] ) && 'turns' === $activity['flow'] && isset( $activity['trials'] ) && is_array( $activity['trials'] ) ) {
+				$trials = count( $activity['trials'] );
+			}
 		}
+		$turn = ResumeRules::turn( $raw, $place, $trials );
+		if ( null === $turn ) {
+			return $this->invalid();
+		}
+		// 0.8.0: a locked activity is refused before anything is saved (activities stay sequential).
+		if ( $item && ResumeRules::KIND_ACTIVITY === $place['kind'] ) {
+			$locked = $this->work->locked_by( $item, $context['items'] );
+			if ( $locked > 0 ) {
+				return new \WP_Error( 'tq_activity_locked', __( 'Submit the previous activity first.', 'tangnest-thinking-quest' ), array( 'status' => 409, 'locked_by' => (int) $locked ) );
+			}
+		}
+
 		if ( ! $this->progress->save_position( (int) $record['id'], $place, $version ) ) {
 			return new \WP_Error( 'tq_db_error', __( 'Not saved.', 'tangnest-thinking-quest' ), array( 'status' => 500 ) );
+		}
+		// 0.8.0: each activity and stage keeps its own place (Home and Tool Vault do not).
+		if ( $item && Migrator::places_ready() && ( ResumeRules::KIND_ACTIVITY === $place['kind'] || ResumeRules::KIND_STAGE === $place['kind'] ) ) {
+			$this->places->save( (int) $chapter['tutor_course_id'], $subject->user_id, (int) $chapter['id'], $place, $turn, $version );
 		}
 		return new \WP_REST_Response( array( 'saved' => true ), 200 );
 	}

@@ -106,5 +106,29 @@ tq_check( 'vault row (NULL key/step/field)', array( 'kind' => 'vault', 'key' => 
 tq_check( 'a row changed by hand to a bad value is ignored', null, ResumeRules::from_row( array( 'resume_kind' => 'activity', 'resume_key' => 'activity-1', 'resume_step' => '99' ) ) );
 tq_check( 'kinds', array( 'home', 'vault', 'activities', 'project', 'activity', 'stage' ), ResumeRules::kinds() );
 
+echo '--- turn (0.8.0: Activity 2 prediction page and trial tab)' . PHP_EOL;
+$p0 = array( 'kind' => 'activity', 'key' => 'activity-2', 'step' => '0', 'field' => '' );
+$p1 = array( 'kind' => 'activity', 'key' => 'activity-2', 'step' => '1', 'field' => '' );
+tq_check( 'clean() accepts prediction', 'activity', tq_clean( array( 'kind' => 'activity', 'key' => 'activity-2', 'step' => '0', 'prediction' => 2 ) )['kind'] );
+tq_check( 'clean() accepts trial', 'activity', tq_clean( array( 'kind' => 'activity', 'key' => 'activity-2', 'step' => '1', 'trial' => 3 ) )['kind'] );
+tq_check( 'clean() still refuses other names', null, tq_clean( array( 'kind' => 'activity', 'key' => 'activity-2', 'page' => 1 ) ) );
+tq_check( 'nothing sent', array( 'prediction' => 0, 'trial' => 0 ), ResumeRules::turn( array( 'kind' => 'activity' ), $p0, 3 ) );
+tq_check( 'nulls count as not sent', array( 'prediction' => 0, 'trial' => 0 ), ResumeRules::turn( array( 'prediction' => null, 'trial' => null ), $p0, 3 ) );
+tq_check( 'prediction 2 on step 0', array( 'prediction' => 2, 'trial' => 0 ), ResumeRules::turn( array( 'prediction' => 2 ), $p0, 3 ) );
+tq_check( 'prediction as numeric string', array( 'prediction' => 3, 'trial' => 0 ), ResumeRules::turn( array( 'prediction' => '3' ), $p0, 3 ) );
+tq_check( 'prediction above the number of trials', null, ResumeRules::turn( array( 'prediction' => 4 ), $p0, 3 ) );
+tq_check( 'prediction 0', null, ResumeRules::turn( array( 'prediction' => 0 ), $p0, 3 ) );
+tq_check( 'prediction on step 1', null, ResumeRules::turn( array( 'prediction' => 1 ), $p1, 3 ) );
+tq_check( 'trial 4 (Compare tab) on step 1', array( 'prediction' => 0, 'trial' => 4 ), ResumeRules::turn( array( 'trial' => 4 ), $p1, 3 ) );
+tq_check( 'trial 5 refused', null, ResumeRules::turn( array( 'trial' => 5 ), $p1, 3 ) );
+tq_check( 'trial on step 0', null, ResumeRules::turn( array( 'trial' => 1 ), $p0, 3 ) );
+tq_check( 'both sent', null, ResumeRules::turn( array( 'prediction' => 1, 'trial' => 1 ), $p0, 3 ) );
+tq_check( 'float refused', null, ResumeRules::turn( array( 'prediction' => 1.5 ), $p0, 3 ) );
+tq_check( 'text refused', null, ResumeRules::turn( array( 'prediction' => 'two' ), $p0, 3 ) );
+tq_check( 'no trials in this activity', null, ResumeRules::turn( array( 'prediction' => 1 ), $p0, 0 ) );
+tq_check( 'stage place', null, ResumeRules::turn( array( 'prediction' => 1 ), array( 'kind' => 'stage', 'key' => 'stage-1', 'step' => '', 'field' => '' ), 3 ) );
+tq_check( 'vault place', null, ResumeRules::turn( array( 'trial' => 1 ), array( 'kind' => 'vault', 'key' => '', 'step' => '', 'field' => '' ), 3 ) );
+tq_check( 'not an array', null, ResumeRules::turn( 'x', $p0, 3 ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

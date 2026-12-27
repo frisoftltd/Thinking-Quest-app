@@ -19,6 +19,9 @@ final class TutorAdapter {
 	const MIN_VERSION          = '4.0';
 	const LESSON_COMPLETE_META = '_tutor_completed_lesson_id_';
 
+	/** Tutor's user preference meta (TUTOR\UserPreference::META_KEY, Tutor 4.x). 0.8.0 */
+	const PREFERENCES_META = 'tutor_user_preferences';
+
 	/**
 	 * @return bool
 	 */
@@ -136,6 +139,21 @@ final class TutorAdapter {
 			return '';
 		}
 		$url = get_permalink( (int) $course_id );
+		return is_string( $url ) ? $url : '';
+	}
+
+	/**
+	 * 0.8.0: public address of a Tutor lesson, or '' when it is not a lesson.
+	 *
+	 * @param int $lesson_id Lesson id.
+	 * @return string
+	 */
+	public function lesson_url( $lesson_id ) {
+		$lesson_id = (int) $lesson_id;
+		if ( $lesson_id <= 0 || ! $this->is_available() || get_post_type( $lesson_id ) !== tutor()->lesson_post_type ) {
+			return '';
+		}
+		$url = get_permalink( $lesson_id );
 		return is_string( $url ) ? $url : '';
 	}
 
@@ -315,6 +333,453 @@ final class TutorAdapter {
 			'field' => $field,
 			'value' => wp_create_nonce( $action ),
 		);
+	}
+
+	/* ---------------- 0.8.0: Home dashboard ---------------- */
+
+	/**
+	 * Tutor's learner dashboard address ('' when Tutor is not loaded).
+	 *
+	 * @param string $sub Sub-page such as 'enrolled-courses' ('' = dashboard home).
+	 * @return string
+	 */
+	public function dashboard_url( $sub = '' ) {
+		if ( ! $this->is_available() ) {
+			return '';
+		}
+		try {
+			$url = (string) tutor_utils()->tutor_dashboard_url( (string) $sub );
+		} catch ( \Throwable $e ) {
+			$this->log( 'tutor_dashboard_url failed: ' . $e->getMessage() );
+			return '';
+		}
+		return $url;
+	}
+
+	/**
+	 * Tutor's course catalogue ('' when Tutor is not loaded).
+	 *
+	 * @return string
+	 */
+	public function course_archive_url() {
+		if ( ! $this->is_available() ) {
+			return '';
+		}
+		try {
+			return (string) tutor_utils()->course_archive_page_url();
+		} catch ( \Throwable $e ) {
+			$this->log( 'course_archive_page_url failed: ' . $e->getMessage() );
+			return '';
+		}
+	}
+
+	/**
+	 * Is this request Tutor's learner dashboard home (no sub-page)?
+	 *
+	 * @return bool
+	 */
+	public function is_dashboard_home() {
+		if ( ! $this->is_available() || is_admin() ) {
+			return false;
+		}
+		try {
+			if ( ! tutor_utils()->is_dashboard_page() ) {
+				return false;
+			}
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+		global $wp_query;
+		$sub = ( $wp_query && isset( $wp_query->query_vars['tutor_dashboard_page'] ) ) ? (string) $wp_query->query_vars['tutor_dashboard_page'] : '';
+		return '' === $sub || 'index' === $sub;
+	}
+
+	/**
+	 * Course ids with a completed enrolment, in Tutor's order (newest enrolment first).
+	 *
+	 * @param int $user_id User id.
+	 * @return int[]
+	 */
+	public function enrolled_course_ids( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 || ! $this->is_available() ) {
+			return array();
+		}
+		try {
+			$ids = (array) tutor_utils()->get_enrolled_courses_ids_by_user( $user_id );
+		} catch ( \Throwable $e ) {
+			$this->log( 'get_enrolled_courses_ids_by_user failed: ' . $e->getMessage() );
+			return array();
+		}
+		return array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+	}
+
+	/**
+	 * Published Tutor courses among the ids, in the order given (one query).
+	 *
+	 * @param int[] $ids Course ids.
+	 * @return array<int, array{id: int, title: string, url: string}>
+	 */
+	public function published_courses( $ids ) {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+		if ( ! $ids || ! $this->is_available() ) {
+			return array();
+		}
+		$posts = get_posts(
+			array(
+				'post_type'        => tutor()->course_post_type,
+				'post__in'         => $ids,
+				'post_status'      => 'publish',
+				'numberposts'      => count( $ids ),
+				'orderby'          => 'post__in',
+				'suppress_filters' => true,
+				'no_found_rows'    => true,
+			)
+		);
+		$out = array();
+		foreach ( $posts as $post ) {
+			$url                    = get_permalink( $post );
+			$out[ (int) $post->ID ] = array(
+				'id'    => (int) $post->ID,
+				'title' => (string) get_the_title( $post ),
+				'url'   => is_string( $url ) ? $url : '',
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * Every published Tutor course (Settings list).
+	 *
+	 * @return array<int, string> id => title
+	 */
+	public function all_published_courses() {
+		if ( ! $this->is_available() ) {
+			return array();
+		}
+		$posts = get_posts(
+			array(
+				'post_type'        => tutor()->course_post_type,
+				'post_status'      => 'publish',
+				'numberposts'      => 500,
+				'orderby'          => 'title',
+				'order'            => 'ASC',
+				'suppress_filters' => true,
+				'no_found_rows'    => true,
+			)
+		);
+		$out = array();
+		foreach ( $posts as $post ) {
+			$out[ (int) $post->ID ] = (string) get_the_title( $post );
+		}
+		return $out;
+	}
+
+	/**
+	 * Tutor's learner view (not the instructor view of an instructor or administrator).
+	 *
+	 * @return bool
+	 */
+	public function is_student_view() {
+		if ( ! $this->is_available() || ! class_exists( '\TUTOR\User' ) || ! method_exists( '\TUTOR\User', 'is_student_view' ) ) {
+			return false;
+		}
+		try {
+			return (bool) \TUTOR\User::is_student_view();
+		} catch ( \Throwable $e ) {
+			$this->log( 'is_student_view failed: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
+	 * Tutor's Kids mode for the current request.
+	 *
+	 * @return bool
+	 */
+	public function is_kids_mode() {
+		if ( ! $this->is_available() ) {
+			return false;
+		}
+		try {
+			return method_exists( tutor_utils(), 'is_kids_mode' ) && (bool) tutor_utils()->is_kids_mode();
+		} catch ( \Throwable $e ) {
+			$this->log( 'is_kids_mode failed: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
+	 * Tutor administrator or (approved) Tutor instructor.
+	 *
+	 * @param int $user_id User id.
+	 * @return bool
+	 */
+	public function is_admin_or_instructor( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return false;
+		}
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			return true;
+		}
+		if ( ! $this->is_available() || ! class_exists( '\TUTOR\User' ) ) {
+			return false;
+		}
+		try {
+			return (bool) \TUTOR\User::is_admin( $user_id ) || (bool) \TUTOR\User::is_instructor( $user_id );
+		} catch ( \Throwable $e ) {
+			$this->log( 'is_instructor failed: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
+	 * Tutor's site Learning Mode option ('' when Tutor is not loaded).
+	 *
+	 * @return string
+	 */
+	public function site_learning_mode() {
+		if ( ! $this->is_available() ) {
+			return '';
+		}
+		try {
+			return (string) tutor_utils()->get_option( 'learning_mode', 'modern' );
+		} catch ( \Throwable $e ) {
+			return '';
+		}
+	}
+
+	/**
+	 * The learner's stored learning mode in Tutor's preferences ('' = none stored). Read straight
+	 * from the user meta, never through Tutor's merged defaults.
+	 *
+	 * @param int $user_id User id.
+	 * @return string
+	 */
+	public function stored_learning_mood( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return '';
+		}
+		$prefs = get_user_meta( $user_id, self::PREFERENCES_META, true );
+		return ( is_array( $prefs ) && isset( $prefs['learning_mood'] ) && is_string( $prefs['learning_mood'] ) ) ? $prefs['learning_mood'] : '';
+	}
+
+	/**
+	 * Inside Tutor's own "save preferences" request (its nonce is checked by Tutor before the
+	 * preferences are saved): the learning mode sent, or '' when none was sent.
+	 *
+	 * @return string 'modern', 'kids' or ''.
+	 */
+	public function posted_learning_mood() {
+		if ( ! $this->is_preference_save_request() ) {
+			return '';
+		}
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Tutor checks its nonce before it saves.
+		$value = isset( $_POST['learning_mood'] ) ? sanitize_key( wp_unslash( $_POST['learning_mood'] ) ) : '';
+		return in_array( $value, array( 'modern', 'kids' ), true ) ? $value : '';
+	}
+
+	/**
+	 * Tutor's AJAX action that saves the learner preferences.
+	 *
+	 * @return bool
+	 */
+	public function is_preference_save_request() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.NonceVerification.Recommended -- read only; Tutor checks its nonce.
+		$action = isset( $_REQUEST['action'] ) ? sanitize_key( wp_unslash( $_REQUEST['action'] ) ) : '';
+		return wp_doing_ajax() && 'tutor_save_user_preferences' === $action;
+	}
+
+	/**
+	 * Tutor's own course progress for the learner (0-100).
+	 *
+	 * @param int $course_id Course id.
+	 * @param int $user_id   User id.
+	 * @return int
+	 */
+	public function course_progress( $course_id, $user_id ) {
+		if ( (int) $course_id <= 0 || (int) $user_id <= 0 || ! $this->is_available() ) {
+			return 0;
+		}
+		try {
+			$value = tutor_utils()->get_course_completed_percent( (int) $course_id, (int) $user_id );
+		} catch ( \Throwable $e ) {
+			$this->log( 'get_course_completed_percent failed: ' . $e->getMessage() );
+			return 0;
+		}
+		return max( 0, min( 100, (int) str_replace( ',', '', (string) $value ) ) );
+	}
+
+	/**
+	 * Tutor's course completion record.
+	 *
+	 * @param int $course_id Course id.
+	 * @param int $user_id   User id.
+	 * @return bool
+	 */
+	public function is_course_completed( $course_id, $user_id ) {
+		if ( (int) $course_id <= 0 || (int) $user_id <= 0 || ! $this->is_available() ) {
+			return false;
+		}
+		try {
+			return (bool) tutor_utils()->is_completed_course( (int) $course_id, (int) $user_id );
+		} catch ( \Throwable $e ) {
+			$this->log( 'is_completed_course failed: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
+	 * The course's topics and items in Tutor's order, with the learner's state, and the next
+	 * unfinished item. Our own rule, because Tutor's get_course_first_lesson() counts only
+	 * completed lessons and attempted quizzes, so a submitted assignment would keep the learner
+	 * on the same item:
+	 * - lesson: done when Tutor marked it complete;
+	 * - quiz: done when an attempt has ended (not "attempt_started"), as Tutor's course progress;
+	 * - assignment: done when submitted (comment status "submitted", not "submitting").
+	 * Other content types (Zoom, Meet, Pro) are skipped. Four queries at most.
+	 *
+	 * @param int $course_id Course id.
+	 * @param int $user_id   User id.
+	 * @return array{topics: array, total: int, done: int, next: array|null}
+	 */
+	public function course_outline( $course_id, $user_id ) {
+		global $wpdb;
+		$out = array(
+			'topics' => array(),
+			'total'  => 0,
+			'done'   => 0,
+			'next'   => null,
+		);
+		if ( ! $this->is_course( $course_id ) || (int) $user_id <= 0 ) {
+			return $out;
+		}
+		// tutor() is a Config object with __get() but no __isset(): read the values directly.
+		$config = tutor();
+		$lesson = (string) $config->lesson_post_type;
+		$quiz   = (string) $config->quiz_post_type;
+		$assign = (string) $config->assignment_post_type;
+		$topic  = (string) $config->topics_post_type;
+		$quiz   = '' !== $quiz ? $quiz : 'tutor_quiz';
+		$assign = '' !== $assign ? $assign : 'tutor_assignments';
+		$topic  = '' !== $topic ? $topic : 'topics';
+		$rows   = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT t.ID AS topic_id, t.post_title AS topic_title, i.ID AS item_id, i.post_title AS item_title, i.post_type AS item_type
+				FROM {$wpdb->posts} t
+				LEFT JOIN {$wpdb->posts} i ON i.post_parent = t.ID AND i.post_status = 'publish' AND i.post_type IN (%s, %s, %s)
+				WHERE t.post_parent = %d AND t.post_type = %s AND t.post_status = 'publish'
+				ORDER BY t.menu_order ASC, t.ID ASC, i.menu_order ASC, i.ID ASC",
+				$lesson,
+				$quiz,
+				$assign,
+				(int) $course_id,
+				$topic
+			),
+			ARRAY_A
+		);
+		$quizzes = array();
+		$assigns = array();
+		foreach ( (array) $rows as $row ) {
+			if ( $quiz === $row['item_type'] ) {
+				$quizzes[] = (int) $row['item_id'];
+			} elseif ( $assign === $row['item_type'] ) {
+				$assigns[] = (int) $row['item_id'];
+			}
+		}
+		$quiz_done   = array();
+		$assign_done = array();
+		if ( $quizzes ) {
+			$table = isset( $wpdb->tutor_quiz_attempts ) ? $wpdb->tutor_quiz_attempts : $wpdb->prefix . 'tutor_quiz_attempts';
+			$in    = implode( ',', array_fill( 0, count( $quizzes ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders built above.
+			$ids       = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT quiz_id FROM {$table} WHERE user_id = %d AND attempt_status != %s AND quiz_id IN ({$in})", array_merge( array( (int) $user_id, 'attempt_started' ), $quizzes ) ) );
+			$quiz_done = array_flip( array_map( 'intval', (array) $ids ) );
+		}
+		if ( $assigns ) {
+			$in = implode( ',', array_fill( 0, count( $assigns ), '%d' ) );
+			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- placeholders built above.
+			$ids         = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT comment_post_ID FROM {$wpdb->comments} WHERE comment_type = %s AND comment_approved = %s AND user_id = %d AND comment_post_ID IN ({$in})", array_merge( array( 'tutor_assignment', 'submitted', (int) $user_id ), $assigns ) ) );
+			$assign_done = array_flip( array_map( 'intval', (array) $ids ) );
+		}
+		$topics = array();
+		foreach ( (array) $rows as $row ) {
+			$tid = (int) $row['topic_id'];
+			if ( ! isset( $topics[ $tid ] ) ) {
+				$topics[ $tid ] = array(
+					'id'    => $tid,
+					'title' => (string) $row['topic_title'],
+					'items' => array(),
+				);
+			}
+			if ( empty( $row['item_id'] ) ) {
+				continue;
+			}
+			$id   = (int) $row['item_id'];
+			$type = (string) $row['item_type'];
+			if ( $lesson === $type ) {
+				$done = $this->is_lesson_completed( $id, $user_id );
+				$kind = 'lesson';
+			} elseif ( $quiz === $type ) {
+				$done = isset( $quiz_done[ $id ] );
+				$kind = 'quiz';
+			} else {
+				$done = isset( $assign_done[ $id ] );
+				$kind = 'assignment';
+			}
+			$item                       = array(
+				'id'    => $id,
+				'title' => (string) $row['item_title'],
+				'kind'  => $kind,
+				'done'  => (bool) $done,
+				'url'   => (string) get_permalink( $id ),
+			);
+			$topics[ $tid ]['items'][]  = $item;
+			$out['total']++;
+			if ( $done ) {
+				$out['done']++;
+			} elseif ( null === $out['next'] ) {
+				$out['next'] = $item;
+			}
+		}
+		$out['topics'] = array_values( $topics );
+		return $out;
+	}
+
+	/**
+	 * Loads one of Tutor's own templates (for our dashboard template).
+	 *
+	 * @param string $name Template name with dots, as Tutor's tutor_load_template().
+	 * @param array  $vars Variables.
+	 */
+	public function load_template( $name, $vars = array() ) {
+		if ( ! $this->is_available() || ! function_exists( 'tutor_load_template' ) ) {
+			return;
+		}
+		try {
+			tutor_load_template( (string) $name, (array) $vars );
+		} catch ( \Throwable $e ) {
+			$this->log( 'tutor_load_template failed: ' . $e->getMessage() );
+		}
+	}
+
+	/**
+	 * Tutor's pending instructor application (Tutor's dashboard shows an alert for it).
+	 *
+	 * @param int $user_id User id.
+	 * @return bool
+	 */
+	public function has_pending_instructor_application( $user_id ) {
+		if ( (int) $user_id <= 0 || ! $this->is_available() || ! class_exists( '\TUTOR\User' ) || ! method_exists( '\TUTOR\User', 'has_pending_instructor_application' ) ) {
+			return false;
+		}
+		try {
+			return (bool) \TUTOR\User::has_pending_instructor_application( (int) $user_id );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
 	}
 
 	/**

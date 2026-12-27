@@ -823,7 +823,11 @@
 
 	App.prototype.hashKey = function () {
 		// 0.7.0: home (My chapter) and activities (My activities) are workspace routes.
-		var match = /^#tq-(activity-\d+|vault|project|stage-\d+|teacher|learner-\d+|home|activities)$/.exec(window.location.hash || '');
+		// 0.8.0: vault-<tool> (#tq-vault-start, -drive, -turn) opens the Tool Vault at that tool.
+		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities)$/.exec(window.location.hash || '');
+		if (match && /^vault-/.test(match[1]) && !(this.wsDashOn && this.wsDashOn())) {
+			return null; // Only Home links to a tool; otherwise as 0.7.1.
+		}
 		return match ? match[1] : null;
 	};
 
@@ -840,6 +844,15 @@
 
 	App.prototype.route = function () {
 		var key = this.hashKey();
+		// 0.8.0: a learner who gets the new Home goes there from an empty address or #tq-home.
+		if (this.wsDashRoute && (!key || key === 'home') && this.wsDashRoute(key)) {
+			return;
+		}
+		this.vaultFocus = null;
+		if (key && /^vault-/.test(key)) {
+			this.vaultFocus = key.slice(6);
+			key = 'vault';
+		}
 		if (!key) {
 			if (this.current) {
 				this.close(true);
@@ -897,12 +910,21 @@
 				this.returnFocus = this.root.querySelector('a[href="#tq-' + key + '"]');
 			}
 		}
+		if (this.wsBeforeOpen) {
+			this.wsBeforeOpen(this.current, key); // 0.8.0: "Return to my activity" in the Tool Vault.
+		}
 		this.current = key;
 		this.render(key, 'title');
 	};
 
 	/** fromHash: the address already changed (Back button); otherwise remove the hash. */
 	App.prototype.close = function (fromHash) {
+		// 0.8.0: for a learner who gets the new Home, every "back to my chapter" goes to Home
+		// (the open work is saved first; the screen stays when that fails).
+		if (!fromHash && this.wsDashOn && this.wsDashOn()) {
+			this.wsLeave(false);
+			return;
+		}
 		var key = this.current;
 		if (key && this.edit[key] && this.edit[key].dirty) {
 			this.save(key);
@@ -959,6 +981,8 @@
 			event.preventDefault();
 			if (this.dialog) {
 				this.closeDialog(); // A confirmation dialog closes first.
+			} else if (this.wsDashOn && this.wsDashOn() && !(this.current && this.isTeacherKey && this.isTeacherKey(this.current))) {
+				return; // 0.8.0: Esc never leaves the page for a learner who gets Home.
 			} else if (this.teacherLeave) {
 				this.teacherLeave(); // 0.5.0: asks first when a comment was not sent.
 			} else {

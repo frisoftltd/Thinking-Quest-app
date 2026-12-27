@@ -1157,3 +1157,149 @@ body.tq-chapter-lesson.tq-ws.tq-ws-on .tutor-learning-area .tutor-learning-area-
 .tq-work .tq-vt__prompt details > :last-child:not(summary) {
 	margin-bottom: 16px;
 }
+
+/* ------------------------------------------------------------------
+ * 0.8.0: the lesson page of a learner who gets the new Home (body.tq-ws-dash, only while the
+ * "New Home dashboard" setting is on). No left menu: the top bar has "← Dashboard" and
+ * "Course lessons" (Tutor's own list). Without the class nothing here applies.
+ * ------------------------------------------------------------------ */
+html.tq-dash-leaving .tq-chapter,
+html.tq-dash-leaving .tq-work {
+	visibility: hidden;
+}
+
+body.tq-ws-dash .tq-chapter.tq-shell .tq-nav,
+body.tq-ws-dash .tq-chapter.tq-shell .tq-shell__scrim,
+body.tq-ws-dash .tq-tb__menu {
+	display: none !important;
+}
+
+body.tq-ws-dash.tq-ws-fixed .tq-work {
+	left: 0;
+}
+
+@media (min-width: 961px) {
+	body.tq-chapter-lesson.tq-ws.tq-ws-on.tq-ws-dash .tutor-learning-area .tutor-learning-area-body {
+		padding-inline-start: 0;
+	}
+}
+
+@media (min-width: 992px) {
+	body.tq-chapter-lesson.tq-ws.tq-ws-dash.tq-lessons-open .tutor-learning-area .tutor-learning-sidebar {
+		left: 0;
+	}
+}
+
+.tq-chapter .tq-tb a.tq-tb__dash,
+.tq-work .tq-tb a.tq-tb__dash,
+.tq-chapter .tq-tb__lessons,
+.tq-work .tq-tb__lessons {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	margin: 0;
+	padding: 8px 14px;
+	border: 1px solid #ced9e4;
+	border-radius: 9px;
+	background: #ffffff;
+	color: #132241;
+	font: 700 16px/1.2 "Segoe UI", Arial, sans-serif;
+	text-decoration: none;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.tq-chapter .tq-tb a.tq-tb__dash,
+.tq-work .tq-tb a.tq-tb__dash {
+	border-color: #132241;
+	background: #132241;
+	color: #ffffff;
+}
+
+.tq-chapter .tq-tb a.tq-tb__dash:hover,
+.tq-work .tq-tb a.tq-tb__dash:hover {
+	color: #ffffff;
+	background: #1f3563;
+}
+
+.tq-chapter .tq-tb a.tq-tb__dash:focus-visible,
+.tq-work .tq-tb a.tq-tb__dash:focus-visible,
+.tq-chapter .tq-tb__lessons:focus-visible,
+.tq-work .tq-tb__lessons:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+	.tq-chapter .tq-tb--dash .tq-tb__name,
+	.tq-work .tq-tb--dash .tq-tb__name {
+		display: none;
+	}
+}
+
+/* Tool Vault: the tool a block link opened, and the way back to the learner's work. */
+.tq-work .tq-vault__tool.tq-vt--focus {
+	outline: 4px solid #06d5d9;
+	outline-offset: 3px;
+	scroll-margin-top: calc(var(--tq-ws-top, 0px) + 96px);
+}
+
+.tq-work .tq-vault__tool .tq-vault__name:focus {
+	outline: none;
+}
+
+.tq-work a.tq-vault__return {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 44px;
+	text-decoration: none;
+}
+
+/* "Saving your work…" and "not saved yet" with Try again, before leaving for Home. */
+.tq-work .tq-ws-note--error,
+.tq-chapter .tq-ws-note--error {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 16px;
+	margin: 0 0 14px;
+	padding: 12px 16px;
+	border-left: 5px solid #b3470b;
+	border-radius: 10px;
+	background: #fff1e8;
+	color: #132241;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.tq-chapter p.tq-ws-note {
+	margin: 0 0 14px;
+	padding: 12px 16px;
+	border-left: 5px solid #06d5d9;
+	border-radius: 10px;
+	background: #e1f9f9;
+	color: #132241;
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.tq-work .tq-ws-note__retry,
+.tq-chapter .tq-ws-note__retry {
+	min-height: 44px;
+	padding: 8px 18px;
+	border: 2px solid #132241;
+	border-radius: 10px;
+	background: #ffffff;
+	color: #132241;
+	font: 700 16px/1.2 "Segoe UI", Arial, sans-serif;
+	cursor: pointer;
+}
+
+.tq-work .tq-ws-note__retry:focus-visible,
+.tq-chapter .tq-ws-note__retry:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: 2px;
+}

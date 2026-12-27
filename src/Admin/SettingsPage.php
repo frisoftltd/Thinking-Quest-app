@@ -76,6 +76,7 @@ final class SettingsPage {
 		add_action( 'admin_post_tq_save_mapping', array( $this, 'handle_save_mapping' ) );
 		add_action( 'admin_post_tq_remove_mapping', array( $this, 'handle_remove_mapping' ) );
 		add_action( 'admin_post_tq_save_settings', array( $this, 'handle_save_settings' ) );
+		add_action( 'admin_post_tq_save_home', array( $this, 'handle_save_home' ) ); // 0.8.0
 		add_action( 'admin_post_tq_grant_private', array( $this, 'handle_grant_private' ) );
 		add_action( 'admin_post_tq_revoke_private', array( $this, 'handle_revoke_private' ) );
 		add_action( 'admin_post_tq_check_files', array( $this, 'handle_check_files' ) );
@@ -137,6 +138,7 @@ final class SettingsPage {
 			<?php endif; ?>
 
 			<?php $this->render_settings(); ?>
+			<?php $this->render_home(); ?>
 			<?php $this->render_private_access(); ?>
 			<?php $this->render_files(); ?>
 			<?php $this->render_test_tools(); ?>
@@ -253,6 +255,68 @@ final class SettingsPage {
 			</label>
 			<p class="description"><?php esc_html_e( 'Shown on the chapter page to users who are allowed in. Keep it off on a live site.', 'tangnest-thinking-quest' ); ?></p>
 			<?php submit_button( __( 'Save', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
+		</form>
+		<?php
+	}
+
+	/**
+	 * 0.8.0: Courses with a mapped, published chapter (always on the new Home): id => true.
+	 *
+	 * @return array<int, bool>
+	 */
+	private function quest_course_ids() {
+		$out = array();
+		foreach ( $this->chapters->all() as $chapter ) {
+			if ( ChapterRepository::is_mapped( $chapter ) && ChapterRepository::is_published( $chapter ) ) {
+				$out[ (int) $chapter['tutor_course_id'] ] = true;
+			}
+		}
+		return $out;
+	}
+
+	/** 0.8.0: the "New Home dashboard" setting and its course list. */
+	private function render_home() {
+		$quest   = $this->quest_course_ids();
+		$ticked  = array_flip( Settings::home_courses() );
+		$courses = $this->adapter->all_published_courses();
+		?>
+		<h2 id="tq-home-settings"><?php esc_html_e( 'New Home dashboard', 'tangnest-thinking-quest' ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="tq_save_home">
+			<?php wp_nonce_field( 'tq_save_home' ); ?>
+			<label>
+				<input type="checkbox" name="home_dashboard" value="1" <?php checked( Settings::home_dashboard() ); ?><?php disabled( ! Migrator::places_ready() ); ?>>
+				<?php esc_html_e( 'Use the new Home dashboard for learners', 'tangnest-thinking-quest' ); ?>
+			</label>
+			<p class="description"><?php esc_html_e( 'Off by default. When on, a learner with a completed enrolment in a course of the list below gets Tutor\'s Kids mode as their default and the new Home on Tutor\'s learner dashboard. A learner who chooses Modern in Tutor\'s preferences keeps Modern and Tutor\'s own dashboard. Administrators and instructors are never changed. When off, everything is as in 0.7.1.', 'tangnest-thinking-quest' ); ?></p>
+			<?php if ( ! Migrator::places_ready() ) : ?>
+				<p class="description"><?php esc_html_e( 'Needs database schema 13. Reload this page; if this stays, check the PHP error log.', 'tangnest-thinking-quest' ); ?></p>
+			<?php endif; ?>
+			<fieldset>
+				<legend><strong><?php esc_html_e( 'Courses that use the new Home', 'tangnest-thinking-quest' ); ?></strong></legend>
+				<p class="description"><?php esc_html_e( 'Courses with a mapped, published Thinking Quest chapter are always in the list. Tick any other published Tutor course to open the new Home for its learners; no code change is needed.', 'tangnest-thinking-quest' ); ?></p>
+				<?php if ( ! $courses ) : ?>
+					<p><?php esc_html_e( 'No published Tutor course was found.', 'tangnest-thinking-quest' ); ?></p>
+				<?php else : ?>
+					<ul class="tq-home-courses">
+						<?php foreach ( $courses as $id => $title ) : ?>
+							<li>
+								<label>
+									<?php if ( isset( $quest[ $id ] ) ) : ?>
+										<input type="checkbox" checked disabled>
+										<?php echo esc_html( $title ); ?>
+										<em><?php esc_html_e( '(Thinking Quest chapter: always included)', 'tangnest-thinking-quest' ); ?></em>
+									<?php else : ?>
+										<input type="checkbox" name="home_courses[]" value="<?php echo esc_attr( (string) $id ); ?>" <?php checked( isset( $ticked[ $id ] ) ); ?>>
+										<?php echo esc_html( $title ); ?>
+									<?php endif; ?>
+								</label>
+							</li>
+						<?php endforeach; ?>
+					</ul>
+				<?php endif; ?>
+			</fieldset>
+			<?php submit_button( __( 'Save Home settings', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
 		</form>
 		<?php
 	}
@@ -408,6 +472,9 @@ final class SettingsPage {
 			// 0.7.0: the two PHP settings behind that limit, and the private content upload.
 			'PHP upload_max_filesize: ' . (string) ini_get( 'upload_max_filesize' ) . ', post_max_size: ' . (string) ini_get( 'post_max_size' ),
 			'Private content: ' . ( Migrator::workspace_ready() ? $this->private_line() : 'not ready (schema 12)' ),
+			// 0.8.0: the new Home.
+			'New Home dashboard: ' . ( Settings::home_dashboard() ? 'on' : 'off' ) . ( Migrator::places_ready() ? '' : ' (needs schema 13)' ) . ', courses ' . ( count( $this->quest_course_ids() ) + count( array_diff( Settings::home_courses(), array_keys( $this->quest_course_ids() ) ) ) ) . ', tested with Tutor LMS 4.2.5',
+			'Tutor LMS site learning mode: ' . ( '' !== $this->adapter->site_learning_mode() ? $this->adapter->site_learning_mode() : 'unknown' ) . ', Home override: ' . ( Settings::home_dashboard() && Migrator::places_ready() && $this->adapter->is_available() && is_readable( TQ_PLUGIN_DIR . 'templates/tutor/dashboard/student/dashboard.php' ) ? 'active (dashboard/student/dashboard, filter tutor_get_template_path 110)' : 'not active' ),
 		);
 		?>
 		<h2><?php esc_html_e( 'Environment', 'tangnest-thinking-quest' ); ?></h2>
@@ -569,6 +636,42 @@ final class SettingsPage {
 			$this->audit->log( get_current_user_id(), 'auto_show_changed', 'setting', 0, $old_auto ? '1' : '0', $new_auto ? '1' : '0' );
 		}
 		$this->finish( 'success', __( 'Settings saved.', 'tangnest-thinking-quest' ) );
+	}
+
+	/** 0.8.0: the "New Home dashboard" setting and its course list (each change logged). */
+	public function handle_save_home() {
+		$this->guard( 'tq_save_home' );
+		$old = Settings::home_dashboard();
+		$new = ! empty( $_POST['home_dashboard'] ) && Migrator::places_ready();
+		if ( $old !== $new ) {
+			Settings::set_home_dashboard( $new );
+			$this->audit->log( get_current_user_id(), 'home_dashboard_changed', 'setting', 0, $old ? '1' : '0', $new ? '1' : '0' );
+		}
+
+		// Only published Tutor courses without a mapped, published chapter can be ticked.
+		$posted    = isset( $_POST['home_courses'] ) && is_array( $_POST['home_courses'] ) ? array_map( 'absint', wp_unslash( $_POST['home_courses'] ) ) : array();
+		$published = array_keys( $this->adapter->all_published_courses() );
+		$quest     = $this->quest_course_ids();
+		$keep      = array();
+		foreach ( Settings::home_courses() as $id ) {
+			// A ticked course that is no longer published keeps its tick (it is not shown here).
+			if ( ! in_array( $id, $published, true ) ) {
+				$keep[] = $id;
+			}
+		}
+		foreach ( $posted as $id ) {
+			if ( $id > 0 && in_array( $id, $published, true ) && ! isset( $quest[ $id ] ) ) {
+				$keep[] = $id;
+			}
+		}
+		$keep = array_values( array_unique( $keep ) );
+		sort( $keep );
+		$before = Settings::home_courses();
+		if ( $before !== $keep ) {
+			Settings::set_home_courses( $keep );
+			$this->audit->log( get_current_user_id(), 'home_courses_changed', 'setting', 0, implode( ',', $before ), implode( ',', $keep ) );
+		}
+		$this->finish( 'success', __( 'Home settings saved.', 'tangnest-thinking-quest' ) );
 	}
 
 	/** 0.3.6: run the evidence folder protection check again. */

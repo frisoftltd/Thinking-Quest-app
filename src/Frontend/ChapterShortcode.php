@@ -14,6 +14,7 @@ use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
+use Tangnest\ThinkingQuest\Data\PlaceRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
@@ -22,6 +23,7 @@ use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
+use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -95,7 +97,13 @@ final class ChapterShortcode {
 	/** @var array<int, array|null> Auto-insert chapter per lesson id (request cache). */
 	private $auto_cache = array();
 
-	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work ) {
+	/** @var HomeService|null 0.8.0: who gets the new Home. */
+	private $dash;
+
+	/** @var PlaceRepository|null 0.8.0: saved places per activity and stage. */
+	private $places;
+
+	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work, ?HomeService $dash = null, ?PlaceRepository $places = null ) {
 		$this->adapter    = $adapter;
 		$this->chapters   = $chapters;
 		$this->progress   = $progress;
@@ -103,6 +111,8 @@ final class ChapterShortcode {
 		$this->work       = $work;
 		$this->home       = new ChapterHome();
 		$this->normalizer = new ShortcodeNormalizer( self::TAG );
+		$this->dash       = $dash;
+		$this->places     = $places;
 	}
 
 	public function register() {
@@ -320,6 +330,11 @@ final class ChapterShortcode {
 		$workspace = ( $content && Migrator::workspace_ready() ) ? $this->workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user, $context['items'], $versions, $locks ) : null;
 
 		ob_start();
+		if ( $workspace && '' !== $workspace['dash'] ) {
+			// 0.8.0: a Home learner who opens the lesson itself (no work address) goes to Home at once,
+			// before the page is drawn; replace() adds no history entry, so Back skips the lesson.
+			echo '<script>(function(){var h=window.location.hash;if(document.body){document.body.classList.add("tq-ws-dash");}if(h===""||h==="#"||h==="#tq-home"){document.documentElement.classList.add("tq-dash-leaving");window.location.replace(' . wp_json_encode( $workspace['dash'] ) . ');}}());</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-encoded URL.
+		}
 		?>
 		<div class="tq-chapter<?php echo $fill ? ' tq-chapter--fill' : ''; ?><?php echo $workspace ? ' tq-chapter--ws' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar, $workspace ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
 			<?php
@@ -396,7 +411,7 @@ final class ChapterShortcode {
 	 * @param array      $items    0.7.1: the learner's own items keyed by item key (none in preview).
 	 * @param array      $versions 0.7.1: activity key => version 3 activity (title) or null.
 	 * @param array      $locks    0.7.1: activity key => ActivityVersion::locked_by().
-	 * @return array{menu: array, home: array, js: array}
+	 * @return array{menu: array, home: array, dash: string, js: array}
 	 */
 	private function workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user, $items = array(), $versions = array(), $locks = array() ) {
 		$project_on = Migrator::project_ready() && (bool) ContentRepository::stage_keys( $content );
@@ -424,6 +439,13 @@ final class ChapterShortcode {
 		$texts     = is_readable( $home_file ) ? require $home_file : array();
 		$texts     = is_array( $texts ) ? $texts : array();
 		$home      = $this->home_view( $chapter, $content, $preview, $items, $versions, $locks, $texts, $project_on, $resume );
+		// 0.8.0: a learner who gets the new Home sees this lesson without the left menu, with
+		// "← Dashboard" and "Course lessons"; the per-item places are sent while the setting is on.
+		$dash   = ( $fill && ! $preview && $record && $this->dash && Settings::home_dashboard() && $this->dash->shows_home() ) ? $this->adapter->dashboard_url() : '';
+		$places = null;
+		if ( ! $preview && $record && $this->places && Settings::home_dashboard() && Migrator::places_ready() ) {
+			$places = (object) $this->places->for_chapter( (int) $chapter['tutor_course_id'], isset( $record['user_id'] ) ? (int) $record['user_id'] : (int) get_current_user_id(), (int) $chapter['id'] );
+		}
 		$home['id']  = (string) $chapter['id'];
 		$home['top'] = array(
 			'id'       => (string) $chapter['id'],
@@ -432,7 +454,23 @@ final class ChapterShortcode {
 			'current'  => (int) $chapter['id'],
 			'display'  => isset( $texts['display'] ) ? (string) $texts['display'] : '',
 			'switch'   => (bool) ( $teacher && $open ),
+			'dash'     => $dash,
 		);
+
+		$js = array(
+			'on'        => true,
+			'canResume' => ! $preview && (bool) $record,
+			'position'  => $place,
+			'lesson'    => (bool) $fill,
+			'vault'     => is_array( $vault ) ? $vault : null,
+		);
+		// 0.8.0: only while the "New Home dashboard" setting is on; absent, the page is 0.7.1's.
+		if ( '' !== $dash ) {
+			$js['dash'] = array( 'url' => $dash );
+		}
+		if ( null !== $places ) {
+			$js['places'] = $places;
+		}
 
 		return array(
 			'menu' => array(
@@ -449,15 +487,11 @@ final class ChapterShortcode {
 				),
 				'back'    => $this->adapter->course_url( (int) $chapter['tutor_course_id'] ),
 				'lesson'  => (bool) $fill,
+				'dash'    => $dash,
 			),
 			'home' => $home,
-			'js'   => array(
-				'on'        => true,
-				'canResume' => ! $preview && (bool) $record,
-				'position'  => $place,
-				'lesson'    => (bool) $fill,
-				'vault'     => is_array( $vault ) ? $vault : null,
-			),
+			'dash' => $dash,
+			'js'   => $js,
 		);
 	}
 
@@ -665,7 +699,7 @@ final class ChapterShortcode {
 			'workspace' => $ws ? $ws['js'] : null,
 		);
 		if ( $ws ) {
-			$config['i18n']['ws'] = LearnerMenu::strings();
+			$config['i18n']['ws'] = LearnerMenu::strings( '' !== (string) $ws['dash'] );
 		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
 	}

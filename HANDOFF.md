@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities).
-- Previous: 0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload),
+- Released: 0.8.0 (Home dashboard and saved places).
+- Previous: 0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities),
+  0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload),
   0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3),
   0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match),
   0.5.0 (Teacher dashboard: review by item, learner feedback box),
@@ -18,7 +19,9 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 13 with 0.8.0 (migration 13: saved places `tq_places`; it runs on the first page load after
+  Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
+  changes for anyone until an administrator turns it on); 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -35,6 +38,8 @@
   staging.
 - Phase 5: learner workspace (menu, resume, Tool Vault, My activities, private content upload) —
   released (0.7.0), reference look released (0.7.1), not tested on staging.
+- Phase 6: new Home dashboard for Tutor's learner dashboard and saved places — released (0.8.0),
+  setting off by default, not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -667,7 +672,102 @@
   shows only after a key press, not after a mouse click, a tap or a page opened from a link.
 - No migration, no new table or column, no new REST route.
 
+### New Home dashboard (0.8.0)
+
+- Setting "New Home dashboard" (Thinking Quest -> Settings, `tq_settings` `home_dashboard`,
+  default off, changes audited as `home_dashboard_changed` 0/1; it can be switched on only at
+  schema 13). Setting off = 0.7.1: every filter returns its input, the lesson page markup is byte
+  for byte the 0.7.1 markup (checked on 20 rendered pages), the new JavaScript paths are gated.
+- Courses that use the new Home (same screen): courses with a mapped, published chapter are always
+  in the list ("always included", not editable); the administrator can tick other published
+  courses (`tq_settings` `home_courses`, sorted ids; audited as `home_courses_changed` with the
+  old and new id lists; a ticked course that is no longer published keeps its tick).
+- Who gets Home (`Domain\DashboardRules::qualifies()` / `shows_home()`, unit tested): setting on,
+  schema 13, logged in, Tutor learner view (`TUTOR\User::is_student_view`), not an administrator,
+  our manager or a Tutor instructor, a completed enrolment in a listed course, and Tutor's Kids
+  mode. The Kids default (filter `tutor_user_preference_defaults`, priority 20, current user only:
+  Tutor passes no user id) follows the same rule without the Kids condition.
+- Kids / Modern choice (filter `tutor_user_preference_data`, priority 20): only inside Tutor's own
+  save request (`tutor_save_user_preferences`), for the current user, setting on, learner
+  qualifies. Modern sent -> `learning_mood` modern is stored (Tutor would drop it when it equals
+  the site default); Kids sent while the stored value was not kids -> no `learning_mood` stored
+  (our default applies); kids already stored -> left; nothing sent (text size, theme) -> nothing
+  changed. Never written at other times. Tutor's Reset deletes the meta: back to the Kids default.
+- Home page: our template replaces only `dashboard/student/dashboard` (filter
+  `tutor_get_template_path`, priority 110) for learners who get Home. It keeps Tutor's
+  `tutor_before_dashboard_content`, profile completion, instructor request alert and
+  `tutor_after_continue_learning_section`; Tutor's header stays but its greeting is hidden on Home
+  (body class `tq-dash-home`, scoped CSS) because the hero greets ("Hi, <first name>!", an h2).
+  Tutor's stats and continue-learning blocks are not on Home. No server redirect.
+- Course selector: every published course the learner is enrolled in (completed enrolment).
+  Changing it swaps the whole panel (POST `tangnest-quest/v1/home/panel` {course, chapter};
+  401 logged out, 404 when not on Home or not enrolled; `Cache-Control: no-store, private`).
+  Without JavaScript the GET form (`?tq_course=`, `?tq_chapter=`) does the same. Default: the
+  course chosen last (user meta `tq_home_course`, course id only, checked against the learner's
+  own published enrolments on every load, written only when it changes), else the first Thinking
+  Quest course at its lowest chapter position, else the first enrolled course. A forged id or a
+  course the learner left falls back to the learner's own default.
+- One provider per kind of course behind `Frontend\Home\HomeProvider`:
+  `QuestHomeProvider` (mapped, published chapter: chapter selector with unpublished chapters
+  shown "· Not published yet" and disabled; hero with "Chapter progress"; activities card,
+  sequential locks as before: Activity N opens when Activity N-1 is submitted; My project card
+  with "How to unlock", submitted and verified counts apart; Examination "Coming soon"; Tool Vault
+  card with links `#tq-vault-start`, `-drive`, `-turn`) and `CourseHomeProvider` (any other
+  course: hero with Tutor's own number labelled "Course progress", button to the next unfinished
+  lesson, quiz or assignment, one topics card with states and a course link, a completion
+  message; our own outline rule so a submitted assignment does not hold the learner on the same
+  item; draft items and Zoom/Meet items skipped; at most four queries). A provider that throws
+  shows an error state ("Try again", "Open the course") and the selector still works; only the
+  exception class is logged, never its message.
+- Hero button order (`DashboardRules::hero()`): required changes first ("Review my work"), then
+  the newest saved place in work the learner can still change (locked activities, Tool Vault and
+  Home never count), then the old single place, then the first open activity (Start when nothing
+  is saved yet), else "See my work".
+- Tool Vault menu item: added after "Courses" in Tutor's learner menu (filter
+  `tutor_student_dashboard_nav`, priority 99, url item, Tutor icons `bulb-line` / `bulb`) only
+  when the learner gets Home and has a Thinking Quest course. Tutor's phone menu order is kept.
+- Saved places: migration 13 (schema 13) adds `tq_places` (course, user, chapter, item key, step,
+  prediction, trial, field, content version, time; primary key course+user+chapter+item). No data
+  is copied. `PUT chapters/{id}/position` still updates `tq_progress` as before and, for an
+  activity or stage place at schema 13, the item's own row. Activity 2 prediction page 1-3 (step
+  0) and trial tab 1-4 (step 1, 4 = Compare): anything else 400 `tq_invalid_position`; a locked
+  activity 409 `tq_activity_locked`. Tool Vault and Home places touch only `tq_progress`.
+- Lesson page for a learner who gets Home: no left menu; the top bar has "← Dashboard" (saves the
+  open work first; when that fails the text stays on the page with an alert and "Try again") and
+  "Course lessons" (Tutor's list). An empty address or `#tq-home` goes to Home with
+  `location.replace` (Back never loops). Esc no longer leaves the page. Each activity reopens at
+  its own saved place (step, prediction page, trial tab). The Tool Vault shows "Return to Activity
+  N" / "Return to my project" (the page's own history state, never storage); `#tq-vault-start`,
+  `-drive`, `-turn` open the Vault at that tool. Nothing is stored in localStorage or IndexedDB.
+- Home stays light in Tutor's dark mode (explicit colours), works with Tutor's high contrast and
+  text size; CSS scoped to `[data-tutor-ui="kids"] .tq-dash`. Hero picture
+  `assets/img/castle-explorer.webp` (1650x550) and an 800px copy through `<picture>`: phones load
+  only the 800px file, larger screens only the full one.
+- Schema 13 with the 0.7.1 code (rollback): 0.7.1's migrator does nothing on a newer database and
+  never touches `tq_places` (round trip tested).
+
 ## Tests run
+
+- 0.8.0, outside the repo unless named: `php -l` on all 99 PHP files,
+  `node --check` on all 16 JS files. Unit tests (in the repo): 24 suites, 1571 checks, all pass
+  (new: `DashboardRulesTest` 81, `dashboard.test.js` 5; extended: `ResumeRulesTest` 66,
+  `workspace.test.js` 100, `MigratorReadyTest` 76). REST and service flows on a throwaway local
+  MariaDB with made-up people and courses: 0.8.0 flow 382 of 382 (the 247 checks of the 0.7.0 flow
+  plus migration 13 twice, saved places and refusals, Tool Vault/Home places, locked activity 409,
+  learner isolation, setting off returns every filter unchanged, who gets Home for 9 kinds of
+  user, Kids/Modern saves (text-size change stores nothing, Modern lasts after a new login, back
+  to Kids, reset, setting off), Quest and ordinary panels, submitted assignment, finished course,
+  no lessons, long names, switching and remembering, forged and left courses, a made-up second
+  chapter with 2 activities in the test database only, error state, Settings save and audit,
+  query count: 10 queries for a learner with 11 courses, 10 with 10 courses (Quest + 9 ordinary), 8
+  with 10 ordinary courses, 8 to switch; Activity 3 square and direction saved, Activity 3 place, Home's
+  Continue opens `#tq-activity-3` and the lesson gets both back); 0.7.0 flow on the 0.8.0 code 247 of
+  247; 0.6.0 flow 145 of 145;
+  0.5.x flow at schema 10 193 of 193. Round trip 0.8.0 -> 0.7.1 -> 0.8.0: 4 of 4, 9 of 9, 7 of 7.
+  Headless Edge: the 0.7.1 browser suite on the 0.8.0 code with the setting off (60 jobs) and the 0.6.0 browser suite (13 jobs): all checks pass; Home in a
+  Tutor 4.2.5 dashboard mock with Tutor's own CSS and Kids mode at 1440, 1024 and 390 px (12 situations, 36 jobs): 501 of 501; lesson page for a Home
+  learner (31 jobs): 231 of 231; Activity 3 round trip (square and direction -> "← Dashboard" -> Home ->
+  Continue -> both still selected) at 1440, 1024 and 390 px: 12 of 12 each. Leak check against the private chapter JSON: 0 new overlaps.
 
 - 0.7.1, outside the repo unless named: `php -l` on all 87 PHP files, `node --check` on all 14 JS
   files. Unit tests (in the repo): 22 suites, 1436 checks, all pass (new: `HomeSummaryTest` 66;
@@ -910,6 +1010,37 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+New Home dashboard (0.8.0) — NOT RUN: WordPress staging, real devices (phone, tablet, computer)
+and screen readers. Staging list (take a database backup first):
+
+- Back up the database. Install the 0.8.0 zip; check `tq_db_version` = 13 and that `tq_places`
+  exists; with the setting off, the learner dashboard and the mapped lesson look exactly as in
+  0.7.1.
+- Settings: the Quest course shows "(always included)"; tick one ordinary test course; switch the
+  setting on; the audit shows `home_dashboard_changed` and `home_courses_changed`.
+- Test learner in the Quest course only (synthetic email): Tutor dashboard opens Home in Kids
+  mode; Tutor's greeting hidden, hero greets once; Tool Vault in the menu after Courses (also in
+  Tutor's phone menu); hero button, activity rows, locks, project card, exam card, Vault chips.
+- Kids/Modern: change only the text size -> still Kids; choose Modern -> Tutor dashboard; log out
+  and in -> still Modern; choose Kids -> Home; Reset -> Kids.
+- Learner in the ticked ordinary course only: Home with the course card, Tutor's course progress,
+  next lesson button, no Tool Vault item; finish a lesson, submit an assignment -> the button moves
+  on; finish the course -> completion message.
+- Learner in an unticked course only: Tutor's own dashboard, Modern (no Kids default).
+- Learner with both: switch courses (no page reload), log out and in -> last course returns.
+  `?tq_course=` with another course id -> own default.
+- Administrator and instructor accounts enrolled as learners: Tutor's dashboard, no Kids default.
+- Mapped lesson as a Home learner: no left menu, "← Dashboard" and "Course lessons"; Activity 2
+  prediction 2 -> Tool Vault -> "Return to Activity 2" -> same page; "← Dashboard" -> Home ->
+  Continue -> the same page; turn the network off, type, "← Dashboard" -> stays with the text and
+  "Try again"; Back from Home returns to the activity, an empty lesson address goes to Home once.
+- Activity 3: choose a square and a direction, leave and come back -> both kept.
+- Tutor dark mode, high contrast and text size 150% on Home; a phone (picture: only the 800px file
+  in the network panel), a tablet and a computer; keyboard and a screen reader on the selector.
+- A page cache or CDN must not cache Home (`DONOTCACHEPAGE`, no-cache headers).
+- Rollback rehearsal on staging only: install 0.7.1 -> learners see Tutor's dashboard and the
+  0.7.1 lesson; work, reviews and places kept; install 0.8.0 again -> Home and saved places back.
+
 Workspace reference look (0.7.1):
 
 - Not tested on a real WordPress / Tutor LMS site, with a real keyboard on a real device, or with
@@ -1128,6 +1259,33 @@ Phase 1 and earlier:
 
 ## Known issues
 
+New Home dashboard (0.8.0), differences from the plan and the pilot:
+
+- Activity 2 trial tabs are 1-4 (the 4th is Compare), not 1-3; a bad position is 400, not 422.
+- Home's panel comes from a POST REST route (`home/panel`) so the selector needs no reload.
+- Not built from the pilot: messages, badges, live class and "learn at your own pace" cards; the
+  exam card shows "Coming soon" (not "Locked"); the project heading is always "My project"; the
+  start pill says "Ready". The same hero picture is used for every course.
+- Tutor's dashboard column is narrower than the pilot's page, so on computers the hero picture
+  is cropped more (the girl stays in view; the castle sits behind the text fade).
+- Activities stay sequential (owner decision); the guide's "any order" rule is not used.
+- Known limit: at most 3 activities per chapter (`ItemRules` fixes three activity keys); a chapter
+  with more than 3 needs `ItemRules` changes first (a made-up 2-activity chapter works).
+- The Kids default filter has no user id in Tutor 4.2.5, so it applies to the current user only.
+- Tutor saves preferences only when its form posts at least one changed field; Tutor's form always
+  posts theme and text size, so a Modern choice is stored. A custom form that posts only
+  `learning_mood` equal to the site default would not reach our filter (Tutor returns early).
+- A database error inside a provider (for example a missing table) does not throw in WordPress,
+  so Home shows empty activity states rather than the error state.
+- Rollback steps to 0.7.1: (1) back up the database; (2) install the 0.7.1 zip from the v0.7.1
+  release (Plugins -> Add New -> Upload Plugin -> Replace current with uploaded); (3) do not lower
+  `tq_db_version` (it stays 13; 0.7.1 ignores schema 13 and `tq_places`, round trip tested); (4) check a
+  learner sees Tutor's dashboard and the 0.7.1 lesson with their work. To come back, install 0.8.0 again.
+- Rolling back to 0.7.1: Tutor's dashboard returns for everyone; learners on our Kids default (no
+  stored mood) go back to the site's learning mode; learners who chose Modern stay Modern.
+  `tq_places`, `tq_home_course` and the two settings stay unused; nothing is deleted. Do not lower
+  `tq_db_version` by hand.
+
 Workspace reference look (0.7.1), remaining differences from the reference:
 
 - My activities: status and lock text in the row is 12px instead of 11px and wraps; a sent
@@ -1147,7 +1305,7 @@ Learner workspace (0.7.0):
 - Private content is not encrypted in the database: backups contain it.
 - Not built from the workspace reference: teacher area beyond Review work, exam, badges,
   messages, "Result released" / "Teacher verified" pills, project path heading.
-- Before 0.10.0, review the exam questions whose answers are terms taught in the lessons.
+- Before the exam release, review the exam questions whose answers are terms taught in the lessons.
 
 Activities redesign (0.6.0) known risks:
 
@@ -1302,6 +1460,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.8.0 release: back up the staging database, update, check `tq_db_version` = 13, then
+run the 0.8.0 staging list (setting off first, then on) with test accounts (synthetic email
+addresses) and made-up data only; then the 0.7.1 and 0.7.0 lists.
 
 After the 0.7.1 release: on staging, check `tq_db_version` = 12 and run the 0.7.1 NOT RUN list,
 then the 0.7.0 list, with test accounts (synthetic email addresses) and made-up data only.
