@@ -15,7 +15,10 @@ use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
+use Tangnest\ThinkingQuest\Data\ReviewRepository;
+use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\FileRules;
+use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
@@ -314,7 +317,7 @@ final class ChapterShortcode {
 		}
 
 		// 0.7.0: the learner menu, resume and Tool Vault once Migration012 has finished.
-		$workspace = ( $content && Migrator::workspace_ready() ) ? $this->workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user ) : null;
+		$workspace = ( $content && Migrator::workspace_ready() ) ? $this->workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user, $context['items'], $versions, $locks ) : null;
 
 		ob_start();
 		?>
@@ -390,12 +393,14 @@ final class ChapterShortcode {
 	 * @param bool       $open    The teacher may open Review work.
 	 * @param bool       $fill    On the mapped lesson.
 	 * @param \WP_User   $user    Current user.
-	 * @return array{menu: array, hero: array, js: array}
+	 * @param array      $items    0.7.1: the learner's own items keyed by item key (none in preview).
+	 * @param array      $versions 0.7.1: activity key => version 3 activity (title) or null.
+	 * @param array      $locks    0.7.1: activity key => ActivityVersion::locked_by().
+	 * @return array{menu: array, home: array, js: array}
 	 */
-	private function workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user ) {
+	private function workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user, $items = array(), $versions = array(), $locks = array() ) {
 		$project_on = Migrator::project_ready() && (bool) ContentRepository::stage_keys( $content );
 		$place      = ( ! $preview && $record ) ? ResumeRules::from_row( $this->progress->position( (int) $record['id'] ) ) : null;
-		$first      = ! empty( $content['activities'][0]['key'] ) ? ChapterHome::hash_for( (string) $content['activities'][0]['key'] ) : '';
 		$resume     = '';
 		if ( $place ) {
 			$resume = ChapterHome::hash_for( '' !== $place['key'] ? $place['key'] : $place['kind'] );
@@ -414,6 +419,20 @@ final class ChapterShortcode {
 		);
 		$vault_file = TQ_PLUGIN_DIR . 'content/' . sanitize_key( $chapter['slug'] ) . '/vault.php';
 		$vault      = is_readable( $vault_file ) ? require $vault_file : null;
+		// 0.7.1: the chapter's display name and home texts (learner text only).
+		$home_file = TQ_PLUGIN_DIR . 'content/' . sanitize_key( $chapter['slug'] ) . '/home.php';
+		$texts     = is_readable( $home_file ) ? require $home_file : array();
+		$texts     = is_array( $texts ) ? $texts : array();
+		$home      = $this->home_view( $chapter, $content, $preview, $items, $versions, $locks, $texts, $project_on, $resume );
+		$home['id']  = (string) $chapter['id'];
+		$home['top'] = array(
+			'id'       => (string) $chapter['id'],
+			'name'     => $this->first_name( $user ),
+			'chapters' => $siblings,
+			'current'  => (int) $chapter['id'],
+			'display'  => isset( $texts['display'] ) ? (string) $texts['display'] : '',
+			'switch'   => (bool) ( $teacher && $open ),
+		);
 
 		return array(
 			'menu' => array(
@@ -431,16 +450,7 @@ final class ChapterShortcode {
 				'back'    => $this->adapter->course_url( (int) $chapter['tutor_course_id'] ),
 				'lesson'  => (bool) $fill,
 			),
-			'hero' => array(
-				'id'       => (string) $chapter['id'],
-				'preview'  => (bool) $preview,
-				'name'     => $preview ? '' : $this->first_name( $user ),
-				'resume'   => $preview ? '' : $resume,
-				'first'    => $first,
-				'goal'     => $project_on,
-				'chapters' => $siblings,
-				'current'  => (int) $chapter['id'],
-			),
+			'home' => $home,
 			'js'   => array(
 				'on'        => true,
 				'canResume' => ! $preview && (bool) $record,
@@ -448,6 +458,97 @@ final class ChapterShortcode {
 				'lesson'    => (bool) $fill,
 				'vault'     => is_array( $vault ) ? $vault : null,
 			),
+		);
+	}
+
+	/**
+	 * 0.7.1: what My chapter shows (WorkspaceHome::render()).
+	 *
+	 * @param array  $chapter    Chapter.
+	 * @param array  $content    Published content.
+	 * @param bool   $preview    Staff preview.
+	 * @param array  $items      The learner's own items keyed by item key.
+	 * @param array  $versions   Activity key => version 3 activity or null.
+	 * @param array  $locks      Activity key => locked_by().
+	 * @param array  $texts      content/<chapter>/home.php.
+	 * @param bool   $project_on The project is available.
+	 * @param string $resume     Hash of the saved place ('' = none).
+	 * @return array
+	 */
+	private function home_view( $chapter, $content, $preview, $items, $versions, $locks, $texts, $project_on, $resume ) {
+		$items  = $preview ? array() : (array) $items;
+		$subs   = isset( $texts['activities'] ) && is_array( $texts['activities'] ) ? $texts['activities'] : array();
+		$rows   = array();
+		$titles = array();
+		$keys   = array();
+		foreach ( ( isset( $content['activities'] ) && is_array( $content['activities'] ) ) ? $content['activities'] : array() as $i => $activity ) {
+			$key = isset( $activity['key'] ) ? (string) $activity['key'] : '';
+			if ( '' === $key ) {
+				continue;
+			}
+			$title = isset( $versions[ $key ]['title'] ) ? (string) $versions[ $key ]['title'] : ( isset( $activity['title'] ) ? (string) $activity['title'] : '' );
+			$item  = isset( $items[ $key ] ) ? $items[ $key ] : null;
+			// No item yet (never opened): the lock comes from the previous activity, as on the activity row.
+			$lock = isset( $locks[ $key ] ) ? (int) $locks[ $key ] : ( ( ! $preview && Migrator::activities_v3_ready() ) ? ActivityVersion::locked_by( $key, $items ) : 0 );
+			$rows[]         = array(
+				'key'    => $key,
+				'n'      => $i + 1,
+				'title'  => $title,
+				'sub'    => isset( $subs[ $key ] ) ? (string) $subs[ $key ] : '',
+				'status' => HomeSummary::activity_status( $item, $lock, $preview ),
+				'locked' => $lock,
+			);
+			$titles[ $key ] = $title;
+			$keys[]         = $key;
+		}
+		if ( $project_on && isset( $content['project']['stages'] ) && is_array( $content['project']['stages'] ) ) {
+			foreach ( $content['project']['stages'] as $stage ) {
+				if ( isset( $stage['key'] ) && is_string( $stage['key'] ) ) {
+					$titles[ $stage['key'] ] = isset( $stage['name'] ) ? (string) $stage['name'] : $stage['key'];
+				}
+			}
+		}
+		// Only the signed-in learner's own items (one query), never in staff preview.
+		$reviews = array();
+		if ( ! $preview && Migrator::review_ready() ) {
+			$by_id = array();
+			foreach ( $items as $key => $item ) {
+				if ( isset( $titles[ $key ], $item['id'] ) && (int) $item['id'] > 0 ) {
+					$by_id[ (int) $item['id'] ] = (string) $key;
+				}
+			}
+			foreach ( ( new ReviewRepository() )->history( array_keys( $by_id ) ) as $item_id => $list ) {
+				if ( isset( $by_id[ (int) $item_id ] ) ) {
+					$reviews[ $by_id[ (int) $item_id ] ] = $list;
+				}
+			}
+		}
+		$project = isset( $texts['project'] ) && is_array( $texts['project'] ) ? $texts['project'] : array();
+		$exam    = isset( $texts['exam'] ) && is_array( $texts['exam'] ) ? $texts['exam'] : array();
+		return array(
+			'preview'  => (bool) $preview,
+			'hero'     => array(
+				'eyebrow' => isset( $texts['eyebrow'] ) ? (string) $texts['eyebrow'] : '',
+				'title'   => isset( $texts['title'] ) ? (string) $texts['title'] : (string) $chapter['title'],
+				'text'    => isset( $texts['text'] ) ? (string) $texts['text'] : '',
+				'mode'    => HomeSummary::hero( $resume, $preview ),
+				'resume'  => $preview ? '' : (string) $resume,
+			),
+			'counts'   => HomeSummary::counts( $items, $keys, $project_on ),
+			'rows'     => $rows,
+			'project'  => array(
+				'open'   => (bool) $project_on,
+				'title'  => isset( $project['title'] ) ? (string) $project['title'] : __( 'My project', 'tangnest-thinking-quest' ),
+				'text'   => isset( $project['text'] ) ? (string) $project['text'] : '',
+				'status' => HomeSummary::project_status( $items, $project_on, $preview ),
+				'waits'  => HomeSummary::project_waits( $items, $project_on, $preview ),
+			),
+			'exam'     => array(
+				'title' => isset( $exam['title'] ) ? (string) $exam['title'] : __( 'Examination', 'tangnest-thinking-quest' ),
+				'text'  => isset( $exam['text'] ) ? (string) $exam['text'] : '',
+			),
+			'feedback' => HomeSummary::feedback( $reviews, $titles, $preview ),
+			'next'     => isset( $texts['next'] ) ? (string) $texts['next'] : '',
 		);
 	}
 

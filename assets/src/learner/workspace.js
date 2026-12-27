@@ -13,8 +13,12 @@
  *   the learner or shows an error. Staff preview never sends. "Continue where I left off" and
  *   "Go to My Goal" reopen the place; the text comes back from the item's draft, which follows
  *   the existing save rules. A locked, changed or missing place opens the next step with a note.
- * - My activities: the activity list with % and progress bar, short names, real status, ticks
- *   and lock reasons (the same parts as the activity row in activity3.js).
+ * - My activities (0.7.1): opens the activity the learner should do next (the first one that is
+ *   open and not yet submitted); when all are submitted or verified, the last one they used.
+ *   The activity row on that screen keeps % and progress bar, statuses, lock reasons and moves.
+ * - My chapter (0.7.1): the white top bar (also copied to the top of every screen), the hero
+ *   button (Explore the Tool Vault / Continue where I left off), the row pills, the "X of 10
+ *   verified" count and bar, repainted when the learner's work changes.
  * - Tool Vault: the three tool cards with an example learners can change (nothing is saved),
  *   the seven thinking prompts and the VEXcode VR link.
  *
@@ -124,6 +128,113 @@
 		return none;
 	}
 
+	var STAGES = ['stage-1', 'stage-2', 'stage-3', 'stage-4', 'stage-5', 'stage-6', 'stage-7'];
+
+	function hasSaved(item) {
+		return !!(item && (item.saved_at || item.file));
+	}
+
+	/** One activity's pill on My chapter (the rules of Domain\HomeSummary::activity_status). */
+	function homeStatus(item, locked, preview) {
+		if (preview) {
+			return 'start';
+		}
+		var status = item && item.status ? item.status : 'draft';
+		if (status === 'verified') {
+			return 'verified';
+		}
+		if (status === 'revision') {
+			return 'revise';
+		}
+		if (status === 'submitted') {
+			return 'submitted';
+		}
+		if (locked > 0) {
+			return 'locked';
+		}
+		return hasSaved(item) ? 'continue' : 'start';
+	}
+
+	/** The project's pill (HomeSummary::project_status): never "locked". */
+	function projectStatus(items, open, preview) {
+		if (!open) {
+			return 'soon';
+		}
+		if (preview) {
+			return 'start';
+		}
+		var verified = 0;
+		var sent = 0;
+		var work = 0;
+		for (var i = 0; i < STAGES.length; i++) {
+			var item = items[STAGES[i]] || null;
+			var status = item && item.status ? item.status : 'draft';
+			if (status === 'revision') {
+				return 'revise';
+			}
+			if (status === 'verified') {
+				verified++;
+				sent++;
+				work++;
+			} else if (status === 'submitted') {
+				sent++;
+				work++;
+			} else if (hasSaved(item)) {
+				work++;
+			}
+		}
+		if (verified === STAGES.length) {
+			return 'verified';
+		}
+		if (sent === STAGES.length) {
+			return 'submitted';
+		}
+		return work > 0 ? 'continue' : 'start';
+	}
+
+	/** "X of Y verified" (HomeSummary::counts). */
+	function homeCount(items, activityKeys, projectOpen) {
+		var keys = activityKeys.slice();
+		if (projectOpen) {
+			keys = keys.concat(STAGES);
+		}
+		var verified = 0;
+		keys.forEach(function (key) {
+			if (items[key] && items[key].status === 'verified') {
+				verified++;
+			}
+		});
+		return { verified: verified, total: keys.length };
+	}
+
+	/**
+	 * My activities: the activity to do next (open and not submitted or verified); when every one
+	 * is submitted or verified, the last one used (the saved place, else the newest save).
+	 */
+	function nextActivity(keys, items, lockedBy, place) {
+		var i;
+		for (i = 0; i < keys.length; i++) {
+			var item = items[keys[i]];
+			var status = item && item.status ? item.status : 'draft';
+			if (!(lockedBy && lockedBy(keys[i])) && status !== 'submitted' && status !== 'verified') {
+				return keys[i];
+			}
+		}
+		if (place && place.kind === 'activity' && keys.indexOf(place.key) !== -1) {
+			return place.key;
+		}
+		var best = null;
+		var bestAt = '';
+		for (i = 0; i < keys.length; i++) {
+			var at = (items[keys[i]] && items[keys[i]].saved_at) || '';
+			if (at && at >= bestAt) {
+				best = keys[i];
+				bestAt = at;
+			}
+		}
+		return best || keys[keys.length - 1] || null;
+	}
+
 	function install(App, h) {
 		var el = h.el;
 		var fmt = h.fmt;
@@ -148,7 +259,8 @@
 			this.ws = {
 				shell: shell,
 				nav: shell.querySelector('.tq-nav'),
-				openBtn: shell.querySelector('[data-tq-nav-open]'),
+				opener: null,
+				topbar: this.root.querySelector('[data-tq-topbar]'),
 				scrim: shell.querySelector('[data-tq-nav-scrim]'),
 				lessonsBtn: shell.querySelector('[data-tq-course-lessons]'),
 				home: shell.parentNode,
@@ -186,11 +298,14 @@
 					self.route();
 				}
 			});
-			if (this.ws.openBtn) {
-				this.ws.openBtn.addEventListener('click', function () {
+			// Menu buttons: the one in the top bar of My chapter and its copies on the screens.
+			document.addEventListener('click', function (event) {
+				var btn = event.target.closest ? event.target.closest('[data-tq-nav-open]') : null;
+				if (btn) {
+					self.ws.opener = btn;
 					self.wsDrawer(!self.ws.drawer);
-				});
-			}
+				}
+			});
 			var closeBtn = shell.querySelector('[data-tq-nav-close]');
 			if (closeBtn) {
 				closeBtn.addEventListener('click', function () {
@@ -219,27 +334,23 @@
 				self.wsLessonsClose(false);
 			});
 
-			Array.prototype.forEach.call(this.root.querySelectorAll('[data-tq-resume]'), function (link) {
-				link.addEventListener('click', function (event) {
+			// The hero button: the Tool Vault link is followed as it is; a saved place is resolved.
+			this.root.addEventListener('click', function (event) {
+				var link = event.target.closest ? event.target.closest('[data-tq-resume="place"]') : null;
+				if (link) {
 					event.preventDefault();
 					self.returnFocus = link;
 					self.wsResume();
-				});
-			});
-			Array.prototype.forEach.call(this.root.querySelectorAll('[data-tq-goal]'), function (link) {
-				link.addEventListener('click', function (event) {
-					event.preventDefault();
-					self.returnFocus = link;
-					self.wsGoal();
-				});
+				}
 			});
 			var pick = this.root.querySelector('[data-tq-chapter-pick]');
-			if (pick) {
-				var current = pick.value;
-				pick.addEventListener('change', function () {
-					pick.value = current; // Only this chapter is published; the others cannot be chosen.
-				});
-			}
+			this.ws.chapterValue = pick ? pick.value : '';
+			document.addEventListener('change', function (event) {
+				var target = event.target;
+				if (target && target.hasAttribute && target.hasAttribute('data-tq-chapter-pick')) {
+					target.value = self.ws.chapterValue; // Only this chapter is published; the others cannot be chosen.
+				}
+			});
 
 			// Keyboard for the drawer and the course list: before the screen's own handler.
 			document.addEventListener('keydown', function (event) {
@@ -321,6 +432,15 @@
 					link.removeAttribute('aria-current');
 				}
 			});
+			// The Learner / Teacher switch (staff only) on My chapter and on every screen.
+			var mode = id === 'teacher' ? 'teacher' : 'learner';
+			Array.prototype.forEach.call(document.querySelectorAll('[data-tq-switch]'), function (link) {
+				if (link.getAttribute('data-tq-switch') === mode) {
+					link.setAttribute('aria-current', 'page');
+				} else {
+					link.removeAttribute('aria-current');
+				}
+			});
 		};
 
 		/* ---------------- Drawer ---------------- */
@@ -333,9 +453,9 @@
 			ws.drawer = !!open;
 			this.wsPlace();
 			document.body.classList.toggle('tq-nav-open', ws.drawer);
-			if (ws.openBtn) {
-				ws.openBtn.setAttribute('aria-expanded', ws.drawer ? 'true' : 'false');
-			}
+			Array.prototype.forEach.call(document.querySelectorAll('[data-tq-nav-open]'), function (btn) {
+				btn.setAttribute('aria-expanded', ws.drawer ? 'true' : 'false');
+			});
 			if (ws.scrim) {
 				ws.scrim.hidden = !ws.drawer;
 			}
@@ -359,8 +479,8 @@
 				});
 				ws.inert = [];
 				this.wsPlace();
-				if (!keepFocus && ws.openBtn && visible(ws.openBtn)) {
-					ws.openBtn.focus();
+				if (!keepFocus && ws.opener && document.body.contains(ws.opener) && visible(ws.opener)) {
+					ws.opener.focus();
 				}
 			}
 		};
@@ -469,6 +589,7 @@
 					this.close(true);
 				}
 				this.wsMark(null);
+				this.wsHero();
 				var title = this.root.querySelector('[data-tq-home-title]');
 				if (title) {
 					title.focus();
@@ -476,10 +597,112 @@
 				return true;
 			}
 			if (key === 'activities') {
-				this.open(key);
+				if (!this.loaded) {
+					this.open(key); // "Loading…"; route() runs again when the work has loaded.
+					return true;
+				}
+				var acts = ((this.content && this.content.activities) || []).map(function (a) {
+					return a.key;
+				});
+				var self = this;
+				var next = nextActivity(acts, this.items, function (k) {
+					return self.act3LockedBy ? (self.act3LockedBy(k) || 0) : 0;
+				}, this.preview ? null : this.ws.place);
+				if (!next) {
+					this.clearHash();
+					return true;
+				}
+				// The old #tq-activities address keeps working: it is replaced by the activity.
+				window.location.replace('#tq-' + next);
 				return true;
 			}
 			return false;
+		};
+
+		/** The hero button follows the saved place (a place saved on this visit counts too). */
+		App.prototype.wsHero = function () {
+			var link = this.root.querySelector('[data-tq-resume]');
+			var place = this.ws && !this.preview ? this.ws.place : null;
+			if (!link || !place || !place.kind) {
+				return;
+			}
+			var text = link.querySelector('[data-tq-resume-text]');
+			link.setAttribute('data-tq-resume', 'place');
+			link.setAttribute('href', '#tq-' + (place.key || place.kind));
+			if (text) {
+				text.textContent = this.wsT('continue');
+			}
+		};
+
+		/** My chapter: pills, lock reasons, the count and the bar, from the learner's items. */
+		App.prototype.wsUpdateHome = function () {
+			var home = this.root.querySelector('[data-tq-home]');
+			if (!home || !this.loaded) {
+				return;
+			}
+			var self = this;
+			var pills = this.wsT('pills') || {};
+			var acts = ((this.content && this.content.activities) || []).map(function (a) {
+				return a.key;
+			});
+			var paint = function (row, status, sub) {
+				var pill = row.querySelector('[data-tq-row-pill]');
+				if (pill && pills[status]) {
+					pill.textContent = pills[status];
+					pill.className = 'tq-wh-tag tq-wh-tag--' + status;
+				}
+				var small = row.querySelector('[data-tq-row-sub]');
+				if (small) {
+					small.textContent = sub;
+				}
+			};
+			acts.forEach(function (key) {
+				var row = home.querySelector('[data-tq-row="' + key + '"]');
+				if (!row) {
+					return;
+				}
+				var locked = self.act3LockedBy ? (self.act3LockedBy(key) || 0) : 0;
+				var status = homeStatus(self.items[key], locked, self.preview);
+				var small = row.querySelector('[data-tq-row-sub]');
+				var sub = status === 'locked' ? fmt(self.wsT('lockReason'), locked) : (small ? small.getAttribute('data-tq-sub') || '' : '');
+				paint(row, status, sub);
+			});
+			var open = !!(this.projectOn && this.projectOn());
+			var prow = home.querySelector('[data-tq-row="project"]');
+			if (prow && open) {
+				var psmall = prow.querySelector('[data-tq-row-sub]');
+				var waits = !this.preview && !(this.projectUnlocked && this.projectUnlocked());
+				paint(prow, projectStatus(this.items, open, this.preview), waits ? this.wsT('projectWaits') : (psmall ? psmall.getAttribute('data-tq-sub') || '' : ''));
+			}
+			var c = homeCount(this.preview ? {} : this.items, acts, open);
+			var count = home.querySelector('[data-tq-ws-count]');
+			if (count) {
+				count.textContent = fmt(this.wsT('verifiedOf'), c.verified, c.total);
+			}
+			var bar = home.querySelector('[data-tq-ws-bar]');
+			if (bar) {
+				bar.setAttribute('aria-valuenow', String(c.verified));
+				bar.setAttribute('aria-valuemax', String(c.total));
+				if (bar.firstElementChild) {
+					bar.firstElementChild.style.width = (c.total ? Math.round(10000 * c.verified / c.total) / 100 : 0) + '%';
+				}
+			}
+		};
+
+		/** A copy of My chapter's top bar at the top of the open screen (it scrolls with it). */
+		App.prototype.wsTopbar = function () {
+			if (!this.ws.topbar || !this.screen || this.screen.querySelector('[data-tq-topbar]')) {
+				return;
+			}
+			var copy = this.ws.topbar.cloneNode(true);
+			Array.prototype.forEach.call(copy.querySelectorAll('[id]'), function (node) {
+				node.id = node.id + '-screen';
+			});
+			var pick = copy.querySelector('[data-tq-chapter-pick]');
+			if (pick) {
+				pick.value = this.ws.chapterValue;
+			}
+			this.screen.insertBefore(copy, this.screen.firstChild);
 		};
 
 		/** Called by work.js after every screen render. */
@@ -488,6 +711,7 @@
 				return;
 			}
 			this.wsPlace();
+			this.wsTopbar();
 			this.wsMark(key);
 			var r = this.ws.resume;
 			if (r && r.key === key && this.loaded) {
@@ -589,20 +813,6 @@
 			this.wsGo(resolve(place, this.wsState()));
 		};
 
-		App.prototype.wsGoal = function () {
-			if (!this.loaded) {
-				window.location.hash = '#tq-stage-1';
-				return;
-			}
-			var place = this.ws.place;
-			var goal = !this.preview && place && place.kind === 'stage' && place.key === 'stage-1' ? place : { kind: 'stage', key: 'stage-1', step: '', field: '' };
-			var s = this.wsState();
-			if (this.preview) {
-				s.projectUnlocked = true; // Preview may explore every stage; nothing is saved.
-			}
-			this.wsGo(resolve(goal, s));
-		};
-
 		/* ---------------- Saving the place ---------------- */
 
 		App.prototype.wsCanSave = function () {
@@ -669,6 +879,7 @@
 			ws.sentAt = Date.now();
 			var item = place.key ? this.items[place.key] : null;
 			ws.place = { kind: place.kind, key: place.key, step: place.step, field: place.field, version: item ? Number(item.content_version_id || 0) : 0 };
+			this.wsHero();
 			try {
 				// A failed save is retried with the next place or when the page is left; nothing is shown.
 				var retry = function () {
@@ -684,21 +895,6 @@
 			} catch (e) {
 				// Ignored: the place is a convenience, the learner's work is saved separately.
 			}
-		};
-
-		/* ---------------- My activities ---------------- */
-
-		App.prototype.wsRenderActivities = function () {
-			var title = el('h2', { id: 'tq-work-title', className: 'tq-work__title tq-ws-acts__title', tabindex: '-1', text: this.wsT('myActivities') });
-			this.refs.title = title;
-			var list = this.act3Side ? this.act3Side(null, 'page') : null;
-			return el('div', { className: 'tq-work__inner tq-ws-acts' }, [
-				el('p', { className: 'tq-ws-acts__eyebrow', text: (this.cfg.topbar && this.cfg.topbar.chapter) || '' }),
-				title,
-				el('p', { className: 'tq-ws-acts__intro', text: this.wsT('myActivitiesText') }),
-				this.preview ? el('p', { className: 'tq-work__preview', role: 'note', text: this.t.preview }) : null,
-				list
-			]);
 		};
 
 		/* ---------------- Tool Vault ---------------- */
@@ -735,22 +931,20 @@
 				return card;
 			});
 			var link = (extra.link || (v.link && v.link.url)) ? this.externalLink(extra.link || v.link.url, (v.link && v.link.label) || 'VEXcode VR', 'tq-work__btn tq-vault__btn') : null;
-			var prompts = (extra.prompts || []).map(function (p, i) {
+			var prompts = (extra.prompts || []).map(function (p) {
 				return el('li', { className: 'tq-vt__prompt' }, el('details', null, [
-					el('summary', { text: fmt(self.wsT('stageN'), i + 1, p.stage) }),
+					el('summary', { text: p.stage }),
 					el('p', { className: 'tq-vt__idea', text: p.idea }),
 					el('p', { className: 'tq-vt__question', text: p.question })
 				]));
 			});
 			var panel = el('div', { className: 'tq-vault__panel' }, [
 				el('p', { className: 'tq-vault__intro', text: v.intro || '' }),
-				el('p', { className: 'tq-vt__note', text: this.wsT('vaultTryNote') }),
 				el('ul', { className: 'tq-vault tq-vt__grid' }, tools),
 				link ? el('div', { className: 'tq-vault__actions' }, link) : null
 			]);
 			var thinking = prompts.length ? el('section', { className: 'tq-vault__panel tq-vt__thinking', 'aria-labelledby': 'tq-vt-thinking' }, [
 				el('h3', { id: 'tq-vt-thinking', className: 'tq-vt__h3', text: this.wsT('thinkingTools') }),
-				el('p', { className: 'tq-vt__intro', text: this.wsT('thinkingIntro') }),
 				el('ul', { className: 'tq-vt__prompts' }, prompts)
 			]) : null;
 			return el('div', { className: 'tq-work__inner tq-vault__inner' }, [head, panel, thinking]);
@@ -819,7 +1013,7 @@
 		};
 	}
 
-	var api = { install: install, resolve: resolve, menuFor: menuFor, placeFor: placeFor };
+	var api = { install: install, resolve: resolve, menuFor: menuFor, placeFor: placeFor, homeStatus: homeStatus, projectStatus: projectStatus, homeCount: homeCount, nextActivity: nextActivity };
 	if (typeof window !== 'undefined') {
 		window.TQWorkspace = api;
 	}

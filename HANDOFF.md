@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload).
-- Previous: 0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3),
+- Released: 0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities).
+- Previous: 0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload),
+  0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3),
   0.5.1 (Phase 3 fix: reviewed cards leave the filter they no longer match),
   0.5.0 (Teacher dashboard: review by item, learner feedback box),
   0.4.0 (Final Project: Castle Explorer, seven stages; staging-only test tool),
@@ -17,7 +18,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 12 with 0.7.0 (migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
+- Database schema: 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
 
 ## Approved phases
@@ -33,7 +34,7 @@
 - Phase 4: activities redesign (V4 layout, content version 3) — released (0.6.0), not tested on
   staging.
 - Phase 5: learner workspace (menu, resume, Tool Vault, My activities, private content upload) —
-  released (0.7.0), not tested on staging.
+  released (0.7.0), reference look released (0.7.1), not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -641,9 +642,46 @@
 - Migration 12 (schema 12): six resume columns on `tq_progress`, `tq_chapters.status` (default
   published), placeholder chapters 2-6, table `tq_private_content`.
 
+### Workspace reference look (0.7.1)
+
+- Reference: the Chapter 1 workspace page (kept outside the repository, never copied). Colours,
+  sizes and spacing follow it; everything runs only at schema 12 (`Migrator::workspace_ready()`),
+  below 12 the plugin behaves like 0.6.0.
+- Top bar: chapter selector "Chapter 1 · Castle Explorer"; the display name is read from
+  `content/chapter-01/home.php` (the stored chapter title and the Tutor lesson title are not
+  changed).
+- My chapter home (`src/Frontend/WorkspaceHome.php`, `src/Domain/HomeSummary.php`): hero with a
+  continue button (next activity, otherwise the place saved last), chapter progress ("3 activities
+  · 7 project stages", "N of 10 verified"), learning path (My activities, My project, Examination
+  "Opening soon"), right column with the learner's own teacher feedback only (newest first, at most
+  3, loaded in one query over the learner's own items; the reference empty text when there is
+  none; none in staff preview), badges and next chapter (not links, "Opening soon").
+- Tool Vault restyled; its practice boxes stay (an example the learner can change, nothing saved).
+- My activities opens the activity to do next, otherwise the last one used; `#tq-activities` still
+  works. The activity list follows the reference's own rule: on the left (237px, sticky) when the
+  activity area is wider than 950px, a 3-column row above the activity at 950px or less (so at a
+  1024 window with the 220px menu, and on phones). Kept: progress, real statuses, ticks, lock
+  reasons, one-click moves. Status and lock text in the row is 12px and wraps (reference 11px).
+  The 0.6.0 activity steps, saved work and links are unchanged.
+- Focus: the activity heading takes focus when an activity opens (screen readers); its focus box
+  shows only after a key press, not after a mouse click, a tap or a page opened from a link.
+- No migration, no new table or column, no new REST route.
+
 ## Tests run
 
-- 0.7.0, outside the repo unless named: `php -l` on all 83 PHP files, `node --check` on all 14
+- 0.7.1, outside the repo unless named: `php -l` on all 87 PHP files, `node --check` on all 14 JS
+  files. Unit tests (in the repo): 22 suites, 1436 checks, all pass (new: `HomeSummaryTest` 66;
+  extended: `workspace.test.js` 81). REST flows on a throwaway local MariaDB with made-up data:
+  0.7.0 flow 247 of 247, 0.6.0 flow 145 of 145, 0.5.x flow at schema 10 193 of 193. Round trip
+  0.7.1 -> 0.7.0 -> 0.7.1: 7 of 7, 9 of 9, 10 of 10. Headless Edge with a mock API and synthetic
+  learners (plain page and mapped lesson; learner, preview, teacher, in progress, all done, long
+  names and feedback, 200% zoom, resume, project, lessons, not ready): 60 jobs, no failures. They
+  include the activity list switch at areas 951 and 950 (menu docked and drawer), and Activity 3
+  step 3 with five block rows at page widths 390, 951, 1024, 1171, 1280, 1366 and 1440 on both page
+  types (every menu, number and button inside the card, nothing cut off, no sideways scroll). The
+  0.6.0 browser suite still passes (13 jobs). Focus box checked with real mouse, touch and keyboard
+  input in headless Edge. Side-by-side screenshots with the reference kept outside the repo.
+ `php -l` on all 83 PHP files, `node --check` on all 14
   JS files. Unit tests (in the repo): 21 suites, 1338 checks, all pass (new: `ResumeRulesTest` 46,
   `PrivateContentValidatorTest` 94 with made-up content only, `workspace.test.js` 49; extended:
   `AccessPolicyTest` 109, `MigratorReadyTest` 66). REST flows on a throwaway local MariaDB with
@@ -872,6 +910,16 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Workspace reference look (0.7.1):
+
+- Not tested on a real WordPress / Tutor LMS site, with a real keyboard on a real device, or with
+  a screen reader.
+- As a test learner on the mapped lesson at 1440, 1024 (220px menu open) and on a phone: top bar
+  selector name, My chapter home, own feedback only, continue button, Tool Vault, My activities
+  (list on the left at 1440, 3-column row at 1024 and on phones; lock reasons readable).
+- Opening an activity with a mouse or a tap shows no focus box; with the keyboard it does.
+- Staff preview: no feedback, no position saved.
+
 Learner workspace (0.7.0):
 
 - Not tested on a real WordPress / Tutor LMS site, with a real keyboard, or with a screen reader.
@@ -1080,6 +1128,18 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Workspace reference look (0.7.1), remaining differences from the reference:
+
+- My activities: status and lock text in the row is 12px instead of 11px and wraps; a sent
+  activity keeps a small tick in the row (the reference hides badges there); the "Chapter 1 ·
+  learner" line under the progress bar is left out (the name is in the top bar); the reference's
+  message box below the activity is not shown (messages are "Opening soon").
+- At 1024 and on phones each block row of Activity 3 step 3 uses two lines (as in 0.6.0).
+- The activity list follows the area rule exactly: at window widths 951-960 (menu as a drawer)
+  the list is on the left again; the row shows from 961 to 1170 and at 950 or less.
+- Learner/Teacher switch and "Prototype" pill of the reference are not in the learner view.
+- Rolling back to 0.7.0: no data change (no migration); the 0.7.0 look returns.
+
 Learner workspace (0.7.0):
 
 - Rolling back to 0.6.0: 0.6.0 lists the placeholder chapters 2-6 as ordinary (unmapped)
@@ -1242,6 +1302,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.7.1 release: on staging, check `tq_db_version` = 12 and run the 0.7.1 NOT RUN list,
+then the 0.7.0 list, with test accounts (synthetic email addresses) and made-up data only.
 
 After the 0.7.0 release: on staging, check `tq_db_version` = 12 and run the 0.7.0 NOT RUN list
 with test accounts (synthetic email addresses) and a made-up private content file only.

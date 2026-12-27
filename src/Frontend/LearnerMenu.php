@@ -1,14 +1,14 @@
 <?php
 /**
- * 0.7.0: the one learner menu (My chapter, Tool Vault, My activities, My project, Examination,
- * My badges, Messages; Review work for teachers) and the "Continue where I left off" panel.
+ * The learner menu and the white top bar (0.7.0; 0.7.1: the look of the Chapter 1 workspace
+ * page: Tangnest logo, line icons, top bar with the learner's name, the chapter selector and,
+ * for staff only, the Learner / Teacher switch).
  *
  * Rendered on the server inside the chapter (no-JS fallback: a plain list at the top). On the
- * mapped lesson, assets/src/learner/workspace.js moves it to <body> as a fixed 220px sidebar;
- * at 960px or less it becomes a drawer opened by the "Menu" button. It replaces the 0.6.0 top
- * bar tabs, the activity sidebar (now a row) and, on the mapped lesson, Tutor's own course
- * sidebar ("Course lessons" in the menu opens Tutor's list). Parts that are not built yet say
- * "Opening soon" and are not links. Only used when Migration012 has finished.
+ * mapped lesson, assets/src/learner/workspace.js moves the menu to <body> as a fixed 220px
+ * sidebar; at 960px or less it becomes a drawer opened by the menu button in the top bar. Parts
+ * that are not built yet say "Opening soon" and are not links. Only used when Migration012 has
+ * finished.
  *
  * @package Tangnest\ThinkingQuest
  */
@@ -24,6 +24,47 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class LearnerMenu {
 
 	/**
+	 * Line icons (24 x 24, stroke), drawn like the workspace page's.
+	 */
+	const ICONS = array(
+		'grid'      => 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
+		'users'     => 'M16 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M17 4q6 3 0 6 M18 14q4 1 4 6',
+		'clipboard' => 'M9 5H4v16h16V5h-5 M9 3h6v4H9z M8 13l3 3 5-6',
+		'folder'    => 'M2 6V4h8l3 3h9v13H2z M2 10h20',
+		'doc'       => 'M5 3h10l4 4v14H5z M9 11h6 M9 15h4 M14 3v5h5',
+		'medal'     => 'M18 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M8 14l-2 8 6-3 6 3-2-8',
+		'mail'      => 'M2 5h20v14H2z M2 6l10 7L22 6',
+		'chart'     => 'M3 3v18h18 M8 16v-5 M13 16V5 M18 16V9',
+		'arrow'     => 'M5 12h14m-6-6 6 6-6 6',
+		'menu'      => 'M3 5h18 M3 12h18 M3 19h18',
+		'back'      => 'M15 6l-6 6 6 6',
+		'chevron'   => 'M9 5l7 7-7 7',
+		'close'     => 'M6 6l12 12 M18 6L6 18',
+	);
+
+	/**
+	 * An inline line icon (hidden from screen readers).
+	 *
+	 * @param string $name Key of ICONS.
+	 * @param int    $size Width and height in px.
+	 * @return string Safe HTML.
+	 */
+	public static function icon( $name, $size = 19 ) {
+		$path = isset( self::ICONS[ $name ] ) ? self::ICONS[ $name ] : '';
+		$size = (int) $size;
+		return '<svg class="tq-ic" aria-hidden="true" focusable="false" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="' . esc_attr( $path ) . '"/></svg>';
+	}
+
+	/**
+	 * The Tangnest mark (turquoise T with white wings).
+	 *
+	 * @return string Safe HTML.
+	 */
+	public static function logo_mark() {
+		return '<svg class="tq-logo__mark" aria-hidden="true" focusable="false" width="35" height="38" viewBox="0 0 40 40"><path fill="#06d5d9" d="M0 3h40l-6 8H24v26l-8-6V11H6z"/><path fill="#fff" d="M5 15h7v7zM28 15h7l-7 7z"/></svg>';
+	}
+
+	/**
 	 * Menu items in order. 'href' empty = "Opening soon" (not a link).
 	 *
 	 * @param array $o {
@@ -36,16 +77,16 @@ final class LearnerMenu {
 	 */
 	public static function items( $o ) {
 		$items = array(
-			array( 'id' => 'home', 'group' => 'workspace', 'icon' => "\u{1F3E0}", 'label' => __( 'My chapter', 'tangnest-thinking-quest' ), 'href' => '#tq-home' ),
-			array( 'id' => 'vault', 'group' => 'workspace', 'icon' => "\u{1F392}", 'label' => __( 'Tool Vault', 'tangnest-thinking-quest' ), 'href' => $o['content'] ? '#tq-vault' : '' ),
-			array( 'id' => 'activities', 'group' => 'learning', 'icon' => "\u{1F9ED}", 'label' => __( 'My activities', 'tangnest-thinking-quest' ), 'href' => $o['content'] ? '#tq-activities' : '' ),
-			array( 'id' => 'project', 'group' => 'learning', 'icon' => "\u{1F3F0}", 'label' => __( 'My project', 'tangnest-thinking-quest' ), 'href' => $o['project'] ? '#tq-project' : '' ),
-			array( 'id' => 'exam', 'group' => 'learning', 'icon' => "\u{1F4DD}", 'label' => __( 'Examination', 'tangnest-thinking-quest' ), 'href' => '' ),
-			array( 'id' => 'badges', 'group' => 'progress', 'icon' => "\u{1F3C5}", 'label' => __( 'My badges', 'tangnest-thinking-quest' ), 'href' => '' ),
-			array( 'id' => 'messages', 'group' => 'progress', 'icon' => "\u{1F4AC}", 'label' => __( 'Messages', 'tangnest-thinking-quest' ), 'href' => '' ),
+			array( 'id' => 'home', 'group' => 'workspace', 'icon' => 'grid', 'label' => __( 'My chapter', 'tangnest-thinking-quest' ), 'href' => '#tq-home' ),
+			array( 'id' => 'vault', 'group' => 'workspace', 'icon' => 'doc', 'label' => __( 'Tool Vault', 'tangnest-thinking-quest' ), 'href' => $o['content'] ? '#tq-vault' : '' ),
+			array( 'id' => 'activities', 'group' => 'learning', 'icon' => 'clipboard', 'label' => __( 'My activities', 'tangnest-thinking-quest' ), 'href' => $o['content'] ? '#tq-activities' : '' ),
+			array( 'id' => 'project', 'group' => 'learning', 'icon' => 'folder', 'label' => __( 'My project', 'tangnest-thinking-quest' ), 'href' => $o['project'] ? '#tq-project' : '' ),
+			array( 'id' => 'exam', 'group' => 'learning', 'icon' => 'chart', 'label' => __( 'Examination', 'tangnest-thinking-quest' ), 'href' => '' ),
+			array( 'id' => 'badges', 'group' => 'progress', 'icon' => 'medal', 'label' => __( 'My badges', 'tangnest-thinking-quest' ), 'href' => '' ),
+			array( 'id' => 'messages', 'group' => 'progress', 'icon' => 'mail', 'label' => __( 'Messages', 'tangnest-thinking-quest' ), 'href' => '' ),
 		);
 		if ( $o['teacher'] ) {
-			$items[] = array( 'id' => 'teacher', 'group' => 'teaching', 'icon' => "\u{1F469}\u{200D}\u{1F3EB}", 'label' => __( 'Review work', 'tangnest-thinking-quest' ), 'href' => $o['teacherOpen'] ? '#tq-teacher' : '' );
+			$items[] = array( 'id' => 'teacher', 'group' => 'teaching', 'icon' => 'users', 'label' => __( 'Review work', 'tangnest-thinking-quest' ), 'href' => $o['teacherOpen'] ? '#tq-teacher' : '' );
 		}
 		return $items;
 	}
@@ -66,12 +107,10 @@ final class LearnerMenu {
 	 * The menu.
 	 *
 	 * @param array $m {
-	 *     @type string $id      Chapter id (unique ids).
-	 *     @type string $chapter "Chapter 1".
-	 *     @type string $title   Chapter title.
-	 *     @type array  $items   items().
-	 *     @type string $back    Course page URL ('' = none).
-	 *     @type bool   $lesson  On the mapped lesson ("Course lessons" opens Tutor's list).
+	 *     @type string $id     Chapter id (unique ids).
+	 *     @type array  $items  items().
+	 *     @type string $back   Course page URL ('' = none).
+	 *     @type bool   $lesson On the mapped lesson ("Course lessons" opens Tutor's list).
 	 * }
 	 */
 	public function render( $m ) {
@@ -80,21 +119,11 @@ final class LearnerMenu {
 		$soon   = __( 'Opening soon', 'tangnest-thinking-quest' );
 		?>
 		<div class="tq-chapter tq-shell" data-tq-shell>
-			<div class="tq-shell__bar">
-				<button type="button" class="tq-shell__open" data-tq-nav-open aria-expanded="false" aria-controls="<?php echo esc_attr( $nav_id ); ?>">
-					<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-					<span><?php esc_html_e( 'Menu', 'tangnest-thinking-quest' ); ?></span>
-				</button>
-				<p class="tq-shell__title"><span class="tq-shell__chapter"><?php echo esc_html( $m['chapter'] ); ?></span> <span class="tq-shell__name"><?php echo esc_html( $m['title'] ); ?></span></p>
-			</div>
 			<nav class="tq-nav" id="<?php echo esc_attr( $nav_id ); ?>" aria-label="<?php esc_attr_e( 'Learner menu', 'tangnest-thinking-quest' ); ?>">
 				<div class="tq-nav__head">
-					<p class="tq-nav__brand"><span class="tq-nav__star" aria-hidden="true">✦</span> TANGNEST <span class="tq-nav__accent">THINKING QUEST</span></p>
-					<button type="button" class="tq-nav__close" data-tq-nav-close aria-label="<?php esc_attr_e( 'Close menu', 'tangnest-thinking-quest' ); ?>">
-						<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" focusable="false"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-					</button>
+					<p class="tq-logo"><?php echo self::logo_mark(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-logo__text">Tangnest<small><?php esc_html_e( 'Thinking Quest', 'tangnest-thinking-quest' ); ?></small></span></p>
+					<button type="button" class="tq-nav__close" data-tq-nav-close aria-label="<?php esc_attr_e( 'Close menu', 'tangnest-thinking-quest' ); ?>"><?php echo self::icon( 'close', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></button>
 				</div>
-				<p class="tq-nav__chapter"><?php echo esc_html( $m['chapter'] ); ?> · <?php echo esc_html( $m['title'] ); ?></p>
 				<?php
 				$current = '';
 				foreach ( $m['items'] as $item ) :
@@ -108,12 +137,13 @@ final class LearnerMenu {
 						<ul class="tq-nav__list" aria-labelledby="<?php echo esc_attr( $nav_id . '-' . $current ); ?>">
 						<?php
 					endif;
+					$icon = self::icon( $item['icon'] );
 					?>
 					<li>
 						<?php if ( '' !== $item['href'] ) : ?>
-							<a class="tq-nav__link" href="<?php echo esc_attr( $item['href'] ); ?>" data-tq-nav="<?php echo esc_attr( $item['id'] ); ?>"<?php echo 'home' === $item['id'] ? ' aria-current="page"' : ''; ?>><span class="tq-nav__icon" aria-hidden="true"><?php echo esc_html( $item['icon'] ); ?></span><span class="tq-nav__label"><?php echo esc_html( $item['label'] ); ?></span></a>
+							<a class="tq-nav__link" href="<?php echo esc_attr( $item['href'] ); ?>" data-tq-nav="<?php echo esc_attr( $item['id'] ); ?>"<?php echo 'home' === $item['id'] ? ' aria-current="page"' : ''; ?>><?php echo $icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-nav__label"><?php echo esc_html( $item['label'] ); ?></span></a>
 						<?php else : ?>
-							<span class="tq-nav__link tq-nav__link--soon" aria-disabled="true" data-tq-nav="<?php echo esc_attr( $item['id'] ); ?>"><span class="tq-nav__icon" aria-hidden="true"><?php echo esc_html( $item['icon'] ); ?></span><span class="tq-nav__label"><?php echo esc_html( $item['label'] ); ?></span><span class="tq-nav__soon"><span class="tq-sr">, </span><?php echo esc_html( $soon ); ?></span></span>
+							<span class="tq-nav__link tq-nav__link--soon" aria-disabled="true" data-tq-nav="<?php echo esc_attr( $item['id'] ); ?>"><?php echo $icon; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-nav__label"><?php echo esc_html( $item['label'] ); ?><span class="tq-nav__soon"><span class="tq-sr">, </span><?php echo esc_html( $soon ); ?></span></span></span>
 						<?php endif; ?>
 					</li>
 					<?php
@@ -122,14 +152,17 @@ final class LearnerMenu {
 					echo '</ul>';
 				endif;
 				?>
-				<div class="tq-nav__foot">
-					<?php if ( '' !== $m['back'] ) : ?>
-						<a class="tq-nav__foot-link" href="<?php echo esc_url( $m['back'] ); ?>"><span aria-hidden="true">← </span><?php esc_html_e( 'Back to course', 'tangnest-thinking-quest' ); ?></a>
-					<?php endif; ?>
-					<?php if ( $m['lesson'] ) : ?>
-						<button type="button" class="tq-nav__foot-link" data-tq-course-lessons aria-expanded="false"><span aria-hidden="true">☰ </span><?php esc_html_e( 'Course lessons', 'tangnest-thinking-quest' ); ?></button>
-					<?php endif; ?>
-				</div>
+				<?php if ( '' !== $m['back'] || $m['lesson'] ) : ?>
+					<div class="tq-nav__foot">
+						<p class="tq-nav__cap"><?php esc_html_e( 'Course', 'tangnest-thinking-quest' ); ?></p>
+						<?php if ( '' !== $m['back'] ) : ?>
+							<a class="tq-nav__link tq-nav__foot-link" href="<?php echo esc_url( $m['back'] ); ?>"><?php echo self::icon( 'back' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-nav__label"><?php esc_html_e( 'Back to course', 'tangnest-thinking-quest' ); ?></span></a>
+						<?php endif; ?>
+						<?php if ( $m['lesson'] ) : ?>
+							<button type="button" class="tq-nav__link tq-nav__foot-link" data-tq-course-lessons aria-expanded="false"><?php echo self::icon( 'menu' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-nav__label"><?php esc_html_e( 'Course lessons', 'tangnest-thinking-quest' ); ?></span></button>
+						<?php endif; ?>
+					</div>
+				<?php endif; ?>
 			</nav>
 			<div class="tq-shell__scrim" data-tq-nav-scrim hidden></div>
 		</div>
@@ -137,76 +170,57 @@ final class LearnerMenu {
 	}
 
 	/**
-	 * "Continue where I left off" and "Go to My Goal" on My chapter, with the chapter selector.
+	 * The white top bar: menu button (960px or less), the learner's name, the chapter selector
+	 * and, for staff who may review, the Learner / Teacher switch. workspace.js copies it to the
+	 * top of every screen.
 	 *
-	 * @param array $h {
-	 *     @type string     $id        Chapter id.
-	 *     @type bool       $preview   Staff preview (nothing is saved, no resume).
-	 *     @type string     $name      Learner's first name.
-	 *     @type string     $resume    Hash of the saved place ('' = none).
-	 *     @type string     $first     Hash of the first activity.
-	 *     @type bool       $goal      The project is open (show "Go to My Goal").
-	 *     @type array      $chapters  Chapters of the programme (normalised rows).
-	 *     @type int        $current   This chapter's id.
+	 * @param array $t {
+	 *     @type string $id       Chapter id.
+	 *     @type string $name     Name shown on the left.
+	 *     @type array  $chapters Chapters of the programme (normalised rows).
+	 *     @type int    $current  This chapter's id.
+	 *     @type string $display  This chapter's display name (content home.php).
+	 *     @type bool   $switch   Show the Learner / Teacher switch (staff who may open Review work).
 	 * }
 	 */
-	public function resume_panel( $h ) {
-		$select_id = 'tq-chapter-pick-' . $h['id'];
+	public function topbar( $t ) {
+		$nav_id    = 'tq-nav-' . $t['id'];
+		$select_id = 'tq-chapter-pick-' . $t['id'];
 		?>
-		<section class="tq-ws-hero" aria-labelledby="tq-ws-hero-title-<?php echo esc_attr( $h['id'] ); ?>">
-			<div class="tq-ws-hero__text">
-				<p class="tq-eyebrow">
-					<?php
-					if ( ! $h['preview'] && '' !== $h['name'] ) {
-						/* translators: %s: learner's first name. */
-						echo esc_html( sprintf( __( 'Welcome back, %s', 'tangnest-thinking-quest' ), $h['name'] ) );
-					} else {
-						esc_html_e( 'Your quest', 'tangnest-thinking-quest' );
-					}
-					?>
-				</p>
-				<h3 class="tq-ws-hero__title" id="tq-ws-hero-title-<?php echo esc_attr( $h['id'] ); ?>"><?php echo esc_html( '' !== $h['resume'] ? __( 'Pick up where you stopped', 'tangnest-thinking-quest' ) : __( 'Ready to start?', 'tangnest-thinking-quest' ) ); ?></h3>
-				<p class="tq-ws-hero__line" data-tq-resume-line>
-					<?php
-					if ( $h['preview'] ) {
-						esc_html_e( 'Preview: your place is not saved.', 'tangnest-thinking-quest' );
-					} else {
-						esc_html_e( 'Your place is saved on this website, not on this computer.', 'tangnest-thinking-quest' );
-					}
-					?>
-				</p>
+		<header class="tq-tb" data-tq-topbar>
+			<div class="tq-tb__who">
+				<button type="button" class="tq-tb__menu" data-tq-nav-open aria-controls="<?php echo esc_attr( $nav_id ); ?>" aria-expanded="false"><?php echo self::icon( 'menu', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span class="tq-sr"><?php esc_html_e( 'Menu', 'tangnest-thinking-quest' ); ?></span></button>
+				<b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b>
 			</div>
-			<div class="tq-ws-hero__actions">
-				<?php if ( '' !== $h['first'] ) : ?>
-					<a class="tq-btn tq-btn--cyan" data-tq-resume href="<?php echo esc_attr( '' !== $h['resume'] ? $h['resume'] : $h['first'] ); ?>"><?php echo esc_html( ( ! $h['preview'] && '' !== $h['resume'] ) ? __( 'Continue where I left off →', 'tangnest-thinking-quest' ) : __( 'Start Activity 1 →', 'tangnest-thinking-quest' ) ); ?></a>
-				<?php endif; ?>
-				<?php if ( $h['goal'] ) : ?>
-					<a class="tq-btn tq-btn--secondary" data-tq-goal href="#tq-stage-1"><?php esc_html_e( 'Go to My Goal', 'tangnest-thinking-quest' ); ?></a>
+			<div class="tq-tb__tools">
+				<select class="tq-tb__pick" id="<?php echo esc_attr( $select_id ); ?>" data-tq-chapter-pick aria-label="<?php esc_attr_e( 'Chapter', 'tangnest-thinking-quest' ); ?>">
+					<?php foreach ( $t['chapters'] as $chapter ) : ?>
+						<?php
+						$published = ChapterRepository::is_published( $chapter );
+						$is_this   = (int) $chapter['id'] === (int) $t['current'];
+						$name      = ( $is_this && '' !== $t['display'] ) ? $t['display'] : (string) $chapter['title'];
+						?>
+						<option value="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php selected( $is_this ); ?><?php disabled( ! $published ); ?>>
+							<?php
+							echo esc_html(
+								$published
+									/* translators: 1: chapter number, 2: chapter name. */
+									? sprintf( __( 'Chapter %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $chapter['position'], $name )
+									/* translators: %d: chapter number. */
+									: sprintf( __( 'Chapter %d · Not published yet', 'tangnest-thinking-quest' ), (int) $chapter['position'] )
+							);
+							?>
+						</option>
+					<?php endforeach; ?>
+				</select>
+				<?php if ( $t['switch'] ) : ?>
+					<nav class="tq-tb__switch" aria-label="<?php esc_attr_e( 'View as', 'tangnest-thinking-quest' ); ?>">
+						<a href="#tq-home" data-tq-switch="learner" aria-current="page"><?php esc_html_e( 'Learner', 'tangnest-thinking-quest' ); ?></a>
+						<a href="#tq-teacher" data-tq-switch="teacher"><?php esc_html_e( 'Teacher', 'tangnest-thinking-quest' ); ?></a>
+					</nav>
 				<?php endif; ?>
 			</div>
-			<?php if ( count( $h['chapters'] ) > 1 ) : ?>
-				<div class="tq-ws-hero__pick">
-					<label for="<?php echo esc_attr( $select_id ); ?>"><?php esc_html_e( 'Chapter', 'tangnest-thinking-quest' ); ?></label>
-					<select id="<?php echo esc_attr( $select_id ); ?>" data-tq-chapter-pick aria-describedby="<?php echo esc_attr( $select_id ); ?>-note">
-						<?php foreach ( $h['chapters'] as $chapter ) : ?>
-							<?php $published = ChapterRepository::is_published( $chapter ); ?>
-							<option value="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php selected( (int) $chapter['id'], (int) $h['current'] ); ?><?php disabled( ! $published ); ?>>
-								<?php
-								echo esc_html(
-									$published
-										/* translators: 1: chapter number, 2: chapter title. */
-										? sprintf( __( 'Chapter %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $chapter['position'], $chapter['title'] )
-										/* translators: %d: chapter number. */
-										: sprintf( __( 'Chapter %d · Not published yet', 'tangnest-thinking-quest' ), (int) $chapter['position'] )
-								);
-								?>
-							</option>
-						<?php endforeach; ?>
-					</select>
-					<p class="tq-ws-hero__note" id="<?php echo esc_attr( $select_id ); ?>-note"><?php esc_html_e( 'The other chapters are not published yet.', 'tangnest-thinking-quest' ); ?></p>
-				</div>
-			<?php endif; ?>
-		</section>
+		</header>
 		<?php
 	}
 
@@ -217,12 +231,8 @@ final class LearnerMenu {
 	 */
 	public static function strings() {
 		return array(
-			'myActivities'     => __( 'My activities', 'tangnest-thinking-quest' ),
-			'myActivitiesText' => __( 'Open any activity. Each one shows its steps, your status and what you need to do next.', 'tangnest-thinking-quest' ),
-			/* translators: 1: activity number, 2: number of activities. */
-			'activityOf'       => __( 'Activity %1$s of %2$s', 'tangnest-thinking-quest' ),
-			'continue'         => __( 'Continue where I left off →', 'tangnest-thinking-quest' ),
-			'start'            => __( 'Start Activity 1 →', 'tangnest-thinking-quest' ),
+			'continue'         => __( 'Continue where I left off', 'tangnest-thinking-quest' ),
+			'explore'          => __( 'Explore the Tool Vault', 'tangnest-thinking-quest' ),
 			'noteChanged'      => __( 'This activity was updated, so we opened its beginning. Your saved text is still here.', 'tangnest-thinking-quest' ),
 			/* translators: %s: activity number. */
 			'noteLocked'       => __( 'The place you left is locked for now. Here is your next step: Activity %s.', 'tangnest-thinking-quest' ),
@@ -230,9 +240,8 @@ final class LearnerMenu {
 			'noteMissing'      => __( 'The place you left is no longer available. Here is your next step.', 'tangnest-thinking-quest' ),
 			'menu'             => __( 'Menu', 'tangnest-thinking-quest' ),
 			/* translators: %s: chapter number, for example "Chapter 1". */
-			'vaultEyebrow'     => __( '%s · Tool Vault', 'tangnest-thinking-quest' ),
-			'vaultTryHere'     => __( 'Try it here', 'tangnest-thinking-quest' ),
-			'vaultTryNote'     => __( 'Nothing you try here is saved.', 'tangnest-thinking-quest' ),
+			'vaultEyebrow'     => __( 'My Coding Tools · %s', 'tangnest-thinking-quest' ),
+			'vaultTryHere'     => __( 'Try it here:', 'tangnest-thinking-quest' ),
 			'vaultConnected'   => __( 'The Drive For block is connected under When Started', 'tangnest-thinking-quest' ),
 			'vaultNotRun'      => __( 'Nothing moves: Drive For is not connected under When Started, so it does not run.', 'tangnest-thinking-quest' ),
 			'vaultDirection'   => __( 'Direction', 'tangnest-thinking-quest' ),
@@ -242,9 +251,12 @@ final class LearnerMenu {
 			'vaultRange'       => __( 'Type a whole number from %1$s to %2$s.', 'tangnest-thinking-quest' ),
 			'vaultMap'         => __( 'Map of your example', 'tangnest-thinking-quest' ),
 			'thinkingTools'    => __( 'My thinking tools', 'tangnest-thinking-quest' ),
-			'thinkingIntro'    => __( 'One idea and one question for each stage of your project.', 'tangnest-thinking-quest' ),
-			/* translators: 1: stage number, 2: stage name. */
-			'stageN'           => __( 'Stage %1$s · %2$s', 'tangnest-thinking-quest' ),
+			'pills'            => WorkspaceHome::pill_labels(),
+			/* translators: %s: activity number. */
+			'lockReason'       => __( 'Submit Activity %s first', 'tangnest-thinking-quest' ),
+			'projectWaits'     => __( 'You can submit once all 3 activities are verified', 'tangnest-thinking-quest' ),
+			/* translators: 1: number verified, 2: number of parts. */
+			'verifiedOf'       => __( '%1$s of %2$s verified', 'tangnest-thinking-quest' ),
 		);
 	}
 }

@@ -1,7 +1,10 @@
 /*
- * Tangnest Thinking Quest 0.7.0: the learner workspace (schema 12).
- * The learner menu (navy #132241, turquoise #06d5d9, 220px), its phone drawer (960px or
- * less), the activity row, My activities, the Tool Vault examples and the resume panel.
+ * Tangnest Thinking Quest: the learner workspace (schema 12).
+ * 0.7.0: the learner menu, its phone drawer, the activity row, the Tool Vault examples.
+ * 0.7.1: the look of the Chapter 1 workspace page: page #f4f7fb, text #132241, 14px/1.5 "Segoe
+ * UI"; menu 220px #132241 with the Tangnest logo and line icons; white top bar; My chapter (navy
+ * hero, progress card, learning path, right column). Values are the reference page's; where one
+ * differs for accessibility the rule says why (44px targets, visible focus).
  * Every rule is scoped to .tq-chapter, .tq-work or the body classes this plugin sets
  * (tq-ws on the mapped lesson, tq-ws-on / tq-ws-fixed / tq-nav-open / tq-lessons-open from
  * workspace.js), so other lessons and pages are unchanged. Below schema 12 none of the classes
@@ -9,29 +12,31 @@
  */
 
 /* ------------------------------------------------------------------
- * The shell (menu + phone bar). It must not be a CSS container: layout containment would make
- * it the containing block of the fixed menu.
+ * The shell (menu). It must not be a CSS container: layout containment would make it the
+ * containing block of the fixed menu.
  * ------------------------------------------------------------------ */
 .tq-chapter.tq-shell {
 	--tq-nav-w: 220px;
-	--tq-ws-bar: 56px;
 	container-type: normal;
-	margin: 0 0 18px;
+	margin: 0;
 	padding: 0;
 	border-radius: 0;
 	background: transparent;
 	color: #ffffff;
-	font-size: 16px;
-	line-height: 1.45;
+	font: 14px/1.5 "Segoe UI", Arial, sans-serif;
 }
 
 .tq-chapter.tq-shell *,
 .tq-chapter.tq-shell *::before,
-.tq-chapter.tq-shell *::after {
+.tq-chapter.tq-shell *::after,
+.tq-chapter .tq-tb *,
+.tq-chapter .tq-wh *,
+.tq-work .tq-tb * {
 	box-sizing: border-box;
 }
 
-.tq-chapter.tq-shell .tq-sr {
+.tq-chapter .tq-sr,
+.tq-work .tq-sr {
 	position: absolute;
 	width: 1px;
 	height: 1px;
@@ -41,54 +46,69 @@
 	white-space: nowrap;
 }
 
-/* The menu itself. */
+.tq-chapter .tq-ic,
+.tq-work .tq-ic {
+	display: inline-block;
+	flex: none;
+	vertical-align: middle;
+}
+
+/* The menu itself (reference: aside, 220px, padding 22px 14px). */
 .tq-chapter.tq-shell .tq-nav {
 	display: flex;
 	flex-direction: column;
-	gap: 2px;
-	padding: 16px 12px;
-	border-radius: 16px;
+	padding: 22px 14px;
 	background: #132241;
 	color: #ffffff;
 }
 
 .tq-chapter.tq-shell .tq-nav__head {
 	display: flex;
-	align-items: center;
+	align-items: flex-start;
 	justify-content: space-between;
 	gap: 8px;
-	margin: 0 0 4px;
 }
 
-.tq-chapter.tq-shell p.tq-nav__brand {
+/* Logo: 24px bold, letter-spacing -1px, padding 0 10px 20px. */
+.tq-chapter.tq-shell p.tq-logo {
+	display: flex;
+	align-items: center;
+	gap: 10px;
 	margin: 0;
-	padding: 4px 8px;
+	padding: 0 10px 20px;
 	color: #ffffff;
-	font-size: 13px;
-	font-weight: 800;
-	letter-spacing: 0.06em;
-	line-height: 1.3;
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.5;
+	letter-spacing: -1px;
 }
 
-.tq-chapter.tq-shell .tq-nav__star,
-.tq-chapter.tq-shell .tq-nav__accent {
-	color: #06d5d9;
+.tq-chapter.tq-shell .tq-logo__mark {
+	flex: none;
 }
 
-.tq-chapter.tq-shell p.tq-nav__chapter {
-	margin: 2px 8px 10px;
-	color: #b8c7dc;
-	font-size: 14px;
-	font-weight: 600;
-}
-
-.tq-chapter.tq-shell p.tq-nav__cap {
-	margin: 12px 8px 4px;
-	color: #9fb1cb;
+.tq-chapter.tq-shell .tq-logo__text small {
+	display: block;
+	color: #b9c9db;
 	font-size: 12px;
-	font-weight: 800;
-	letter-spacing: 0.09em;
+	font-weight: 400;
+	line-height: 1.5;
+	letter-spacing: 0;
+}
+
+/* Group captions: 11px, weight 750, letter-spacing 1.3px, #93aac8, margin 18px 12px 10px. */
+.tq-chapter.tq-shell p.tq-nav__cap {
+	margin: 18px 12px 10px;
+	color: #93aac8;
+	font-size: 11px;
+	font-weight: 750;
+	line-height: 1.5;
+	letter-spacing: 1.3px;
 	text-transform: uppercase;
+}
+
+.tq-chapter.tq-shell .tq-nav__head + p.tq-nav__cap {
+	margin-top: 0;
 }
 
 .tq-chapter.tq-shell ul.tq-nav__list {
@@ -103,104 +123,22 @@
 	list-style: none;
 }
 
+/* Items: #d3dfef, padding 12px, gap 12px, margin-bottom 4px, radius 9px, weight 600 (45px tall). */
 .tq-chapter.tq-shell .tq-nav__link {
 	display: flex;
 	align-items: center;
-	gap: 10px;
+	gap: 12px;
+	width: 100%;
 	min-height: 44px;
-	margin: 1px 0;
-	padding: 9px 10px;
+	margin: 0 0 4px;
+	padding: 12px;
 	border: 0;
-	border-radius: 10px;
-	background: transparent;
-	color: #e3ebf6;
+	border-radius: 9px;
+	background: none;
+	color: #d3dfef;
 	font: inherit;
-	font-size: 16px;
-	font-weight: 650;
-	line-height: 1.25;
-	text-decoration: none;
-	text-transform: none;
-	letter-spacing: normal;
-}
-
-.tq-chapter.tq-shell a.tq-nav__link:hover {
-	background: rgba(255, 255, 255, 0.08);
-	color: #ffffff;
-}
-
-.tq-chapter.tq-shell a.tq-nav__link[aria-current="page"] {
-	background: rgba(6, 213, 217, 0.16);
-	box-shadow: inset 3px 0 0 #06d5d9;
-	color: #ffffff;
-}
-
-.tq-chapter.tq-shell .tq-nav__link:focus-visible,
-.tq-chapter.tq-shell .tq-nav__foot-link:focus-visible,
-.tq-chapter.tq-shell .tq-nav__close:focus-visible,
-.tq-chapter.tq-shell .tq-shell__open:focus-visible {
-	outline: 3px solid #ffd166;
-	outline-offset: 2px;
-}
-
-.tq-chapter.tq-shell .tq-nav__icon {
-	flex: none;
-	width: 24px;
-	text-align: center;
-}
-
-.tq-chapter.tq-shell .tq-nav__label {
-	min-width: 0;
-}
-
-.tq-chapter.tq-shell .tq-nav__link--soon {
-	display: grid;
-	grid-template-columns: 24px minmax(0, 1fr);
-	column-gap: 10px;
-	row-gap: 3px;
-	align-items: center;
-	color: #a9b8cc;
-	cursor: default;
-}
-
-/* The label on the first line, "Opening soon" under it (long words never collide). */
-.tq-chapter.tq-shell .tq-nav__link--soon .tq-nav__soon {
-	grid-column: 2;
-	justify-self: start;
-}
-
-.tq-chapter.tq-shell .tq-nav__soon {
-	padding: 2px 7px;
-	border-radius: 999px;
-	background: rgba(255, 255, 255, 0.1);
-	color: #c7d3e3;
-	font-size: 11px;
-	font-weight: 700;
-	white-space: nowrap;
-}
-
-.tq-chapter.tq-shell .tq-nav__foot {
-	display: flex;
-	flex-direction: column;
-	gap: 2px;
-	margin-top: 14px;
-	padding-top: 12px;
-	border-top: 1px solid rgba(255, 255, 255, 0.14);
-}
-
-.tq-chapter.tq-shell .tq-nav__foot-link {
-	display: flex;
-	align-items: center;
-	gap: 8px;
-	min-height: 44px;
-	margin: 0;
-	padding: 9px 10px;
-	border: 0;
-	border-radius: 10px;
-	background: transparent;
-	color: #9ff0f2;
-	font: inherit;
-	font-size: 15px;
-	font-weight: 650;
+	font-weight: 600;
+	line-height: 1.5;
 	text-align: left;
 	text-decoration: none;
 	text-transform: none;
@@ -209,9 +147,54 @@
 	cursor: pointer;
 }
 
-.tq-chapter.tq-shell .tq-nav__foot-link:hover {
-	background: rgba(255, 255, 255, 0.08);
-	color: #ffffff;
+.tq-chapter.tq-shell a.tq-nav__link:hover,
+.tq-chapter.tq-shell button.tq-nav__link:hover,
+.tq-chapter.tq-shell a.tq-nav__link[aria-current="page"] {
+	background: #233c58;
+	color: #62efea;
+}
+
+/* Accessibility (not in the reference): a visible keyboard focus ring. */
+.tq-chapter.tq-shell .tq-nav__link:focus-visible,
+.tq-chapter.tq-shell .tq-nav__close:focus-visible {
+	outline: 3px solid #ffd166;
+	outline-offset: 2px;
+}
+
+.tq-chapter.tq-shell .tq-nav__label {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+/* Not built yet: dimmed, "Opening soon" under the label (not a link). */
+.tq-chapter.tq-shell .tq-nav__link--soon {
+	color: #93aac8;
+	cursor: default;
+}
+
+.tq-chapter.tq-shell .tq-nav__link--soon .tq-nav__label {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 3px;
+}
+
+.tq-chapter.tq-shell .tq-nav__soon {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 25px;
+	background: #233c58;
+	color: #c7d6e8;
+	font-size: 11px;
+	font-weight: 650;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+
+/* Back to course and Course lessons at the bottom, like the reference's profile area. */
+.tq-chapter.tq-shell .tq-nav__foot {
+	margin-top: auto;
+	padding-top: 8px;
 }
 
 .tq-chapter.tq-shell .tq-nav__close {
@@ -221,84 +204,41 @@
 	justify-content: center;
 	width: 44px;
 	height: 44px;
-	margin: 0;
+	margin: -4px -4px 0 0;
 	padding: 0;
-	border: 1px solid #456480;
-	border-radius: 12px;
-	background: #26405f;
+	border: 0;
+	border-radius: 9px;
+	background: #233c58;
 	color: #ffffff;
 	box-shadow: none;
 	cursor: pointer;
 }
 
-/* Phone bar: hidden on wide windows. */
-.tq-chapter.tq-shell .tq-shell__bar {
-	display: none;
-	align-items: center;
-	gap: 12px;
-	min-height: var(--tq-ws-bar);
-	padding: 6px 14px;
-	background: #132241;
-	color: #ffffff;
-}
-
-.tq-chapter.tq-shell .tq-shell__open {
-	display: inline-flex;
-	flex: none;
-	align-items: center;
-	gap: 8px;
-	min-height: 44px;
-	margin: 0;
-	padding: 0 14px;
-	border: 1px solid #456480;
-	border-radius: 12px;
-	background: #26405f;
-	color: #ffffff;
-	font: inherit;
-	font-size: 16px;
-	font-weight: 700;
-	text-transform: none;
-	letter-spacing: normal;
-	box-shadow: none;
-	cursor: pointer;
-}
-
-.tq-chapter.tq-shell p.tq-shell__title {
-	min-width: 0;
-	margin: 0;
-	overflow: hidden;
-	color: #ffffff;
-	font-size: 15px;
-	font-weight: 700;
-	white-space: nowrap;
-	text-overflow: ellipsis;
-}
-
-.tq-chapter.tq-shell .tq-shell__chapter {
-	color: #06d5d9;
-}
-
+/* The reference dims the page with a #13224170 wash while the drawer is open. */
 .tq-chapter.tq-shell .tq-shell__scrim {
 	position: fixed;
 	inset: 0;
 	z-index: 100108;
-	background: rgba(9, 18, 36, 0.55);
+	background: rgba(19, 34, 65, 0.44);
 }
 
 .tq-chapter.tq-shell .tq-shell__scrim[hidden] {
 	display: none;
 }
 
-/* Not fixed (no JavaScript yet, or another page with no screen open): one row at the top. */
+/* Not fixed (no JavaScript yet, or a page other than the lesson with no screen open): one row. */
 @media (min-width: 961px) {
 	.tq-chapter.tq-shell:not(.tq-shell--fixed) .tq-nav {
 		flex-flow: row wrap;
 		align-items: center;
 		gap: 4px 6px;
+		padding: 10px 14px;
 	}
 
-	.tq-chapter.tq-shell:not(.tq-shell--fixed) .tq-nav__head,
-	.tq-chapter.tq-shell:not(.tq-shell--fixed) p.tq-nav__chapter,
+	.tq-chapter.tq-shell:not(.tq-shell--fixed) p.tq-logo {
+		padding: 0 10px 0 0;
+	}
+
 	.tq-chapter.tq-shell:not(.tq-shell--fixed) p.tq-nav__cap {
 		display: none;
 	}
@@ -310,16 +250,16 @@
 		gap: 4px;
 		margin: 0;
 		padding: 0;
-		border: 0;
+	}
+
+	.tq-chapter.tq-shell:not(.tq-shell--fixed) .tq-nav__link {
+		width: auto;
+		margin: 0;
 	}
 }
 
 /* Fixed: the 220px sidebar, from just below the admin bar to the bottom of the window. */
 @media (min-width: 961px) {
-	.tq-chapter.tq-shell.tq-shell--fixed {
-		margin: 0;
-	}
-
 	.tq-chapter.tq-shell.tq-shell--fixed .tq-nav {
 		position: fixed;
 		top: var(--tq-ws-top, 0px);
@@ -329,7 +269,6 @@
 		width: var(--tq-nav-w);
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		border-radius: 0;
 	}
 
 	/* An open screen starts to the right of the menu. */
@@ -338,40 +277,18 @@
 	}
 }
 
-/* ------------------------------------------------------------------
- * 960px or less: the phone bar at the top and the menu as a drawer.
- * ------------------------------------------------------------------ */
+/* 960px or less: the menu is a 220px drawer, opened by the menu button in the top bar. */
 @media (max-width: 960px) {
-	.tq-chapter.tq-shell .tq-shell__bar {
-		display: flex;
-		border-radius: 14px;
-	}
-
-	.tq-chapter.tq-shell.tq-shell--fixed {
-		margin: 0;
-	}
-
-	.tq-chapter.tq-shell.tq-shell--fixed .tq-shell__bar {
-		position: fixed;
-		top: var(--tq-ws-top, 0px);
-		right: 0;
-		left: 0;
-		z-index: 100105;
-		border-radius: 0;
-		box-shadow: 0 2px 10px rgba(9, 18, 36, 0.25);
-	}
-
 	.tq-chapter.tq-shell .tq-nav {
 		position: fixed;
 		top: var(--tq-ws-top, 0px);
 		bottom: 0;
 		left: 0;
 		z-index: 100110;
-		width: min(300px, 86vw);
+		width: 220px;
+		max-width: 86vw;
 		overflow-y: auto;
 		overscroll-behavior: contain;
-		border-radius: 0 16px 16px 0;
-		box-shadow: 4px 0 24px rgba(9, 18, 36, 0.35);
 		transform: translateX(-105%);
 		visibility: hidden;
 		transition: transform 0.2s ease, visibility 0s linear 0.2s;
@@ -383,13 +300,14 @@
 		transition: transform 0.2s ease;
 	}
 
+	/* Accessibility (not in the reference): a 44px close button besides Esc and the wash,
+	 * in the drawer's top corner so the logo keeps its place. */
 	.tq-chapter.tq-shell .tq-nav__close {
 		display: inline-flex;
-	}
-
-	/* An open screen starts below the phone bar. */
-	body.tq-ws-fixed .tq-work {
-		top: calc(var(--tq-work-top, 0px) + 56px);
+		position: absolute;
+		top: 10px;
+		right: 4px;
+		margin: 0;
 	}
 }
 
@@ -401,10 +319,609 @@
 }
 
 /* ------------------------------------------------------------------
+ * The white top bar (reference: header, padding 14px 3%, bottom line #dfe6ee), on My chapter
+ * and copied to the top of every screen.
+ * ------------------------------------------------------------------ */
+.tq-chapter .tq-tb,
+.tq-work .tq-tb {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin: 0;
+	padding: 14px 3%;
+	border-bottom: 1px solid #dfe6ee;
+	background: #ffffff;
+	color: #132241;
+	font: 14px/1.5 "Segoe UI", Arial, sans-serif;
+	text-align: left;
+}
+
+.tq-chapter .tq-tb__who,
+.tq-chapter .tq-tb__tools,
+.tq-work .tq-tb__who,
+.tq-work .tq-tb__tools {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+
+.tq-chapter .tq-tb__who,
+.tq-work .tq-tb__who {
+	flex-wrap: nowrap;
+}
+
+.tq-chapter .tq-tb__name,
+.tq-work .tq-tb__name {
+	min-width: 0;
+	color: #132241;
+	font-weight: 700;
+	overflow-wrap: anywhere;
+}
+
+/* Reference buttons and selects: padding 9px 13px, border #ced9e4, radius 9px (41px tall);
+ * 44px here for touch. */
+.tq-chapter .tq-tb__menu,
+.tq-work .tq-tb__menu {
+	display: none;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	margin: 0;
+	padding: 9px 13px;
+	border: 1px solid #ced9e4;
+	border-radius: 9px;
+	background: #ffffff;
+	color: #132241;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+.tq-chapter .tq-tb__pick,
+.tq-work .tq-tb__pick {
+	max-width: 100%;
+	min-height: 44px;
+	margin: 0;
+	padding: 9px 13px;
+	border: 1px solid #ced9e4;
+	border-radius: 9px;
+	background-color: #ffffff;
+	color: #132241;
+	font: inherit;
+	cursor: pointer;
+}
+
+/* Learner / Teacher switch: navy pill, padding 5px, radius 12px; current turquoise. */
+.tq-chapter .tq-tb__switch,
+.tq-work .tq-tb__switch {
+	display: inline-flex;
+	gap: 2px;
+	padding: 5px;
+	border-radius: 12px;
+	background: #132241;
+}
+
+.tq-chapter .tq-tb .tq-tb__switch a,
+.tq-work .tq-tb .tq-tb__switch a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 7px 11px;
+	border-radius: 9px;
+	color: #d5e5f7;
+	font-size: 13px;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.tq-chapter .tq-tb__switch a[aria-current="page"],
+.tq-work .tq-tb__switch a[aria-current="page"] {
+	background: #06d5d9;
+	color: #132241;
+}
+
+.tq-chapter .tq-tb__switch a:hover:not([aria-current="page"]),
+.tq-work .tq-tb__switch a:hover:not([aria-current="page"]) {
+	color: #62efea;
+}
+
+/* Accessibility (not in the reference): visible keyboard focus. */
+.tq-chapter .tq-tb__menu:focus-visible,
+.tq-chapter .tq-tb__pick:focus-visible,
+.tq-chapter .tq-tb__switch a:focus-visible,
+.tq-work .tq-tb__menu:focus-visible,
+.tq-work .tq-tb__pick:focus-visible,
+.tq-work .tq-tb__switch a:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: 2px;
+}
+
+@media (max-width: 960px) {
+	.tq-chapter .tq-tb__menu,
+	.tq-work .tq-tb__menu {
+		display: inline-flex;
+	}
+}
+
+@media (max-width: 780px) {
+	.tq-chapter .tq-tb,
+	.tq-work .tq-tb {
+		gap: 7px;
+	}
+
+	.tq-chapter .tq-tb__switch,
+	.tq-work .tq-tb__switch {
+		padding: 3px;
+	}
+
+	.tq-chapter .tq-tb__switch a,
+	.tq-work .tq-tb__switch a {
+		padding: 5px 7px;
+	}
+}
+
+@media (max-width: 720px) {
+	.tq-chapter .tq-tb__pick,
+	.tq-work .tq-tb__pick {
+		max-width: 205px;
+		font-size: 12px;
+	}
+}
+
+/* An open screen: the top bar spans the screen, above its own content. */
+.tq-work > .tq-tb {
+	position: relative;
+	z-index: 1;
+}
+
+/* ------------------------------------------------------------------
+ * My chapter (reference: main, max-width 1450px, padding 27px 3% 70px).
+ * ------------------------------------------------------------------ */
+.tq-chapter.tq-chapter--ws {
+	background: #f4f7fb;
+	color: #132241;
+}
+
+.tq-chapter .tq-wh {
+	max-width: 1450px;
+	margin: 0 auto;
+	padding: 27px 3% 0;
+	color: #132241;
+	font: 14px/1.5 "Segoe UI", Arial, sans-serif;
+	text-align: left;
+	overflow-wrap: anywhere;
+}
+
+.tq-chapter .tq-wh h2,
+.tq-chapter .tq-wh h3,
+.tq-chapter .tq-wh p {
+	margin: 0 0 8px;
+	padding: 0;
+	color: inherit;
+	font-family: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+/* Themes style every link and button; the page's own links set their colours below. */
+.tq-chapter .tq-wh a,
+.tq-chapter .tq-tb a,
+.tq-work .tq-tb a {
+	border-radius: 0;
+	background: transparent;
+	font-family: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+	box-shadow: none;
+}
+
+/* Captions: 11px, weight 750, letter-spacing 1.3px, uppercase, #067478. */
+.tq-chapter .tq-wh p.tq-wh-cap {
+	color: #067478;
+	font-size: 11px;
+	font-weight: 750;
+	line-height: 1.5;
+	letter-spacing: 1.3px;
+	text-transform: uppercase;
+}
+
+.tq-chapter .tq-wh small,
+.tq-chapter .tq-wh .tq-wh-small,
+.tq-chapter .tq-wh p.tq-wh-muted {
+	color: #60718b;
+	font-size: 12px;
+}
+
+.tq-chapter .tq-wh p.tq-wh-muted {
+	font-size: 14px;
+}
+
+.tq-chapter .tq-wh h3.tq-wh-h2 {
+	font-size: 18px;
+	font-weight: 700;
+	line-height: 1.5;
+	letter-spacing: -0.3px;
+}
+
+.tq-chapter .tq-wh h3.tq-wh-h2--gap {
+	margin-top: 25px;
+}
+
+.tq-chapter .tq-wh h3.tq-wh-h3 {
+	font-size: 15px;
+	font-weight: 700;
+	line-height: 1.5;
+}
+
+.tq-chapter .tq-wh p.tq-wh-text {
+	margin: 0;
+}
+
+/* Staff preview note in the reference's blue box (#e7f1ff / #205a9d, radius 10px). */
+.tq-chapter .tq-wh-box {
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border-radius: 10px;
+	background: #e7f1ff;
+	color: #205a9d;
+}
+
+.tq-chapter .tq-wh-box b {
+	display: block;
+	margin-bottom: 3px;
+}
+
+/* Hero: #11294b, radius 18px, padding 32px; caption #5ceae5; title 34px; text 16px #dbe8fb. */
+.tq-chapter .tq-wh-hero {
+	position: relative;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 15px;
+	overflow: hidden;
+	padding: 32px;
+	border-radius: 18px;
+	background: #11294b;
+	color: #ffffff;
+}
+
+.tq-chapter .tq-wh-hero__text {
+	min-width: 0;
+}
+
+.tq-chapter .tq-wh .tq-wh-hero p.tq-wh-cap {
+	color: #5ceae5;
+}
+
+.tq-chapter .tq-wh .tq-wh-hero h2.tq-wh-hero__title {
+	margin: 10px 0;
+	color: #ffffff;
+	font-size: 34px;
+	font-weight: 700;
+	line-height: 1.2;
+	letter-spacing: -1px;
+}
+
+.tq-chapter .tq-wh .tq-wh-hero h2.tq-wh-hero__title:focus {
+	outline: none;
+}
+
+.tq-chapter .tq-wh .tq-wh-hero p.tq-wh-hero__line {
+	max-width: 510px;
+	color: #dbe8fb;
+	font-size: 16px;
+}
+
+/* Button: #06d5d9, text #132241, weight 600, padding 9px 13px, radius 9px (44px for touch). */
+.tq-chapter .tq-wh a.tq-wh-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 7px;
+	min-height: 44px;
+	margin-top: 14px;
+	padding: 9px 13px;
+	border: 1px solid transparent;
+	border-radius: 9px;
+	background: #06d5d9;
+	color: #132241;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.tq-chapter .tq-wh a.tq-wh-btn:hover {
+	border-color: #007c80;
+	background: #effdfc;
+	color: #00696c;
+}
+
+.tq-chapter .tq-wh a.tq-wh-btn:focus-visible {
+	outline: 3px solid #ffd166;
+	outline-offset: 2px;
+}
+
+.tq-chapter .tq-wh-hero__art {
+	flex: none;
+	width: 36%;
+	max-width: 340px;
+	height: auto;
+}
+
+/* Cards: white, border #dfe6ee, radius 15px, padding 20px, 16px apart. */
+.tq-chapter .tq-wh-card {
+	min-width: 0;
+	margin: 16px 0;
+	padding: 20px;
+	border: 1px solid #dfe6ee;
+	border-radius: 15px;
+	background: #ffffff;
+	box-shadow: 0 2px 5px rgba(23, 42, 72, 0.02);
+}
+
+.tq-chapter .tq-wh-between {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+}
+
+.tq-chapter .tq-wh h3.tq-wh-progress__title {
+	margin: 0;
+	font-size: 14px;
+	font-weight: 700;
+	line-height: 1.5;
+}
+
+/* Bar: 7px, #eaf0f6, fill #10bab8. */
+.tq-chapter .tq-wh-bar {
+	height: 7px;
+	margin: 8px 0;
+	overflow: hidden;
+	border-radius: 8px;
+	background: #eaf0f6;
+}
+
+.tq-chapter .tq-wh-bar > div {
+	height: 100%;
+	border-radius: 8px;
+	background: #10bab8;
+}
+
+/* Pills: padding 4px 9px, radius 25px, 12px, weight 650. */
+.tq-chapter .tq-wh-tag {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 4px 9px;
+	border-radius: 25px;
+	background: #edf1f7;
+	color: #506078;
+	font-size: 12px;
+	font-weight: 650;
+	line-height: 1.5;
+	white-space: nowrap;
+}
+
+.tq-chapter .tq-wh-tag--teal,
+.tq-chapter .tq-wh-tag--continue {
+	background: #dbf8f5;
+	color: #006b70;
+}
+
+.tq-chapter .tq-wh-tag--submitted {
+	background: #e7f1ff;
+	color: #205a9d;
+}
+
+.tq-chapter .tq-wh-tag--revise {
+	background: #ffe9eb;
+	color: #ad2844;
+}
+
+.tq-chapter .tq-wh-tag--verified {
+	background: #def7ec;
+	color: #10674d;
+}
+
+/* Two columns 1.9fr / 1fr with a 16px gap; one column below the reference's 1160px window
+ * (a container query, so Tutor's lesson area is measured, not the window). */
+.tq-chapter .tq-wh-split {
+	display: grid;
+	grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+	align-items: start;
+	gap: 16px;
+}
+
+.tq-chapter .tq-wh-split > .tq-wh-card {
+	margin: 0;
+}
+
+.tq-chapter .tq-wh-side {
+	min-width: 0;
+}
+
+/* Rows: padding 17px 3px, line between, 40px tile radius 12px, chevron 16px. */
+.tq-chapter .tq-wh ul.tq-wh-rows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-chapter .tq-wh ul.tq-wh-rows > li {
+	margin: 0;
+	padding: 0;
+	border-bottom: 1px solid #dfe6ee;
+	list-style: none;
+}
+
+/* As on the reference: a line under every row except the last one of the card. */
+.tq-chapter .tq-wh .tq-wh-card > ul.tq-wh-rows:last-of-type > li:last-child {
+	border-bottom: 0;
+}
+
+.tq-chapter .tq-wh .tq-wh-row {
+	display: flex;
+	margin: 0;
+	border: 0;
+	border-radius: 8px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	width: 100%;
+	padding: 17px 3px;
+	color: #132241;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.tq-chapter .tq-wh a.tq-wh-row:hover {
+	color: #00696c;
+}
+
+.tq-chapter .tq-wh a.tq-wh-row:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: 2px;
+	border-radius: 8px;
+}
+
+.tq-chapter .tq-wh .tq-wh-row--off {
+	cursor: default;
+}
+
+.tq-chapter .tq-wh .tq-wh-label {
+	flex: 1;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.tq-chapter .tq-wh .tq-wh-label small {
+	display: block;
+	font-weight: 400;
+}
+
+.tq-chapter .tq-wh-pic {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 12px;
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.tq-chapter .tq-wh-pic--teal {
+	background: #dbf8f5;
+	color: #006b70;
+}
+
+.tq-chapter .tq-wh-pic--purple {
+	background: #f0eaff;
+	color: #6441a3;
+}
+
+.tq-chapter .tq-wh-pic--gold {
+	background: #fff4d5;
+	color: #875609;
+}
+
+.tq-chapter .tq-wh-pic--blue {
+	background: #e7f1ff;
+	color: #205a9d;
+}
+
+.tq-chapter .tq-wh-pic--red {
+	background: #ffe9eb;
+	color: #ad2844;
+}
+
+/* Feedback rows: no tile, chevron 14px. */
+.tq-chapter .tq-wh .tq-wh-row--fb {
+	padding: 14px 3px;
+}
+
+/* "All messages" / "View badges": the reference's flat link (#017476), with "Opening soon". */
+.tq-chapter .tq-wh .tq-wh-flat {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 7px;
+	min-height: 44px;
+	padding: 4px;
+	color: #017476;
+	font-weight: 600;
+	cursor: default;
+}
+
+.tq-chapter .tq-wh .tq-wh-flat .tq-ic {
+	opacity: 0.55;
+}
+
+@container (max-width: 880px) {
+	.tq-chapter .tq-wh-split {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@container (max-width: 760px) {
+	.tq-chapter .tq-wh-hero__art {
+		display: none;
+	}
+
+	.tq-chapter .tq-wh-hero {
+		padding: 20px;
+	}
+
+	.tq-chapter .tq-wh .tq-wh-hero h2.tq-wh-hero__title {
+		font-size: 27px;
+	}
+
+	.tq-chapter .tq-wh .tq-wh-row .tq-wh-tag {
+		font-size: 11px;
+	}
+}
+
+@container (max-width: 700px) {
+	.tq-chapter .tq-wh-card {
+		padding: 13px;
+	}
+}
+
+/* "Signed in as" under My chapter: quiet, inside the page width. */
+.tq-chapter.tq-chapter--ws > .tq-details {
+	max-width: 1450px;
+	margin: 0 auto;
+	padding: 0 3% 70px;
+	color: #60718b;
+	font: 12px/1.5 "Segoe UI", Arial, sans-serif;
+}
+
+/* ------------------------------------------------------------------
  * The mapped lesson (body.tq-ws from LessonLayout): the menu replaces Tutor's course sidebar.
  * "Course lessons" shows Tutor's list again (an overlay beside the menu; Tutor's own drawer at
  * 991px or less). Tutor's other lessons are unchanged.
  * ------------------------------------------------------------------ */
+body.tq-chapter-lesson.tq-ws.tq-ws-on .tutor-learning-area,
+body.tq-chapter-lesson.tq-ws.tq-ws-on .tutor-learning-area .tutor-learning-area-footer[data-lesson] {
+	background-color: #f4f7fb;
+}
+
+/* The top bar runs edge to edge under the admin bar, as on the reference page. */
+body.tq-chapter-lesson.tq-ws.tq-ws-on .tutor-learning-area .tutor-learning-area-content {
+	padding: 0;
+}
+
+body.tq-chapter-lesson.tq-ws.tq-ws-on .tutor-learning-area .tutor-learning-area-container {
+	max-width: none;
+	margin: 0;
+	padding: 0;
+}
+
 @media (min-width: 992px) {
 	body.tq-chapter-lesson.tq-ws .tutor-learning-area .tutor-learning-sidebar {
 		display: none;
@@ -447,206 +964,10 @@
 }
 
 @media (max-width: 991px) {
-	/* Tutor's own drawer opens above the menu, the phone bar and an open screen. */
+	/* Tutor's own drawer opens above the menu and an open screen. */
 	body.tq-chapter-lesson.tq-ws .tutor-learning-area .tutor-learning-sidebar {
 		z-index: 100120;
 	}
-}
-
-@media (max-width: 960px) {
-	body.tq-chapter-lesson.tq-ws.tq-ws-on .tutor-learning-area .tutor-learning-area-content {
-		padding-top: calc(56px + 16px);
-	}
-
-	body.tq-chapter-lesson.tq-ws.tq-ws-on .tq-chapter.tq-chapter--fill,
-	body.tq-chapter-lesson.tq-ws.tq-ws-on .tq-chapter.tq-chapter--fill [id] {
-		scroll-margin-top: calc(var(--tq-ws-top, 0px) + 56px + 16px);
-	}
-}
-
-/* ------------------------------------------------------------------
- * My chapter: "Continue where I left off", "Go to My Goal" and the chapter selector.
- * ------------------------------------------------------------------ */
-.tq-chapter .tq-ws-hero {
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) auto;
-	align-items: center;
-	gap: 14px 24px;
-	margin: 0 0 22px;
-	padding: 22px 24px;
-	border-radius: 18px;
-	background: linear-gradient(120deg, #132241 0%, #1d3f63 100%);
-	color: #ffffff;
-}
-
-.tq-chapter.tq-chapter .tq-ws-hero .tq-eyebrow {
-	margin: 0 0 4px;
-	color: #9ff0f2;
-}
-
-.tq-chapter.tq-chapter .tq-ws-hero h3.tq-ws-hero__title {
-	margin: 0 0 4px;
-	color: #ffffff;
-	font-family: inherit;
-	font-size: 26px;
-	line-height: 1.2;
-	letter-spacing: normal;
-	text-transform: none;
-}
-
-.tq-chapter.tq-chapter .tq-ws-hero p.tq-ws-hero__line {
-	margin: 0;
-	color: #d6e2f1;
-	font-size: 15px;
-}
-
-.tq-chapter .tq-ws-hero__actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 10px;
-}
-
-.tq-chapter .tq-ws-hero__pick {
-	grid-column: 1 / -1;
-	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: 6px 12px;
-	padding-top: 12px;
-	border-top: 1px solid rgba(255, 255, 255, 0.16);
-}
-
-.tq-chapter.tq-chapter .tq-ws-hero__pick label {
-	color: #ffffff;
-	font-size: 15px;
-	font-weight: 700;
-}
-
-.tq-chapter.tq-chapter .tq-ws-hero__pick select {
-	min-height: 44px;
-	max-width: 100%;
-	padding: 8px 12px;
-	border: 1px solid #8eaecd;
-	border-radius: 10px;
-	background: #ffffff;
-	color: #132241;
-	font: inherit;
-	font-size: 16px;
-}
-
-.tq-chapter.tq-chapter .tq-ws-hero__pick select:focus-visible {
-	outline: 3px solid #ffd166;
-	outline-offset: 2px;
-}
-
-.tq-chapter.tq-chapter .tq-ws-hero p.tq-ws-hero__note {
-	margin: 0;
-	color: #c9d6e7;
-	font-size: 14px;
-}
-
-@container (max-width: 640px) {
-	.tq-chapter .tq-ws-hero {
-		grid-template-columns: minmax(0, 1fr);
-		padding: 18px;
-	}
-
-	.tq-chapter .tq-ws-hero__actions > * {
-		flex: 1 1 100%;
-		justify-content: center;
-	}
-
-	.tq-chapter.tq-chapter .tq-ws-hero__pick select {
-		width: 100%;
-	}
-}
-
-/* ------------------------------------------------------------------
- * The activity row (0.6.0 sidebar parts in one row) and My activities.
- * ------------------------------------------------------------------ */
-body.tq-ws-on .tq-work--act3 .tq-a3__main {
-	display: block;
-}
-
-.tq-work--act3 .tq-a3__side.tq-a3__side--row,
-.tq-work--act3 .tq-a3__side.tq-a3__side--page {
-	position: static;
-	width: auto;
-	margin: 0 0 16px;
-	padding: 12px 14px;
-}
-
-.tq-work--act3 .tq-a3__side--row .tq-a3__list,
-.tq-work--act3 .tq-a3__side--page .tq-a3__list {
-	display: grid;
-	grid-template-columns: repeat(3, minmax(0, 1fr));
-	gap: 8px;
-}
-
-.tq-work--act3 .tq-a3__side--row .tq-a3__side-btn,
-.tq-work--act3 .tq-a3__side--page .tq-a3__side-btn {
-	display: flex;
-	flex: none;
-	align-items: center;
-	gap: 9px;
-	width: 100%;
-	margin: 0;
-	padding: 10px 9px;
-	border-color: #d9e3eb;
-	font-size: 16px;
-	text-align: left;
-}
-
-.tq-work--act3 .tq-a3__side--row .tq-a3__badge,
-.tq-work--act3 .tq-a3__side--page .tq-a3__badge {
-	display: inline-grid;
-}
-
-.tq-work--act3 .tq-a3__side--row .tq-a3__side-status,
-.tq-work--act3 .tq-a3__side--page .tq-a3__side-status {
-	font-size: 14px;
-}
-
-.tq-work--act3 .tq-a3__side--page .tq-a3__side-btn {
-	min-height: 84px;
-	padding: 14px 12px;
-}
-
-@container (max-width: 560px) {
-	.tq-work--act3 .tq-a3__side--row .tq-a3__list,
-	.tq-work--act3 .tq-a3__side--page .tq-a3__list {
-		grid-template-columns: minmax(0, 1fr);
-		gap: 6px;
-	}
-
-	.tq-work--act3 .tq-a3__side--page .tq-a3__side-btn {
-		min-height: 64px;
-	}
-}
-
-.tq-work.tq-work--acts .tq-work__inner.tq-ws-acts {
-	max-width: 980px;
-	padding: 30px 24px 40px;
-}
-
-.tq-work.tq-work--acts p.tq-ws-acts__eyebrow {
-	margin: 0 0 4px;
-	color: #0b6f7c;
-	font-size: 14px;
-	font-weight: 800;
-	letter-spacing: 0.08em;
-	text-transform: uppercase;
-}
-
-.tq-work.tq-work--acts h2.tq-ws-acts__title {
-	margin: 0 0 6px;
-	color: #132241;
-	font-size: 30px;
-}
-
-.tq-work.tq-work--acts p.tq-ws-acts__intro {
-	margin: 0 0 18px;
-	color: #50637b;
 }
 
 /* A note after resuming (place locked, changed or gone). */
@@ -662,7 +983,9 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 }
 
 /* ------------------------------------------------------------------
- * Tool Vault: "Try it here" examples and My thinking tools.
+ * Tool Vault: "Try it here:" under each tool's example, drawn like the reference's example
+ * text (top line #d6e6eb, 13px, bold label #075976), and My thinking tools (closed panels
+ * #f1f7fa, radius 14px, padding 16px).
  * ------------------------------------------------------------------ */
 .tq-work .tq-vt__grid {
 	align-items: stretch;
@@ -673,28 +996,22 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 	flex-direction: column;
 }
 
-.tq-work p.tq-vt__note {
-	margin: 0 0 14px;
-	color: #50637b;
-	font-size: 15px;
-}
-
 .tq-work .tq-vt__try {
-	margin-top: 14px;
-	padding: 12px;
-	border: 1px solid #c9e7ea;
-	border-radius: 12px;
-	background: #f4fbfc;
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid #d6e6eb;
+	font-size: 13px;
+	line-height: 1.55;
 	text-align: left;
 }
 
 .tq-work p.tq-vt__try-title {
 	margin: 0 0 8px;
-	color: #0b6f7c;
+	color: #075976;
 	font-size: 14px;
 	font-weight: 800;
-	letter-spacing: 0.06em;
-	text-transform: uppercase;
+	letter-spacing: normal;
+	text-transform: none;
 }
 
 .tq-work .tq-vt__controls {
@@ -709,8 +1026,8 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 	flex: 1 1 110px;
 	flex-direction: column;
 	gap: 3px;
-	color: #20364f;
-	font-size: 14px;
+	color: #132241;
+	font-size: 13px;
 	font-weight: 700;
 }
 
@@ -718,10 +1035,10 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 	display: flex;
 	align-items: flex-start;
 	gap: 8px;
-	color: #20364f;
-	font-size: 15px;
+	color: #132241;
+	font-size: 13px;
 	font-weight: 600;
-	line-height: 1.35;
+	line-height: 1.45;
 }
 
 .tq-work .tq-vt__check input {
@@ -732,17 +1049,18 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 	accent-color: #0b6f7c;
 }
 
+/* 44px controls for touch (the reference has none here). */
 .tq-work .tq-vt__select,
 .tq-work .tq-vt__input {
 	width: 100%;
 	min-height: 44px;
 	padding: 8px 10px;
-	border: 1px solid #b9cbd9;
+	border: 1px solid #ced9e4;
 	border-radius: 9px;
 	background: #ffffff;
 	color: #132241;
 	font: inherit;
-	font-size: 16px;
+	font-size: 14px;
 }
 
 .tq-work .tq-vt__select:focus-visible,
@@ -757,7 +1075,7 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 	min-height: 0;
 	margin: 0;
 	color: #9a2b1f;
-	font-size: 14px;
+	font-size: 13px;
 	font-weight: 700;
 }
 
@@ -766,7 +1084,7 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 }
 
 .tq-work .tq-vt__map {
-	max-width: 220px;
+	max-width: 200px;
 	margin: 6px auto 0;
 }
 
@@ -774,15 +1092,15 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 	display: block;
 	width: 100%;
 	height: auto;
-	border: 1px solid #d5e4eb;
-	border-radius: 10px;
+	border: 1px solid #dce7ee;
+	border-radius: 9px;
 }
 
 .tq-work p.tq-vt__result {
 	margin: 6px 0 0;
-	color: #20364f;
-	font-size: 15px;
-	line-height: 1.4;
+	color: #6c8090;
+	font-size: 13px;
+	line-height: 1.45;
 }
 
 .tq-work .tq-vt__thinking {
@@ -790,49 +1108,52 @@ body.tq-ws-on .tq-work--act3 .tq-a3__main {
 }
 
 .tq-work h3.tq-vt__h3 {
-	margin: 0 0 4px;
+	margin: 28px 0 14px;
 	color: #132241;
-	font-size: 22px;
-}
-
-.tq-work p.tq-vt__intro {
-	margin: 0 0 12px;
-	color: #50637b;
+	font-size: 21px;
 }
 
 .tq-work ul.tq-vt__prompts {
-	display: grid;
-	gap: 8px;
+	display: block;
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
 .tq-work ul.tq-vt__prompts li.tq-vt__prompt {
-	margin: 0;
+	margin: 10px 0;
 	padding: 0;
-	border: 1px solid #d5e4eb;
-	border-radius: 12px;
-	background: #ffffff;
+	border: 0;
+	border-radius: 14px;
+	background: #f1f7fa;
 	list-style: none;
 }
 
+/* The reference pads the panel (16px); here the padding is on the summary so the whole
+ * closed panel (53px) is the click target. Same look. */
+.tq-work .tq-vt__prompt details {
+	display: block;
+	padding: 0;
+}
+
 .tq-work .tq-vt__prompt summary {
-	min-height: 44px;
-	padding: 11px 14px;
+	padding: 16px;
 	color: #132241;
 	font-size: 16px;
 	font-weight: 700;
 	cursor: pointer;
 }
 
-.tq-work .tq-vt__prompt p.tq-vt__idea,
-.tq-work .tq-vt__prompt p.tq-vt__question {
-	margin: 0 14px 10px;
-	color: #20364f;
+.tq-work .tq-vt__prompt details[open] > summary {
+	padding-bottom: 0;
 }
 
+.tq-work .tq-vt__prompt p.tq-vt__idea,
 .tq-work .tq-vt__prompt p.tq-vt__question {
-	color: #0b6f7c;
-	font-weight: 700;
+	margin: 10px 16px 0;
+	color: #132241;
+}
+
+.tq-work .tq-vt__prompt details > :last-child:not(summary) {
+	margin-bottom: 16px;
 }

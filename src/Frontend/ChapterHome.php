@@ -194,10 +194,13 @@ final class ChapterHome {
 		// 0.7.0: with schema 12 the learner menu replaces the top bar; below 12, the 0.6.0 bar.
 		$ws = ! empty( $v['workspace'] ) ? $v['workspace'] : null;
 		if ( $ws ) {
+			// 0.7.1: My chapter as on the Chapter 1 workspace page; the 0.6.0 sections below are
+			// only for schema 11 and lower.
 			( new LearnerMenu() )->render( $ws['menu'] );
-		} else {
-			$this->topbar( $v['bar'], $counts['verified'], isset( $v['lesson'] ) ? $v['lesson'] : null );
+			( new WorkspaceHome() )->render( $ws['home'] );
+			return;
 		}
+		$this->topbar( $v['bar'], $counts['verified'], isset( $v['lesson'] ) ? $v['lesson'] : null );
 
 		if ( $preview ) :
 			?>
@@ -207,7 +210,7 @@ final class ChapterHome {
 		<header class="tq-pagehead">
 			<div class="tq-pagehead__text">
 				<p class="tq-eyebrow"><?php echo esc_html( $this->eyebrow( $v['programme'], $chapter ) ); ?></p>
-				<h2 class="tq-chapter__title"<?php echo $ws ? ' id="tq-home-title-' . esc_attr( $id ) . '" tabindex="-1" data-tq-home-title' : ''; ?>><?php echo esc_html( $chapter['title'] ); ?></h2>
+				<h2 class="tq-chapter__title"><?php echo esc_html( $chapter['title'] ); ?></h2>
 				<?php if ( '' !== $outline['tagline'] ) : ?>
 					<p class="tq-pagehead__line"><?php echo esc_html( $outline['tagline'] ); ?></p>
 				<?php endif; ?>
@@ -216,12 +219,6 @@ final class ChapterHome {
 				<span class="tq-pill tq-pill--purple"><?php echo esc_html( $outline['ages'] ); ?></span>
 			<?php endif; ?>
 		</header>
-
-		<?php
-		if ( $ws ) {
-			( new LearnerMenu() )->resume_panel( $ws['hero'] );
-		}
-		?>
 
 		<?php if ( $outline['start'] || $outline['progress'] ) : ?>
 			<div class="tq-intro">

@@ -457,8 +457,9 @@
 			var article = el('article', { className: 'tq-a3__art' });
 			this.refs.a3key = key;
 
-			// 0.7.0: with the learner menu the sidebar becomes a row above the activity.
-			main.appendChild(this.act3Side(key, this.ws ? 'row' : null));
+			// 0.7.1: the reference layout in every schema: the list on the left when the screen is wider
+			// than 950px, a 3-column row above the activity at 950px or less (work.css).
+			main.appendChild(this.act3Side(key));
 			if (this.preview) {
 				article.appendChild(el('p', { className: 'tq-a3__preview', role: 'note', text: t.preview }));
 			}
@@ -539,10 +540,9 @@
 
 		/**
 		 * The activity list: % and progress bar, short names, real status, ticks and lock reasons.
-		 * mode null: the 0.6.0 sidebar. 'row' (0.7.0): the same parts as one row above the activity,
-		 * headed "Activity N of 3". 'page' (0.7.0): My activities; a click opens the activity.
+		 * On the left of the activity; a 3-column row above it at 950px or less.
 		 */
-		App.prototype.act3Side = function (key, mode) {
+		App.prototype.act3Side = function (key) {
 			var self = this;
 			var t = this.t;
 			var pct = el('strong', { className: 'tq-a3__pct' });
@@ -561,10 +561,7 @@
 					className: 'tq-a3__side-btn' + (k === key ? ' tq-a3__side-btn--on' : ''),
 					'aria-current': k === key ? 'page' : null,
 					onclick: function () {
-						if (mode === 'page') {
-							self.pushed = true;
-							window.location.hash = '#tq-' + k;
-						} else if (k !== key) {
+						if (k !== key) {
 							self.goTo(k);
 						}
 					}
@@ -573,10 +570,7 @@
 				list.appendChild(button);
 			});
 			var heading = txt(t, 'sideTitle', 'Activities');
-			if (mode === 'row' && KEYS.indexOf(key) !== -1) {
-				heading = fmt((t.ws && t.ws.activityOf) || 'Activity %1$s of %2$s', KEYS.indexOf(key) + 1, KEYS.length);
-			}
-			var side = el('nav', { className: 'tq-a3__side' + (mode ? ' tq-a3__side--' + mode : ''), 'aria-label': txt(t, 'sideTitle', 'Activities') }, [
+			var side = el('nav', { className: 'tq-a3__side', 'aria-label': heading }, [
 				el('div', { className: 'tq-a3__row' }, [el('b', { text: heading }), pct]),
 				bar,
 				list
@@ -613,6 +607,7 @@
 				total += done.filter(Boolean).length;
 				var sent = status === 'submitted' || status === 'verified';
 				row.badge.textContent = sent ? '✓' : String(row.n);
+				row.badge.classList.toggle('tq-a3__badge--done', sent);
 				row.name.textContent = meta.short;
 				var locked = self.act3LockedBy(k);
 				var state = !item ? 'not_started' : (status !== 'draft' ? status : (item.saved_at || self.editFor(k).dirty ? 'draft' : 'not_started'));

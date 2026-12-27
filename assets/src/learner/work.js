@@ -207,6 +207,17 @@
 		document.addEventListener('keydown', function (event) {
 			self.onKey(event);
 		});
+		// 0.7.1: the activity heading takes focus when an activity opens (for screen readers); its
+		// ring shows only once the learner uses the keyboard, not after a mouse click, a tap or a
+		// page opened from a link.
+		document.addEventListener('keydown', function (event) {
+			if (['Shift', 'Control', 'Alt', 'Meta'].indexOf(event.key) === -1) {
+				document.body.classList.add('tq-keyboard');
+			}
+		}, true);
+		document.addEventListener('pointerdown', function () {
+			document.body.classList.remove('tq-keyboard');
+		}, true);
 		window.addEventListener('beforeunload', function (event) {
 			if (self.hasUnsaved()) {
 				event.preventDefault();
@@ -1006,8 +1017,6 @@
 			inner = this.renderMessage(this.loadFailed ? this.t.loadFailed : this.t.loading);
 		} else if (key === 'vault') {
 			inner = this.ws && this.wsRenderVault ? this.wsRenderVault() : this.renderVault(); // 0.7.0
-		} else if (key === 'activities' && this.ws) {
-			inner = this.wsRenderActivities(); // 0.7.0: My activities.
 		} else if (key === 'project') {
 			inner = this.renderProject();
 		} else if (this.isTeacherKey && this.isTeacherKey(key)) {
@@ -1029,9 +1038,6 @@
 		var isActivity = key !== 'vault' && key !== 'activities' && !isTeacher && !isAct3;
 		var isProject = this.isProjectKey && this.isProjectKey(key);
 		this.screen.className = 'tq-work' + (isAct3 ? ' tq-work--act3' : (isActivity ? ' tq-work--activity' : (isTeacher ? ' tq-work--teacher' : (this.loaded ? ' tq-work--vault' : '')))) + (isProject ? ' tq-work--project' : '');
-		if (key === 'activities' && this.ws) {
-			this.screen.className = 'tq-work tq-work--act3 tq-work--acts'; // 0.7.0: the activity screen look.
-		}
 		this.placeScreen();
 		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
@@ -2095,6 +2101,9 @@
 		if (this.act3UpdateHome) {
 			this.act3UpdateHome(); // 0.6.0: lock lines on the chapter home.
 			this.act3PaintSide();
+		}
+		if (this.wsUpdateHome) {
+			this.wsUpdateHome(); // 0.7.1: My chapter pills, count and bar.
 		}
 		var s = this.root.querySelector('[data-tq-count="submitted"]');
 		if (s) {

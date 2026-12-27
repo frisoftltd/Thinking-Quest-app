@@ -3116,10 +3116,16 @@
 .tq-work--act3 .tq-a3__text:focus-visible,
 .tq-work--act3 .tq-a3__num:focus-visible,
 .tq-work--act3 summary:focus-visible,
-.tq-work--act3 .tq-a3__h1:focus-visible,
-.tq-work--act3 .tq-a3__h2:focus-visible {
+body.tq-keyboard .tq-work--act3 .tq-a3__h1:focus-visible,
+body.tq-keyboard .tq-work--act3 .tq-a3__h2:focus-visible {
 	outline: 3px solid #0b6f7c;
 	outline-offset: 2px;
+}
+
+/* 0.7.1: headings get focus from the code; no ring until the learner uses the keyboard. */
+.tq-work--act3 .tq-a3__h1:focus,
+.tq-work--act3 .tq-a3__h2:focus {
+	outline: none;
 }
 
 .tq-work--act3 .tq-a3__btn--go {
@@ -3758,9 +3764,10 @@
 	.tq-work--act3 .tq-a3__side-btn {
 		display: block;
 		flex: 1;
+		min-width: 0;
 		margin: 0;
 		padding: 8px 3px;
-		font-size: 15px;
+		font-size: 13px;
 		text-align: center;
 	}
 
@@ -3768,12 +3775,25 @@
 		display: none;
 	}
 
+	/* 0.7.1: the reference hides the badges in the row; the tick of a sent activity stays. */
+	.tq-work--act3 .tq-a3__badge.tq-a3__badge--done {
+		display: inline-grid;
+		width: 18px;
+		height: 18px;
+		margin-bottom: 2px;
+		font-size: 11px;
+	}
+
 	.tq-work--act3 .tq-a3__progress {
 		margin: 5px 0;
 	}
 
+	/* 0.7.1: the reference's row sizes, except the status and lock reason: at least 12px
+	   (the reference uses 11px), and they wrap instead of being cut off. */
 	.tq-work--act3 .tq-a3__side-status {
-		font-size: 13px;
+		font-size: 12px;
+		line-height: 1.3;
+		overflow-wrap: anywhere;
 	}
 
 	.tq-work--act3 .tq-a3__art-svg {
