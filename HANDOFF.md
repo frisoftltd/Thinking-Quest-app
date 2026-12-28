@@ -2,8 +2,9 @@
 
 ## Version
 
-- Released: 0.8.1 (Home look closer to the pilot: navy menu on every learner dashboard page).
-- Previous: 0.8.0 (Home dashboard and saved places),
+- Released: 0.8.2 (Home learners: slim top bar instead of Tutor's header, menu in the pilot's order).
+- Previous: 0.8.1 (Home look closer to the pilot: navy menu on every learner dashboard page),
+  0.8.0 (Home dashboard and saved places),
   0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities),
   0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload),
   0.6.0 (Activities redesign: Castle Crasher V4 layout, content version 3),
@@ -20,7 +21,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 13 with 0.8.0 and 0.8.1 (0.8.1 has no migration; migration 13: saved places `tq_places`; it runs on the first page load after
+- Database schema: 13 with 0.8.0, 0.8.1 and 0.8.2 (0.8.1 and 0.8.2 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
   changes for anyone until an administrator turns it on); 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
@@ -40,7 +41,8 @@
 - Phase 5: learner workspace (menu, resume, Tool Vault, My activities, private content upload) —
   released (0.7.0), reference look released (0.7.1), not tested on staging.
 - Phase 6: new Home dashboard for Tutor's learner dashboard and saved places — released (0.8.0),
-  look closer to the pilot released (0.8.1), setting off by default, not tested on staging.
+  look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), setting
+  off by default, not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -789,7 +791,70 @@
   through `tutor_dashboard/before_header_button`); Tutor Pro's source was not available, so it is
   not styled and its file and version are not known.
 
+### Slim top bar and pilot menu (0.8.2)
+
+- No migration (schema 13), nothing new stored, no Tutor file edited. Setting off = 0.7.1 (20
+  rendered pages identical).
+- Who: the same learner as 0.8.1's `tq-dash-learner` (setting on AND a Tutor dashboard page AND
+  `HomeService::shows_home()`). Teachers, administrators, Modern learners, learners without Home
+  and everyone with the setting off keep Tutor's templates (`TutorDashboard::template_path()`
+  returns Tutor's path unchanged for them).
+- How: Tutor's `templates/dashboard.php` loads `dashboard.components.header`, `.sidebar` and
+  `.sidebar-nav-mobile` through `tutor_load_template()`; our `tutor_get_template_path` filter
+  (priority 110, already used for Home) points those three names to
+  `templates/tutor/dashboard/components/{header,sidebar,sidebar-nav-mobile}.php`. Each file only
+  fires `tangnest_quest_dashboard_header` / `_sidebar` / `_nav_mobile`; `TutorDashboard` prints
+  `Frontend\Home\DashboardChrome` markup (Tutor's class names kept). Nothing is hidden with CSS.
+- Top bar: Tutor's header (bell and its "No Notifications Yet" panel, avatar menu with Profile,
+  Reviews, Billing, Settings, Logout, mode switch) is not rendered; its action
+  `tutor_dashboard/before_header_button` (where Tutor Pro adds the bell) does not run for these
+  learners. Our bar: 64px (56px on phones), 1px bottom border, page title on the left ("My
+  learning" on Home; elsewhere Tutor's own title from `Dashboard::get_page_meta_data()`, or the
+  page name from the address for a page that is not in the menu), the first name and an initials
+  disc on the right (no avatar image, no Gravatar request). On Home it sits on the dotted light
+  page and stays light in dark mode (navy border with high contrast); elsewhere it uses Tutor's
+  surface and border colours, so dark mode and high contrast follow Tutor.
+- Menu (`Domain\MenuRules`): Home, Courses, Tool Vault, My badges (Soon), Messages (Soon), Live
+  Classes, Calendar, Discussions, any other Tutor item (kept, appended after Discussions, Tutor's
+  order), Explore Courses (new tab), then a second list: Profile, Settings, Log out.
+  - URL sources: Tutor's items as `tutor_dashboard_nav_ui_items()` gives them, resolved as Tutor's
+    sidebar does (item `url`, else `get_tutor_dashboard_page_permalink()`, then Tutor's
+    `tutor_dashboard_menu_link` filter); Explore = `course_archive_page_url()`; Profile and
+    Settings = `Dashboard::get_account_page_url( 'profile' | 'settings' )`; Log out =
+    `wp_logout_url( tutor_dashboard_url() )`, as Tutor's avatar menu (WordPress's own log-out
+    nonce, `data-no-instant`).
+  - Live Classes links to Tutor Pro's `zoom` item, else its `google-meet` item; with neither it is
+    "Soon" (staging today: Calendar on, no Zoom / Google Meet, so Soon).
+  - "Soon" items are not links, not in the Tab order, `aria-disabled="true"`, dimmer, read as
+    "My badges, Soon".
+  - Hidden on purpose: only Reviews and Billing (keys `reviews`, `my-reviews`, `billing`,
+    `purchase_history`, `purchase-history`, `order-history`); their pages still work (Tutor's
+    checkout success page links to Billing's order history). Tutor's menu and rewrite filters are
+    not touched, so every Tutor address keeps working.
+  - Phone bar: Home, Courses, Tool Vault, More; More holds the rest in the same order, a divider,
+    Profile, Settings, Log out, then Tutor's "Back to Site" (Tutor's popover attributes kept).
+- Account pages (Profile, Settings, Reviews, Billing) use Tutor's own `account.php`: full page,
+  Tutor's look, Tutor's back arrow to `/dashboard/` (we do not filter `tutor_dashboard_back_url`
+  or `tutor_dashboard_account_pages`). The navy menu and our bar are NOT expected there. Tutor's
+  isolated pages (quiz attempt details) are the same.
+- Profile completion card: no longer printed for Home learners (0.8.1 printed it below Home).
+
 ## Tests run
+
+- 0.8.2, outside the repo unless named: `php -l` on all 105 PHP files, `node --check` on all 16 JS
+  files, unit tests 25 suites 1654 checks (new `MenuRulesTest` 65: order, URL sources, Live
+  Classes detection, unknown items kept, Reviews/Billing hidden, Soon items without links,
+  log-out nonce, initials, escaped markup); 0.8.0 flow 485 of 485 on a local MariaDB with made-up
+  data (new phase: the three templates swapped only for Home learners on dashboard pages, Tutor's
+  for 9 other kinds of user and the setting off, bar titles, menu order, account URLs, no
+  profile card, no account-page or rewrite filters). Headless Edge with real key presses: menu
+  suite 2542 checks (Home and 6 other pages incl. a Pro-like mock with a Zoom item, an unknown
+  item and Reviews, and a free-Tutor mock; 1920 to 360 wide; bar height, border, background, title,
+  name, initials disc, alignment, dark mode and high contrast; Soon items; account list; Tab order
+  skipping Soon items; phone bar and "More" list incl. Tab order; Tutor content column identical
+  with and without 0.8.2; Tutor's header and menu kept for Modern/teacher/administrator/unticked/
+  setting off); Home suite 45 jobs 618 of 618; 0.7.1 suite with the setting off 60 jobs (4 known INFO lines as on 0.7.1); setting-off
+  markup vs 0.7.1 20 of 20 identical; leak check: no new overlap.
 
 - 0.8.1, outside the repo unless named: `php -l` on all 99 PHP files, `node --check` on all 16 JS
   files, unit tests 24 suites 1589 checks (`dashboard.test.js` 23: name split, CSS scope, picture),
@@ -1065,6 +1130,15 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Slim top bar and pilot menu (0.8.2) — NOT RUN: WordPress staging with Tutor 4.2.5 and Tutor Pro,
+real devices, real keyboard and screen readers. On staging, as a Home learner: no bell, no avatar
+menu; bar title on Home, Courses, Discussions and Calendar; menu order and Soon items; Log out
+signs out without a "Do you really want to log out?" page; Profile and Settings open Tutor's
+account pages and their back arrow returns to /dashboard/; phone bar and "More" list; dark mode
+and high contrast. As a Modern learner, a teacher and an administrator: Tutor's header and menu
+as before. Check the learner menu for Tutor Pro items not in the list (they should appear after
+Discussions).
+
 Home look closer to the pilot (0.8.1) — NOT RUN: WordPress staging with Tutor 4.2.5 (and Tutor Pro),
 real devices, real keyboard and screen readers. On staging: navy menu on Home, Courses,
 Discussions, Calendar and Settings for a Home learner; Tutor's own menu for a Modern learner, a
@@ -1320,6 +1394,15 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Slim top bar and pilot menu (0.8.2):
+
+- Tutor Pro's source was not available: its live-class keys (`zoom`, `google-meet`) and any other
+  learner items were not seen; unknown items are kept after Discussions.
+- Home learners lose Tutor's "Become an Instructor" link and the Learner/Instructor switch from the
+  avatar menu (staff are not Home learners, so they keep both).
+- Tutor's screen-reader heading on Home still says Tutor's title; the visible bar says "My learning".
+- My badges, Messages and Live Classes (without an add-on) are "Soon" until later releases.
+
 Home look closer to the pilot (0.8.1):
 
 - Tutor's Kids menu icons cannot take the text colour without losing their drawing (Explore would
@@ -1531,6 +1614,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.8.2 release: on staging, update, check `tq_db_version` = 13, run the 0.8.2 NOT RUN list
+(setting off first, then on) with test accounts (synthetic email addresses) and made-up data only;
+then the 0.8.1 list.
 
 After the 0.8.1 release: on staging, update, check `tq_db_version` = 13, run the 0.8.1 NOT RUN list
 (setting off first, then on) with test accounts (synthetic email addresses) and made-up data only;

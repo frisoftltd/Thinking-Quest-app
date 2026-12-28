@@ -1,0 +1,253 @@
+<?php
+/**
+ * Plain PHP unit test for 0.8.2: Domain\MenuRules (menu order) and Frontend\Home\DashboardChrome
+ * (markup). No WordPress needed: the few escaping functions are stubbed. Synthetic values only.
+ *
+ * Run: php tests/Unit/MenuRulesTest.php
+ * Exits with code 1 when any check fails.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	define( 'ABSPATH', __DIR__ . '/' );
+}
+if ( ! function_exists( 'esc_html' ) ) {
+	function esc_html( $s ) {
+		return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' );
+	}
+}
+if ( ! function_exists( 'esc_attr' ) ) {
+	function esc_attr( $s ) {
+		return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' );
+	}
+}
+if ( ! function_exists( 'esc_url' ) ) {
+	function esc_url( $s ) {
+		return str_replace( array( '"', '<', '>' ), '', (string) $s );
+	}
+}
+if ( ! function_exists( 'sanitize_html_class' ) ) {
+	function sanitize_html_class( $s ) {
+		return preg_replace( '/[^A-Za-z0-9_-]/', '', (string) $s );
+	}
+}
+
+require dirname( __DIR__, 2 ) . '/src/Domain/MenuRules.php';
+require dirname( __DIR__, 2 ) . '/src/Frontend/Home/DashboardChrome.php';
+
+use Tangnest\ThinkingQuest\Domain\MenuRules as M;
+use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
+
+$failures = 0;
+$checks   = 0;
+
+/**
+ * @param string $name     Check name.
+ * @param mixed  $expected Expected value.
+ * @param mixed  $actual   Actual value.
+ */
+function tq_check( $name, $expected, $actual ) {
+	global $failures, $checks;
+	$checks++;
+	if ( $expected === $actual ) {
+		echo 'PASS  ' . $name . PHP_EOL;
+		return;
+	}
+	$failures++;
+	echo 'FAIL  ' . $name . ' (expected ' . var_export( $expected, true ) . ', got ' . var_export( $actual, true ) . ')' . PHP_EOL;
+}
+
+$urls   = array(
+	'explore'  => 'https://example.test/courses/',
+	'profile'  => 'https://example.test/dashboard/account/profile',
+	'settings' => 'https://example.test/dashboard/account/settings',
+	'logout'   => 'https://example.test/wp-login.php?action=logout&amp;_wpnonce=abc123',
+);
+$labels = array(
+	'badges'   => 'My badges',
+	'messages' => 'Messages',
+	'live'     => 'Live Classes',
+	'explore'  => 'Explore Courses',
+	'profile'  => 'Profile',
+	'settings' => 'Settings',
+	'logout'   => 'Log out',
+);
+/**
+ * @param string $title Title.
+ * @param string $key   Key.
+ * @return array
+ */
+function tq_item( $title, $key ) {
+	return array(
+		'title'       => $title,
+		'url'         => 'https://example.test/dashboard/' . $key . '/',
+		'icon'        => $key,
+		'active_icon' => $key . '-fill',
+	);
+}
+/**
+ * @param array $entries Entries.
+ * @return string Keys joined.
+ */
+function tq_keys( array $entries ) {
+	return implode( ',', array_map( function ( $e ) { return $e['key']; }, $entries ) );
+}
+
+echo '--- staging-like menu (Tutor Pro Calendar, no live class add-on)' . PHP_EOL;
+$staging = array(
+	'index'             => tq_item( 'Home', 'index' ),
+	'courses'           => tq_item( 'Courses', 'courses' ),
+	'tq-tool-vault'     => tq_item( 'Tool Vault', 'tq-tool-vault' ),
+	'discussions'       => tq_item( 'Discussions', 'discussions' ),
+	'calendar'          => tq_item( 'Calendar', 'calendar' ),
+	'retrieve-password' => tq_item( 'Retrieve Password', 'retrieve-password' ),
+	'account'           => tq_item( 'Account', 'account' ),
+);
+$m = M::menu( $staging, $urls, $labels );
+tq_check( 'main order as the pilot', 'index,courses,tq-tool-vault,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( $m['main'] ) );
+tq_check( 'account list', 'profile,settings,logout', tq_keys( $m['account'] ) );
+tq_check( 'no unrecognised items', array(), $m['extra'] );
+$by = array();
+foreach ( array_merge( $m['main'], $m['account'] ) as $e ) {
+	$by[ $e['key'] ] = $e;
+}
+foreach ( array( 'my-badges', 'messages', 'live-classes' ) as $k ) {
+	tq_check( $k . ' is soon', 'soon', $by[ $k ]['kind'] );
+	tq_check( $k . ' has no URL', '', $by[ $k ]['url'] );
+}
+tq_check( 'Live Classes title', 'Live Classes', $by['live-classes']['title'] );
+tq_check( 'Home keeps Tutor title and URL', array( 'Home', 'https://example.test/dashboard/index/' ), array( $by['index']['title'], $by['index']['url'] ) );
+tq_check( 'Tool Vault keeps its Tutor icon', array( 'tutor', 'tq-tool-vault' ), array( $by['tq-tool-vault']['kind'], $by['tq-tool-vault']['icon'] ) );
+tq_check( 'Explore is external, archive URL', array( 'external', $urls['explore'] ), array( $by['explore']['kind'], $by['explore']['url'] ) );
+tq_check( 'Profile URL is Tutor account profile', $urls['profile'], $by['profile']['url'] );
+tq_check( 'Settings URL is Tutor account settings', $urls['settings'], $by['settings']['url'] );
+tq_check( 'Log out URL keeps the nonce', true, false !== strpos( $by['logout']['url'], '_wpnonce=' ) );
+tq_check( 'route items never listed', false, isset( $by['retrieve-password'] ) || isset( $by['account'] ) );
+
+echo '--- Pro-like menu with a live class add-on, an unknown item, Reviews and Billing' . PHP_EOL;
+$pro                 = $staging;
+$pro['google-meet']  = tq_item( 'Google Meet', 'google-meet' );
+$pro['zoom']         = tq_item( 'Zoom', 'zoom' );
+$pro['assignments']  = tq_item( 'Assignments', 'assignments' );
+$pro['reviews']      = tq_item( 'Reviews', 'reviews' );
+$pro['billing']      = tq_item( 'Billing', 'billing' );
+$pro['purchase_history'] = tq_item( 'Order History', 'purchase_history' );
+$m2                  = M::menu( $pro, $urls, $labels );
+tq_check( 'zoom wins as Live Classes; google-meet and assignments kept after Discussions', 'index,courses,tq-tool-vault,my-badges,messages,live-classes,calendar,discussions,google-meet,assignments,explore', tq_keys( $m2['main'] ) );
+$live = $m2['main'][5];
+tq_check( 'Live Classes links to the add-on page', array( 'tutor', 'https://example.test/dashboard/zoom/', 'zoom' ), array( $live['kind'], $live['url'], $live['tutor_key'] ) );
+tq_check( 'unrecognised items reported', array( 'google-meet', 'assignments' ), $m2['extra'] );
+tq_check( 'Reviews and Billing hidden', false, false !== strpos( tq_keys( $m2['main'] ), 'reviews' ) || false !== strpos( tq_keys( $m2['main'] ), 'billing' ) || false !== strpos( tq_keys( $m2['main'] ), 'purchase' ) );
+$only_meet = $staging + array( 'google-meet' => tq_item( 'Google Meet', 'google-meet' ) );
+$m3        = M::menu( $only_meet, $urls, $labels );
+tq_check( 'google-meet alone is Live Classes', 'https://example.test/dashboard/google-meet/', $m3['main'][5]['url'] );
+
+echo '--- free Tutor, no Tool Vault, no Discussions, no URLs' . PHP_EOL;
+$free = array(
+	'index'   => tq_item( 'Home', 'index' ),
+	'courses' => tq_item( 'Courses', 'courses' ),
+);
+$m4   = M::menu( $free, array(), $labels );
+tq_check( 'missing items left out, soon items kept', 'index,courses,my-badges,messages,live-classes', tq_keys( $m4['main'] ) );
+tq_check( 'no account list without URLs', array(), $m4['account'] );
+$odd = M::menu( array( 'courses' => 'Courses' ), $urls, $labels );
+tq_check( 'a string item is accepted', 'Courses', $odd['main'][0]['title'] );
+
+echo '--- current page (Tutor rule: key, Home = "")' . PHP_EOL;
+tq_check( 'Home current on ""', true, M::is_current( $by['index'], '' ) );
+tq_check( 'Home current on "index"', true, M::is_current( $by['index'], 'index' ) );
+tq_check( 'Home not current on courses', false, M::is_current( $by['index'], 'courses' ) );
+tq_check( 'Courses current on courses', true, M::is_current( $by['courses'], 'courses' ) );
+tq_check( 'Live Classes current on its add-on page', true, M::is_current( $live, 'zoom' ) );
+tq_check( 'soon never current', false, M::is_current( $by['my-badges'], '' ) );
+tq_check( 'Explore never current', false, M::is_current( $by['explore'], '' ) );
+tq_check( 'Profile never current', false, M::is_current( $by['profile'], '' ) );
+
+echo '--- phone bar' . PHP_EOL;
+$ph = M::phone( $m['main'] );
+tq_check( 'bar: Home, Courses, Tool Vault', 'index,courses,tq-tool-vault', tq_keys( $ph['bar'] ) );
+tq_check( 'More: the rest in the same order', 'my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( $ph['more'] ) );
+$ph4 = M::phone( $m4['main'] );
+tq_check( 'bar without Tool Vault', 'index,courses', tq_keys( $ph4['bar'] ) );
+
+echo '--- initials' . PHP_EOL;
+tq_check( 'first + last', 'AR', M::initials( 'Alex', 'Rivera', 'Alex Rivera' ) );
+tq_check( 'first only', 'A', M::initials( 'alex', '', 'whatever name' ) );
+tq_check( 'display name two words', 'L1', M::initials( '', '', 'Learner 1' ) );
+tq_check( 'display name three words keeps two', 'MA', M::initials( '', '', 'Maria Ana Lopez' ) );
+tq_check( 'accented letter', 'ÉZ', M::initials( 'élodie', 'zola', '' ) );
+tq_check( 'nothing', '', M::initials( '', '', '   ' ) );
+
+echo '--- markup' . PHP_EOL;
+$view = new DashboardChrome();
+$add  = function ( array $entries, $cur ) {
+	foreach ( $entries as $i => $e ) {
+		$entries[ $i ]['current'] = M::is_current( $e, $cur );
+		$entries[ $i ]['svg']     = '<svg data-i="' . $e['icon'] . '"></svg>';
+	}
+	return $entries;
+};
+$lab  = array(
+	'nav'         => 'Learner menu',
+	'account_nav' => 'Account',
+	'soon'        => 'Soon',
+	'newtab'      => '(opens in a new tab)',
+	'more_label'  => 'More',
+	'back'        => 'Back to Site',
+);
+$side = $view->sidebar(
+	array(
+		'logo'     => '<span class="tutor-brand-logo" aria-label="Site"></span>',
+		'home_url' => 'https://example.test/',
+		'main'     => $add( $m['main'], 'courses' ),
+		'account'  => $add( $m['account'], 'courses' ),
+	) + $lab
+);
+tq_check( 'Tutor sidebar classes kept', 3, substr_count( $side, 'tutor-dashboard-sidebar' ) );
+tq_check( 'nav has a name', true, false !== strpos( $side, 'role="navigation" aria-label="Learner menu"' ) );
+tq_check( 'one current item with aria-current', 1, substr_count( $side, 'aria-current="page"' ) );
+tq_check( 'Courses is the current one', 1, preg_match( '#<a href="https://example.test/dashboard/courses/" class="active" aria-current="page">#', $side ) );
+tq_check( 'three soon items', 3, substr_count( $side, 'aria-disabled="true"' ) );
+preg_match_all( '#<li class="[^"]*tq-nav-soon-item">(.*?)</li>#', $side, $soon );
+$soon_links = 0;
+foreach ( $soon[1] as $li ) {
+	$soon_links += substr_count( $li, '<a' ) + substr_count( $li, 'href=' ) + substr_count( $li, 'tabindex' );
+}
+tq_check( 'soon items: no link, no href, no tabindex', 0, $soon_links );
+tq_check( 'soon read as "My badges, Soon"', true, false !== strpos( $side, 'My badges</span><span class="tq-nav-soon__tag"><span class="tq-dash-sr">, </span>Soon' ) );
+tq_check( 'account list is its own list after the main one', true, strpos( $side, '<ul class="tq-nav-account"' ) > strpos( $side, 'Explore Courses' ) );
+tq_check( 'Explore opens a new tab and says so', true, false !== strpos( $side, 'target="_blank" rel="noopener"' ) && false !== strpos( $side, '(opens in a new tab)' ) );
+tq_check( 'Log out keeps &amp;_wpnonce and data-no-instant', 1, preg_match( '#href="[^"]*&amp;_wpnonce=abc123"[^>]*data-no-instant#', $side ) );
+tq_check( 'logo kept', true, false !== strpos( $side, 'class="tutor-dashboard-sidebar-logo"' ) );
+$nologo = $view->sidebar( array( 'logo' => null, 'home_url' => '', 'main' => array(), 'account' => array() ) + $lab );
+tq_check( 'no logo block when Tutor shows the site header', false, strpos( $nologo, 'sidebar-logo' ) );
+$order = array();
+preg_match_all( '#<span(?: class="tq-nav-soon__name")?>([^<]+)</span>#', $side, $order );
+tq_check( 'rendered order', 'Home,Courses,Tool Vault,My badges,Messages,Live Classes,Calendar,Discussions,Explore Courses,Profile,Settings,Log out', implode( ',', $order[1] ) );
+
+$phone = $view->phone(
+	array(
+		'bar'      => $add( $ph['bar'], '' ),
+		'more'     => $add( $ph['more'], '' ),
+		'account'  => $add( $m['account'], '' ),
+		'back_url' => 'https://example.test/',
+		'more_svg' => '',
+		'back_svg' => '',
+	) + $lab
+);
+tq_check( 'phone: Tutor classes and popover attributes kept', true, false !== strpos( $phone, 'class="tutor-dashboard-nav-mobile tq-phone"' ) && false !== strpos( $phone, 'x-data="tutorPopover(' ) && false !== strpos( $phone, 'role="menu"' ) );
+tq_check( 'phone: 3 bar links + More button', array( 3, 1 ), array( substr_count( strstr( $phone, '<li x-data', true ), '<a ' ), substr_count( $phone, '<button' ) ) );
+tq_check( 'phone: More has the separator, account items, Back to Site last', 1, preg_match( '#role="separator"></li>.*Profile.*Settings.*Log out.*Back to Site</span></a></li></ul></div></li></ul></div>$#s', $phone ) );
+tq_check( 'phone: soon rows are menuitems with aria-disabled, no href', 3, preg_match_all( '#<span role="menuitem" aria-disabled="true" class="tq-nav-soon">#', $phone ) );
+tq_check( 'phone: Home current', 1, substr_count( $phone, 'aria-current="page"' ) );
+
+$top = $view->header( array( 'title' => 'My <learning>', 'name' => 'Alex', 'initials' => 'AR', 'home' => true ) );
+tq_check( 'top bar escapes and holds title, name, disc', '<div class="tq-topbar tq-topbar--home"><div class="tq-topbar__inner"><p class="tq-topbar__title">My &lt;learning&gt;</p><div class="tq-topbar__user"><span class="tq-topbar__name">Alex</span><span class="tq-topbar__disc" aria-hidden="true">AR</span></div></div></div>', $top );
+tq_check( 'top bar has no bell, avatar image or switch', 0, preg_match( '/bell|notification|<img|avatar|switch/i', $top ) );
+tq_check( 'top bar elsewhere has no home modifier', false, strpos( $view->header( array( 'title' => 'Courses', 'name' => '', 'initials' => '' ) ), 'tq-topbar--home' ) );
+tq_check( 'line icon uses currentColor and is hidden from readers', 1, preg_match( '#^<svg class="tq-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*aria-hidden="true"#', DashboardChrome::icon( 'badge' ) ) );
+tq_check( 'unknown icon is empty', '', DashboardChrome::icon( 'nope' ) );
+
+echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
+exit( $failures ? 1 : 0 );

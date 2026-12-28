@@ -436,6 +436,173 @@ final class TutorAdapter {
 	}
 
 	/**
+	 * 0.8.2: Tutor's learner menu items as Tutor's sidebar prints them (tutor_dashboard_nav_ui_items(),
+	 * permissions applied), each with its address resolved the way sidebar.php does it: the item's
+	 * own 'url', else get_tutor_dashboard_page_permalink( key ), then Tutor's filter
+	 * tutor_dashboard_menu_link.
+	 *
+	 * @return array key => array( 'title', 'url', 'icon', 'active_icon' ).
+	 */
+	public function dashboard_nav_items() {
+		if ( ! $this->is_available() ) {
+			return array();
+		}
+		try {
+			$items = tutor_utils()->tutor_dashboard_nav_ui_items();
+		} catch ( \Throwable $e ) {
+			$this->log( 'tutor_dashboard_nav_ui_items failed: ' . $e->getMessage() );
+			return array();
+		}
+		$out = array();
+		foreach ( (array) $items as $key => $item ) {
+			$key   = (string) $key;
+			$title = is_array( $item ) ? (string) ( $item['title'] ?? '' ) : (string) $item;
+			try {
+				$url = is_array( $item ) && isset( $item['url'] ) ? (string) $item['url'] : (string) tutor_utils()->get_tutor_dashboard_page_permalink( $key );
+			} catch ( \Throwable $e ) {
+				$url = '';
+			}
+			$url         = (string) apply_filters( 'tutor_dashboard_menu_link', $url, $title ); // Tutor's own filter, as in its sidebar.
+			$icon        = is_array( $item ) ? (string) ( $item['icon'] ?? '' ) : '';
+			$out[ $key ] = array(
+				'title'       => $title,
+				'url'         => $url,
+				'icon'        => $icon,
+				'active_icon' => is_array( $item ) && isset( $item['active_icon'] ) ? (string) $item['active_icon'] : $icon,
+			);
+		}
+		return $out;
+	}
+
+	/**
+	 * 0.8.2: Tutor's dashboard page query var ('' on the dashboard home).
+	 *
+	 * @return string
+	 */
+	public function dashboard_slug() {
+		global $wp_query;
+		$slug = ( $wp_query && isset( $wp_query->query_vars['tutor_dashboard_page'] ) ) ? (string) $wp_query->query_vars['tutor_dashboard_page'] : '';
+		return 'index' === $slug ? '' : $slug;
+	}
+
+	/**
+	 * 0.8.2: the page title Tutor's dashboard.php computes (its screen-reader heading):
+	 * TUTOR\Dashboard::get_page_meta_data() over 'index' plus the menu items; for a page that is
+	 * not in the menu, its name from the address ('my-quiz-attempts' = 'My quiz attempts').
+	 *
+	 * @return string
+	 */
+	public function dashboard_page_title() {
+		if ( ! $this->is_available() ) {
+			return '';
+		}
+		global $wp_query;
+		$slug = $this->dashboard_slug();
+		$sub  = ( $wp_query && isset( $wp_query->query_vars['tutor_dashboard_sub_page'] ) ) ? (string) $wp_query->query_vars['tutor_dashboard_sub_page'] : '';
+		try {
+			$pages = array_merge( array( 'index' => array( 'title' => __( 'Dashboard', 'tangnest-thinking-quest' ) ) ), (array) tutor_utils()->tutor_dashboard_nav_ui_items() );
+			if ( class_exists( '\TUTOR\Dashboard' ) && method_exists( '\TUTOR\Dashboard', 'get_page_meta_data' ) ) {
+				$meta  = \TUTOR\Dashboard::get_page_meta_data( '' !== $slug ? $slug : 'index', $sub, $pages );
+				$title = isset( $meta['page_data']['title'] ) ? (string) $meta['page_data']['title'] : '';
+			} else {
+				$key   = '' !== $slug ? $slug : 'index';
+				$title = isset( $pages[ $key ]['title'] ) ? (string) $pages[ $key ]['title'] : '';
+			}
+		} catch ( \Throwable $e ) {
+			$this->log( 'page title failed: ' . $e->getMessage() );
+			return '';
+		}
+		$title = trim( wp_strip_all_tags( $title ) );
+		if ( '' === $title && '' !== $slug ) {
+			// A page Tutor does not list in its menu: its name from the address, as Tutor's own
+			// sub-page titles (Dashboard::get_page_meta_data()).
+			$title = ucfirst( trim( str_replace( array( '-', '_', '/' ), ' ', $slug ) ) );
+		}
+		return $title;
+	}
+
+	/**
+	 * 0.8.2: Tutor's account page address (Profile, Settings), as its avatar menu used.
+	 *
+	 * @param string $page 'profile' or 'settings'.
+	 * @return string
+	 */
+	public function account_url( $page ) {
+		if ( ! $this->is_available() || ! class_exists( '\TUTOR\Dashboard' ) || ! method_exists( '\TUTOR\Dashboard', 'get_account_page_url' ) ) {
+			return '';
+		}
+		try {
+			return (string) \TUTOR\Dashboard::get_account_page_url( (string) $page );
+		} catch ( \Throwable $e ) {
+			$this->log( 'get_account_page_url failed: ' . $e->getMessage() );
+			return '';
+		}
+	}
+
+	/**
+	 * 0.8.2: log out, back to Tutor's dashboard, exactly as Tutor's avatar menu
+	 * (wp_logout_url() carries WordPress's own log-out nonce).
+	 *
+	 * @return string
+	 */
+	public function logout_url() {
+		$back = $this->dashboard_url();
+		return (string) wp_logout_url( '' !== $back ? $back : home_url( '/' ) );
+	}
+
+	/**
+	 * 0.8.2: Tutor prints its sidebar logo only when the site header is not shown on the dashboard
+	 * (Tutor option show_dashboard_site_header).
+	 *
+	 * @return bool
+	 */
+	public function shows_dashboard_site_header() {
+		if ( ! $this->is_available() || ! function_exists( 'get_tutor_option' ) ) {
+			return false;
+		}
+		try {
+			return (bool) get_tutor_option( 'show_dashboard_site_header' );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * 0.8.2: the output of one Tutor template as a string (e.g. 'shared.brand-logo').
+	 *
+	 * @param string $name Template name with dots.
+	 * @return string
+	 */
+	public function template_html( $name ) {
+		ob_start();
+		$this->load_template( $name );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * 0.8.2: one of Tutor's icons (Tutor\Components\SvgIcon), '' when unavailable.
+	 *
+	 * @param string $name Tutor icon name.
+	 * @param int    $size Pixels.
+	 * @return string
+	 */
+	public function svg_icon( $name, $size ) {
+		if ( '' === (string) $name || ! $this->is_available() || ! class_exists( '\Tutor\Components\SvgIcon' ) ) {
+			return '';
+		}
+		try {
+			ob_start();
+			\Tutor\Components\SvgIcon::make()->name( (string) $name )->size( (int) $size )->render();
+			return (string) ob_get_clean();
+		} catch ( \Throwable $e ) {
+			if ( ob_get_level() > 0 ) {
+				ob_end_clean();
+			}
+			return '';
+		}
+	}
+
+	/**
 	 * Course ids with a completed enrolment, in Tutor's order (newest enrolment first).
 	 *
 	 * @param int $user_id User id.

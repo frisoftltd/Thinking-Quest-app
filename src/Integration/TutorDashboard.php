@@ -12,6 +12,12 @@
  * - body_class, wp_enqueue_scripts: the Home styles and script, on the dashboard home only.
  *   0.8.1: for a learner who gets Home, every Tutor dashboard page gets the body class
  *   tq-dash-learner and the same stylesheet (menu rules only); tq-dash-home stays Home-only.
+ * - 0.8.2, same filter tutor_get_template_path, same learner (on_learner()): Tutor's
+ *   dashboard/components/header.php, sidebar.php and sidebar-nav-mobile.php are replaced by
+ *   ours (templates/tutor/dashboard/components/): a slim top bar without the bell, the avatar
+ *   menu or the mode switch, and the menu in the pilot's order (Domain\MenuRules). Tutor's
+ *   account pages (Profile, Settings ...) and isolated pages use other templates and keep
+ *   Tutor's look. Tutor's profile completion card is no longer printed on Home.
  *
  * With the setting off every filter returns its input unchanged (exactly 0.7.1).
  *
@@ -21,6 +27,8 @@
 namespace Tangnest\ThinkingQuest\Integration;
 
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
+use Tangnest\ThinkingQuest\Domain\MenuRules;
+use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeView;
 use Tangnest\ThinkingQuest\Rest\RestController;
@@ -33,6 +41,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class TutorDashboard {
 
 	const TEMPLATE = 'templates/tutor/dashboard/student/dashboard.php';
+
+	/** 0.8.2: Tutor template name => our file, for a learner who gets Home on any dashboard page. */
+	const CHROME = array(
+		'dashboard/components/header'             => 'templates/tutor/dashboard/components/header.php',
+		'dashboard/components/sidebar'            => 'templates/tutor/dashboard/components/sidebar.php',
+		'dashboard/components/sidebar-nav-mobile' => 'templates/tutor/dashboard/components/sidebar-nav-mobile.php',
+	);
 	const HANDLE   = 'tq-dashboard';
 	const CSS      = 'assets/src/styles/dashboard.css';
 	const JS       = 'assets/src/learner/dashboard.js';
@@ -49,6 +64,9 @@ final class TutorDashboard {
 	/** @var bool|null A learner who gets Home is on any Tutor dashboard page (0.8.1). */
 	private $on_learner = null;
 
+	/** @var array|null 0.8.2: menu entries of this request. */
+	private $menu = null;
+
 	public function __construct( TutorAdapter $adapter, HomeService $home ) {
 		$this->adapter = $adapter;
 		$this->home    = $home;
@@ -62,6 +80,9 @@ final class TutorDashboard {
 		add_filter( 'body_class', array( $this, 'body_class' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue' ), 20 );
 		add_action( 'tangnest_quest_dashboard_home', array( $this, 'render' ) );
+		add_action( 'tangnest_quest_dashboard_header', array( $this, 'render_header' ) );
+		add_action( 'tangnest_quest_dashboard_sidebar', array( $this, 'render_sidebar' ) );
+		add_action( 'tangnest_quest_dashboard_nav_mobile', array( $this, 'render_nav_mobile' ) );
 	}
 
 	/**
@@ -83,6 +104,13 @@ final class TutorDashboard {
 			return $location;
 		}
 		$name = str_replace( '\\', '/', (string) $template );
+		if ( isset( self::CHROME[ $name ] ) ) {
+			if ( ! $this->on_learner() ) {
+				return $location;
+			}
+			$file = TQ_PLUGIN_DIR . self::CHROME[ $name ];
+			return is_readable( $file ) ? $file : $location;
+		}
 		if ( 'dashboard/student/dashboard' !== $name ) {
 			return $location;
 		}
@@ -226,9 +254,148 @@ final class TutorDashboard {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
 		echo $this->markup( isset( $_GET['tq_course'] ) ? absint( wp_unslash( $_GET['tq_course'] ) ) : 0, isset( $_GET['tq_chapter'] ) ? absint( wp_unslash( $_GET['tq_chapter'] ) ) : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped,WordPress.Security.NonceVerification.Recommended -- escaped in HomeView; a course id is checked against enrolment.
-		// 0.8.1: Tutor's profile card (Settings > Advanced > Options > Profile Completion) below Home.
-		$this->adapter->load_template( 'dashboard.components.profile-completion' );
+		// 0.8.2: Tutor's profile completion card is not printed for Home learners.
 		do_action( 'tutor_after_continue_learning_section' );
+	}
+
+	/**
+	 * 0.8.2: the slim top bar ("My learning" on Home, Tutor's page title elsewhere).
+	 */
+	public function render_header() {
+		if ( ! $this->on_learner() ) {
+			return;
+		}
+		$user_id = (int) get_current_user_id();
+		$user    = get_userdata( $user_id );
+		$view    = new DashboardChrome();
+		echo $view->header( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome.
+			array(
+				'home'     => $this->on_home(),
+				'title'    => $this->on_home() ? __( 'My learning', 'tangnest-thinking-quest' ) : $this->adapter->dashboard_page_title(),
+				'name'     => self::first_name( $user_id ),
+				'initials' => MenuRules::initials(
+					(string) get_user_meta( $user_id, 'first_name', true ),
+					(string) get_user_meta( $user_id, 'last_name', true ),
+					$user ? (string) $user->display_name : ''
+				),
+			)
+		);
+	}
+
+	/**
+	 * 0.8.2: the left menu.
+	 */
+	public function render_sidebar() {
+		if ( ! $this->on_learner() ) {
+			return;
+		}
+		$menu = $this->menu();
+		$view = new DashboardChrome();
+		echo $view->sidebar( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome; the logo is Tutor's own template output.
+			array(
+				'logo'        => $this->adapter->shows_dashboard_site_header() ? null : $this->adapter->template_html( 'shared.brand-logo' ),
+				'home_url'    => home_url( '/' ),
+				'main'        => $this->with_icons( $menu['main'], $this->kids_size( 24, 20 ) ),
+				'account'     => $this->with_icons( $menu['account'], $this->kids_size( 24, 20 ) ),
+			) + $this->labels()
+		);
+	}
+
+	/**
+	 * 0.8.2: the phone bar and its More list.
+	 */
+	public function render_nav_mobile() {
+		if ( ! $this->on_learner() ) {
+			return;
+		}
+		$menu  = $this->menu();
+		$phone = MenuRules::phone( $menu['main'] );
+		$small = $this->kids_size( 20, 16 );
+		$view  = new DashboardChrome();
+		echo $view->phone( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome.
+			array(
+				'bar'      => $this->with_icons( $phone['bar'], 20 ),
+				'more'     => $this->with_icons( $phone['more'], $small ),
+				'account'  => $this->with_icons( $menu['account'], $small ),
+				'back_url' => home_url( '/' ),
+				'more_svg' => $this->adapter->svg_icon( 'ellipses', 20 ),
+				'back_svg' => $this->adapter->svg_icon( 'back-2', $small ),
+			) + $this->labels()
+		);
+	}
+
+	/**
+	 * 0.8.2: the menu entries for this request (Tutor's items, read once per request).
+	 *
+	 * @return array
+	 */
+	private function menu() {
+		if ( null === $this->menu ) {
+			$this->menu = MenuRules::menu(
+				$this->adapter->dashboard_nav_items(),
+				array(
+					'explore'  => $this->adapter->course_archive_url(),
+					'profile'  => $this->adapter->account_url( 'profile' ),
+					'settings' => $this->adapter->account_url( 'settings' ),
+					'logout'   => $this->adapter->logout_url(),
+				),
+				array(
+					'badges'   => __( 'My badges', 'tangnest-thinking-quest' ),
+					'messages' => __( 'Messages', 'tangnest-thinking-quest' ),
+					'live'     => __( 'Live Classes', 'tangnest-thinking-quest' ),
+					'explore'  => __( 'Explore Courses', 'tangnest-thinking-quest' ),
+					'profile'  => __( 'Profile', 'tangnest-thinking-quest' ),
+					'settings' => __( 'Settings', 'tangnest-thinking-quest' ),
+					'logout'   => __( 'Log out', 'tangnest-thinking-quest' ),
+				)
+			);
+		}
+		return $this->menu;
+	}
+
+	/**
+	 * @return array Labels for DashboardChrome.
+	 */
+	private function labels() {
+		return array(
+			'nav'         => __( 'Learner menu', 'tangnest-thinking-quest' ),
+			'account_nav' => __( 'Account', 'tangnest-thinking-quest' ),
+			'soon'        => __( 'Soon', 'tangnest-thinking-quest' ),
+			'newtab'      => __( '(opens in a new tab)', 'tangnest-thinking-quest' ),
+			'more_label'  => __( 'More', 'tangnest-thinking-quest' ),
+			'back'        => __( 'Back to Site', 'tangnest-thinking-quest' ),
+		);
+	}
+
+	/**
+	 * Adds 'current' and the icon HTML to each entry.
+	 *
+	 * @param array $entries Entries.
+	 * @param int   $size    Icon size.
+	 * @return array
+	 */
+	private function with_icons( array $entries, $size ) {
+		$slug = $this->adapter->dashboard_slug();
+		$kids = $this->adapter->is_kids_mode();
+		foreach ( $entries as $i => $e ) {
+			$cur                      = MenuRules::is_current( $e, $slug );
+			$entries[ $i ]['current'] = $cur;
+			if ( 'tutor' === $e['kind'] ) {
+				$entries[ $i ]['svg'] = $this->adapter->svg_icon( ( $cur && ! $kids ) ? $e['active_icon'] : $e['icon'], $size );
+			} else {
+				$entries[ $i ]['svg'] = DashboardChrome::icon( $e['icon'], $size );
+			}
+		}
+		return $entries;
+	}
+
+	/**
+	 * @param int $kids  Size in Kids mode.
+	 * @param int $other Size otherwise.
+	 * @return int
+	 */
+	private function kids_size( $kids, $other ) {
+		return $this->adapter->is_kids_mode() ? $kids : $other;
 	}
 
 	/**

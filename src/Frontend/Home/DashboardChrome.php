@@ -1,0 +1,188 @@
+<?php
+/**
+ * 0.8.2: the Home learner's slim top bar, left menu and phone bar inside Tutor's dashboard.
+ *
+ * Printed in place of Tutor's dashboard/components/header.php, sidebar.php and
+ * sidebar-nav-mobile.php (Integration\TutorDashboard, filter tutor_get_template_path), only
+ * for a learner who gets Home. Everyone else keeps Tutor's templates.
+ *
+ * The markup keeps Tutor's class names (.tutor-dashboard-sidebar, -sidebar-nav, -nav-mobile ...)
+ * so Tutor's layout and the 0.8.1 navy styles still apply. Entries come from
+ * Domain\MenuRules; "soon" entries are not links and are not in the Tab order. Every value is
+ * escaped here. Icons: Tutor's own for Tutor's items (rendered by the caller), our line icons
+ * (24 x 24, stroke, currentColor) for the new ones.
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Frontend\Home;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class DashboardChrome {
+
+	/** Original line drawings. */
+	const ICONS = array(
+		'badge'   => 'M12 3a6 6 0 1 0 0 12 6 6 0 1 0 0-12 M8.6 13.8L7 21l5-2.8 5 2.8-1.6-7.2',
+		'message' => 'M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5',
+		'video'   => 'M3 7h12v10H3z M15 10.5l6-3.5v10l-6-3.5',
+		'user'    => 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M4.5 20c1.4-3.8 4.2-5.6 7.5-5.6s6.1 1.8 7.5 5.6',
+		'gear'    => 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6 M12 2.5v3 M12 18.5v3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M2.5 12h3 M18.5 12h3 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1',
+		'logout'  => 'M10 4H5v16h5 M14 8l4 4-4 4 M18 12H9',
+		'explore' => 'M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18 M15.5 8.5l-2 5-5 2 2-5z',
+	);
+
+	/**
+	 * A line icon.
+	 *
+	 * @param string $name Icon name.
+	 * @param int    $size Pixels.
+	 * @return string
+	 */
+	public static function icon( $name, $size = 24 ) {
+		if ( ! isset( self::ICONS[ $name ] ) ) {
+			return '';
+		}
+		$size = (int) $size;
+		return '<svg class="tq-nav-icon" width="' . $size . '" height="' . $size . '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' . esc_attr( self::ICONS[ $name ] ) . '"/></svg>';
+	}
+
+	/**
+	 * The slim top bar: page title, first name, initials disc.
+	 *
+	 * @param array $d 'title', 'name', 'initials', 'home' (bool).
+	 * @return string
+	 */
+	public function header( array $d ) {
+		$title    = isset( $d['title'] ) ? (string) $d['title'] : '';
+		$name     = isset( $d['name'] ) ? (string) $d['name'] : '';
+		$initials = isset( $d['initials'] ) ? (string) $d['initials'] : '';
+		$h        = '<div class="tq-topbar' . ( ! empty( $d['home'] ) ? ' tq-topbar--home' : '' ) . '"><div class="tq-topbar__inner">';
+		$h       .= '<p class="tq-topbar__title">' . esc_html( $title ) . '</p>';
+		if ( '' !== $name || '' !== $initials ) {
+			$h .= '<div class="tq-topbar__user">';
+			if ( '' !== $name ) {
+				$h .= '<span class="tq-topbar__name">' . esc_html( $name ) . '</span>';
+			}
+			if ( '' !== $initials ) {
+				$h .= '<span class="tq-topbar__disc" aria-hidden="true">' . esc_html( $initials ) . '</span>';
+			}
+			$h .= '</div>';
+		}
+		return $h . '</div></div>';
+	}
+
+	/**
+	 * The left menu.
+	 *
+	 * @param array $d 'logo' (HTML from Tutor's brand-logo template, or null = no logo block),
+	 *                 'home_url', 'main' / 'account' (entries with 'svg' and 'current'), labels
+	 *                 'nav', 'account_nav', 'soon', 'newtab'.
+	 * @return string
+	 */
+	public function sidebar( array $d ) {
+		$h = '<div class="tutor-dashboard-sidebar tq-side">';
+		if ( isset( $d['logo'] ) && null !== $d['logo'] ) {
+			$h .= '<a href="' . esc_url( (string) $d['home_url'] ) . '" class="tutor-dashboard-sidebar-logo">' . $d['logo'] . '</a>'; // Tutor's own template output.
+		}
+		$h .= '<div class="tutor-dashboard-sidebar-nav" role="navigation" aria-label="' . esc_attr( (string) $d['nav'] ) . '">';
+		$h .= '<ul>';
+		foreach ( (array) $d['main'] as $e ) {
+			$h .= $this->side_item( $e, $d );
+		}
+		$h .= '</ul>';
+		if ( ! empty( $d['account'] ) ) {
+			$h .= '<ul class="tq-nav-account" aria-label="' . esc_attr( (string) $d['account_nav'] ) . '">';
+			foreach ( (array) $d['account'] as $e ) {
+				$h .= $this->side_item( $e, $d );
+			}
+			$h .= '</ul>';
+		}
+		return $h . '</div></div>';
+	}
+
+	/**
+	 * The phone bar and its "More" list (Tutor's Alpine popover attributes kept).
+	 *
+	 * @param array $d 'bar', 'more', 'account' (entries), labels 'nav', 'more_label', 'soon',
+	 *                 'newtab', 'back', 'back_url', 'more_svg', 'back_svg'.
+	 * @return string
+	 */
+	public function phone( array $d ) {
+		$h = '<div class="tutor-dashboard-nav-mobile tq-phone" role="navigation" aria-label="' . esc_attr( (string) $d['nav'] ) . '"><ul class="tutor-dashboard-nav-mobile-list">';
+		foreach ( (array) $d['bar'] as $e ) {
+			$cur = ! empty( $e['current'] );
+			$h  .= '<li><a class="' . ( $cur ? 'active' : '' ) . '" href="' . esc_url( (string) $e['url'] ) . '"' . ( $cur ? ' aria-current="page"' : '' ) . '>'
+				. '<span class="tutor-dashboard-nav-mobile-icon">' . $e['svg'] . '</span>'
+				. '<span class="tutor-tiny tutor-dashboard-nav-mobile-text">' . esc_html( (string) $e['title'] ) . '</span></a></li>';
+		}
+		$h .= '<li x-data="tutorPopover({ placement: \'top-end\', offset: 16 })">'
+			. '<button type="button" x-ref="trigger" @click="toggle()" :aria-expanded="open ? \'true\' : \'false\'" aria-expanded="false" aria-haspopup="true">'
+			. '<span class="tutor-dashboard-nav-mobile-icon">' . ( isset( $d['more_svg'] ) ? $d['more_svg'] : '' ) . '</span>'
+			. '<span class="tutor-tiny tutor-dashboard-nav-mobile-text">' . esc_html( (string) $d['more_label'] ) . '</span></button>'
+			. '<div x-ref="content" x-show="open" x-cloak @click.outside="handleClickOutside()" class="tutor-popover tutor-dashboard-nav-mobile-more-popover" role="menu" aria-label="' . esc_attr( (string) $d['more_label'] ) . '" x-transition.origin.bottom.right><ul>';
+		foreach ( (array) $d['more'] as $e ) {
+			$h .= $this->more_item( $e, $d );
+		}
+		if ( ! empty( $d['account'] ) ) {
+			$h .= '<li class="tq-nav-divider" role="separator"></li>';
+			foreach ( (array) $d['account'] as $e ) {
+				$h .= $this->more_item( $e, $d );
+			}
+		}
+		$h .= '<li class="tutor-dashboard-nav-mobile-more-back" role="none"><a role="menuitem" href="' . esc_url( (string) $d['back_url'] ) . '" @click="open = false">'
+			. ( isset( $d['back_svg'] ) ? $d['back_svg'] : '' ) . '<span class="tutor-tiny">' . esc_html( (string) $d['back'] ) . '</span></a></li>';
+		return $h . '</ul></div></li></ul></div>';
+	}
+
+	/**
+	 * @param array $e Entry.
+	 * @param array $d Labels.
+	 * @return string
+	 */
+	private function side_item( array $e, array $d ) {
+		$key = sanitize_html_class( (string) $e['key'] );
+		if ( 'soon' === $e['kind'] ) {
+			return '<li class="tutor-dashboard-menu-' . $key . ' tq-nav-soon-item"><span class="tq-nav-soon" aria-disabled="true">' . $e['svg']
+				. '<span class="tq-nav-soon__name">' . esc_html( (string) $e['title'] ) . '</span>'
+				. '<span class="tq-nav-soon__tag"><span class="tq-dash-sr">, </span>' . esc_html( (string) $d['soon'] ) . '</span></span></li>';
+		}
+		$cur   = ! empty( $e['current'] );
+		$attrs = ' href="' . esc_url( (string) $e['url'] ) . '" class="' . ( $cur ? 'active' : '' ) . '"' . ( $cur ? ' aria-current="page"' : '' );
+		$after = '';
+		if ( 'external' === $e['kind'] ) {
+			$attrs .= ' target="_blank" rel="noopener"';
+			$after  = '<span class="tq-dash-sr"> ' . esc_html( (string) $d['newtab'] ) . '</span>';
+		}
+		if ( 'logout' === $e['key'] ) {
+			$attrs .= ' data-no-instant';
+		}
+		return '<li class="tutor-dashboard-menu-' . $key . '"><a' . $attrs . '>' . $e['svg'] . '<span>' . esc_html( (string) $e['title'] ) . '</span>' . $after . '</a></li>';
+	}
+
+	/**
+	 * @param array $e Entry.
+	 * @param array $d Labels.
+	 * @return string
+	 */
+	private function more_item( array $e, array $d ) {
+		if ( 'soon' === $e['kind'] ) {
+			return '<li role="none" class="tq-nav-soon-item"><span role="menuitem" aria-disabled="true" class="tq-nav-soon">' . $e['svg']
+				. '<span class="tutor-tiny tq-nav-soon__name">' . esc_html( (string) $e['title'] ) . '</span>'
+				. '<span class="tq-nav-soon__tag"><span class="tq-dash-sr">, </span>' . esc_html( (string) $d['soon'] ) . '</span></span></li>';
+		}
+		$cur   = ! empty( $e['current'] );
+		$attrs = ' role="menuitem" class="' . ( $cur ? 'active' : '' ) . '" href="' . esc_url( (string) $e['url'] ) . '"' . ( $cur ? ' aria-current="page"' : '' ) . ' @click="open = false"';
+		$after = '';
+		if ( 'external' === $e['kind'] ) {
+			$attrs .= ' target="_blank" rel="noopener"';
+			$after  = '<span class="tq-dash-sr"> ' . esc_html( (string) $d['newtab'] ) . '</span>';
+		}
+		if ( 'logout' === $e['key'] ) {
+			$attrs .= ' data-no-instant';
+		}
+		return '<li role="none"><a' . $attrs . '>' . $e['svg'] . '<span class="tutor-tiny">' . esc_html( (string) $e['title'] ) . '</span>' . $after . '</a></li>';
+	}
+}
