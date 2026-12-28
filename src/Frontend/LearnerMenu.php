@@ -16,6 +16,7 @@
 namespace Tangnest\ThinkingQuest\Frontend;
 
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -116,6 +117,10 @@ final class LearnerMenu {
 	 * }
 	 */
 	public function render( $m ) {
+		if ( ! empty( $m['chrome'] ) && is_array( $m['chrome'] ) ) {
+			$this->render_shell( $m );
+			return;
+		}
 		$nav_id = 'tq-nav-' . $m['id'];
 		$groups = self::groups();
 		$soon   = __( 'Opening soon', 'tangnest-thinking-quest' );
@@ -172,6 +177,43 @@ final class LearnerMenu {
 	}
 
 	/**
+	 * 0.8.3: the lesson page of a learner who gets Home: the dashboard's navy menu (1024px and
+	 * wider) and its phone bar (narrower), from TutorDashboard::lesson_menu(). workspace.js moves
+	 * this block to <body>, as it does with the 0.7.1 menu; lesson-shell.css draws it.
+	 *
+	 * @param array $m render() data with 'chrome' = TutorDashboard::lesson_menu().
+	 */
+	private function render_shell( $m ) {
+		$c    = $m['chrome'];
+		$view = new DashboardChrome();
+		$base = array( 'lesson' => true, 'id' => (string) $m['id'] ) + ( isset( $c['labels'] ) ? (array) $c['labels'] : array() );
+		// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome; the logo is Tutor's own template output.
+		echo '<div class="tq-chapter tq-shell tq-shell--ls" data-tq-shell>';
+		echo '<div class="tq-ls tq-ls--side' . ( ! empty( $c['dark_logo'] ) ? ' tq-ls--logo' : '' ) . '">';
+		echo $view->sidebar(
+			$base + array(
+				'logo'     => isset( $c['logo'] ) ? $c['logo'] : null,
+				'home_url' => (string) $c['home_url'],
+				'main'     => (array) $c['main'],
+				'account'  => (array) $c['account'],
+			)
+		);
+		echo '</div><div class="tq-ls tq-ls--phone">';
+		echo $view->phone(
+			$base + array(
+				'bar'      => (array) $c['bar'],
+				'more'     => (array) $c['more'],
+				'account'  => (array) $c['more_acc'],
+				'back_url' => (string) $c['back_url'],
+				'more_svg' => (string) $c['more_svg'],
+				'back_svg' => (string) $c['back_svg'],
+			)
+		);
+		echo '</div></div>';
+		// phpcs:enable WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/**
 	 * The white top bar: menu button (960px or less), the learner's name, the chapter selector
 	 * and, for staff who may review, the Learner / Teacher switch. workspace.js copies it to the
 	 * top of every screen.
@@ -190,6 +232,10 @@ final class LearnerMenu {
 		$nav_id    = 'tq-nav-' . $t['id'];
 		$select_id = 'tq-chapter-pick-' . $t['id'];
 		$dash      = isset( $t['dash'] ) ? (string) $t['dash'] : '';
+		if ( ! empty( $t['shell'] ) && is_array( $t['shell'] ) ) {
+			$this->topbar_shell( $t, $select_id );
+			return;
+		}
 		// With no dashboard address the output is byte for byte the 0.7.1 top bar.
 		?>
 		<header class="tq-tb<?php echo '' !== $dash ? ' tq-tb--dash' : ''; ?>" data-tq-topbar>
@@ -226,6 +272,58 @@ final class LearnerMenu {
 						<a href="#tq-teacher" data-tq-switch="teacher"><?php esc_html_e( 'Teacher', 'tangnest-thinking-quest' ); ?></a>
 					</nav>
 				<?php endif; ?>
+			</div>
+		</header>
+		<?php
+	}
+
+	/**
+	 * 0.8.3: the slim bar of the lesson page (Home learners): the chapter's name on the left;
+	 * "Course lessons", the chapter selector, the first name and the initials disc on the right.
+	 *
+	 * @param array  $t         topbar() data with 'shell' => array( 'initials' ).
+	 * @param string $select_id Id of the chapter selector.
+	 */
+	private function topbar_shell( $t, $select_id ) {
+		$title    = '';
+		$initials = isset( $t['shell']['initials'] ) ? (string) $t['shell']['initials'] : '';
+		?>
+		<header class="tq-tb tq-tb--shell" data-tq-topbar>
+			<div class="tq-tb__who">
+				<?php
+				foreach ( $t['chapters'] as $chapter ) {
+					if ( (int) $chapter['id'] === (int) $t['current'] ) {
+						$name = '' !== $t['display'] ? $t['display'] : (string) $chapter['title'];
+						/* translators: 1: chapter number, 2: chapter name. */
+						$title = sprintf( __( 'Chapter %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $chapter['position'], $name );
+					}
+				}
+				?>
+				<p class="tq-tb__title"><?php echo esc_html( $title ); ?></p>
+			</div>
+			<div class="tq-tb__tools">
+				<button type="button" class="tq-tb__lessons" data-tq-course-lessons aria-expanded="false"><?php echo self::icon( 'menu', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Course lessons', 'tangnest-thinking-quest' ); ?></span></button>
+				<select class="tq-tb__pick" id="<?php echo esc_attr( $select_id ); ?>" data-tq-chapter-pick aria-label="<?php esc_attr_e( 'Chapter', 'tangnest-thinking-quest' ); ?>">
+					<?php foreach ( $t['chapters'] as $chapter ) : ?>
+						<?php
+						$published = ChapterRepository::is_published( $chapter );
+						$is_this   = (int) $chapter['id'] === (int) $t['current'];
+						$name      = ( $is_this && '' !== $t['display'] ) ? $t['display'] : (string) $chapter['title'];
+						?>
+						<option value="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php selected( $is_this ); ?><?php disabled( ! $published ); ?>>
+							<?php
+							echo esc_html(
+								$published
+									/* translators: 1: chapter number, 2: chapter name. */
+									? sprintf( __( 'Chapter %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $chapter['position'], $name )
+									/* translators: %d: chapter number. */
+									: sprintf( __( 'Chapter %d · Not published yet', 'tangnest-thinking-quest' ), (int) $chapter['position'] )
+							);
+							?>
+						</option>
+					<?php endforeach; ?>
+				</select>
+				<span class="tq-tb__user"><b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b><?php if ( '' !== $initials ) : ?><span class="tq-tb__disc" aria-hidden="true"><?php echo esc_html( $initials ); ?></span><?php endif; ?></span>
 			</div>
 		</header>
 		<?php
@@ -270,6 +368,8 @@ final class LearnerMenu {
 			$out['dashSaving']     = __( 'Saving your work before you leave…', 'tangnest-thinking-quest' );
 			$out['dashFailed']     = __( 'Your latest work is not saved yet, so you stayed here. Your text is still on this page. Check your connection, then try again.', 'tangnest-thinking-quest' );
 			$out['dashRetry']      = __( 'Try again', 'tangnest-thinking-quest' );
+			// 0.8.3: after a failed save the link still works (no learner is kept on the page).
+			$out['dashAnyway']     = __( 'Choose the link again to leave without saving.', 'tangnest-thinking-quest' );
 			/* translators: %s: activity number. */
 			$out['returnActivity'] = __( 'Return to Activity %s', 'tangnest-thinking-quest' );
 			$out['returnProject']  = __( 'Return to my project', 'tangnest-thinking-quest' );

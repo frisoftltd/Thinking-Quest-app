@@ -325,6 +325,77 @@ final class TutorDashboard {
 	}
 
 	/**
+	 * 0.8.3: the same menu for the chapter's lesson page (ChapterShortcode), or null when this
+	 * learner does not get Home. Nothing is current (workspace.js marks Tool Vault while it is
+	 * open); Tool Vault opens this chapter's own #tq-vault.
+	 *
+	 * @return array|null Entries with icons, labels and the logo for LearnerMenu / DashboardChrome.
+	 */
+	public function lesson_menu() {
+		if ( ! $this->enabled() || ! $this->home->shows_home() ) {
+			return null;
+		}
+		$menu = $this->menu();
+		if ( empty( $menu['main'] ) ) {
+			return null;
+		}
+		$size = $this->kids_size( 24, 20 );
+		$main = $this->lesson_entries( $menu['main'] );
+		$user = get_userdata( (int) get_current_user_id() );
+		$uid  = (int) get_current_user_id();
+		$ph   = MenuRules::phone( $main );
+		return array(
+			'logo'      => $this->adapter->shows_dashboard_site_header() ? null : $this->adapter->template_html( 'shared.brand-logo' ),
+			'dark_logo' => $this->adapter->has_dark_brand_logo(),
+			'home_url'  => home_url( '/' ),
+			'main'      => $this->with_lesson_icons( $main, $size ),
+			'account'   => $this->with_lesson_icons( $menu['account'], $size ),
+			'bar'       => $this->with_lesson_icons( $ph['bar'], 20 ),
+			'more'      => $this->with_lesson_icons( $ph['more'], $this->kids_size( 20, 16 ) ),
+			'more_acc'  => $this->with_lesson_icons( $menu['account'], $this->kids_size( 20, 16 ) ),
+			'back_url'  => home_url( '/' ),
+			'more_svg'  => $this->adapter->svg_icon( 'ellipses', 20 ),
+			'back_svg'  => $this->adapter->svg_icon( 'back-2', $this->kids_size( 20, 16 ) ),
+			'initials'  => MenuRules::initials(
+				(string) get_user_meta( $uid, 'first_name', true ),
+				(string) get_user_meta( $uid, 'last_name', true ),
+				$user ? (string) $user->display_name : ''
+			),
+			'labels'    => $this->labels(),
+		);
+	}
+
+	/**
+	 * 0.8.3: Tool Vault points to this page's #tq-vault.
+	 *
+	 * @param array $entries Main entries.
+	 * @return array
+	 */
+	private function lesson_entries( array $entries ) {
+		foreach ( $entries as $i => $e ) {
+			if ( 'tq-tool-vault' === $e['key'] ) {
+				$entries[ $i ]['url'] = '#tq-vault';
+			}
+		}
+		return $entries;
+	}
+
+	/**
+	 * 0.8.3: icons for the lesson page; no entry is current there.
+	 *
+	 * @param array $entries Entries.
+	 * @param int   $size    Icon size.
+	 * @return array
+	 */
+	private function with_lesson_icons( array $entries, $size ) {
+		foreach ( $entries as $i => $e ) {
+			$entries[ $i ]['current'] = false;
+			$entries[ $i ]['svg']     = 'tutor' === $e['kind'] ? $this->adapter->svg_icon( $e['icon'], $size ) : DashboardChrome::icon( $e['icon'], $size );
+		}
+		return $entries;
+	}
+
+	/**
 	 * 0.8.2: the menu entries for this request (Tutor's items, read once per request).
 	 *
 	 * @return array

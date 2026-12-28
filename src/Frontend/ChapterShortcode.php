@@ -67,6 +67,10 @@ final class ChapterShortcode {
 	const WS_JS     = 'assets/src/learner/workspace.js';
 	const WS_CSS    = 'assets/src/styles/workspace.css';
 
+	/** 0.8.3: the dashboard's menu and slim bar on the lesson page (Home learners only). */
+	const LS_HANDLE = 'tq-lesson-shell';
+	const LS_CSS    = 'assets/src/styles/lesson-shell.css';
+
 	/** @var TutorAdapter */
 	private $adapter;
 
@@ -103,7 +107,10 @@ final class ChapterShortcode {
 	/** @var PlaceRepository|null 0.8.0: saved places per activity and stage. */
 	private $places;
 
-	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work, ?HomeService $dash = null, ?PlaceRepository $places = null ) {
+	/** @var callable|null 0.8.3: TutorDashboard::lesson_menu() (the Home learner's menu), or null. */
+	private $lesson_menu;
+
+	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work, ?HomeService $dash = null, ?PlaceRepository $places = null, ?callable $lesson_menu = null ) {
 		$this->adapter    = $adapter;
 		$this->chapters   = $chapters;
 		$this->progress   = $progress;
@@ -112,7 +119,8 @@ final class ChapterShortcode {
 		$this->home       = new ChapterHome();
 		$this->normalizer = new ShortcodeNormalizer( self::TAG );
 		$this->dash       = $dash;
-		$this->places     = $places;
+		$this->places      = $places;
+		$this->lesson_menu = $lesson_menu;
 	}
 
 	public function register() {
@@ -245,6 +253,10 @@ final class ChapterShortcode {
 		// 0.7.0: always loaded; it does nothing until the page says the workspace is on.
 		wp_enqueue_style( self::WS_HANDLE, TQ_PLUGIN_URL . self::WS_CSS, array( self::HANDLE, self::WORK_HANDLE ), TQ_VERSION );
 		wp_enqueue_script( self::WS_HANDLE, TQ_PLUGIN_URL . self::WS_JS, array(), TQ_VERSION, true );
+		// 0.8.3: only for a learner who may get the lesson shell (nothing changes for anyone else).
+		if ( $this->lesson_menu && $this->dash && Settings::home_dashboard() && $this->dash->shows_home() ) {
+			wp_enqueue_style( self::LS_HANDLE, TQ_PLUGIN_URL . self::LS_CSS, array( self::WS_HANDLE ), TQ_VERSION );
+		}
 		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE, self::ACT3_HANDLE, self::WS_HANDLE ), TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
@@ -333,7 +345,12 @@ final class ChapterShortcode {
 		if ( $workspace && '' !== $workspace['dash'] ) {
 			// 0.8.0: a Home learner who opens the lesson itself (no work address) goes to Home at once,
 			// before the page is drawn; replace() adds no history entry, so Back skips the lesson.
-			echo '<script>(function(){var h=window.location.hash;if(document.body){document.body.classList.add("tq-ws-dash");}if(h===""||h==="#"||h==="#tq-home"){document.documentElement.classList.add("tq-dash-leaving");window.location.replace(' . wp_json_encode( $workspace['dash'] ) . ');}}());</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-encoded URL.
+			echo '<script>(function(){var h=window.location.hash;if(document.body){document.body.classList.add(' . ( $workspace['shell'] ? '"tq-ws-shell"' : '"tq-ws-dash"' ) . ');}if(h===""||h==="#"||h==="#tq-home"){document.documentElement.classList.add("tq-dash-leaving");window.location.replace(' . wp_json_encode( $workspace['dash'] ) . ');}}());</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-encoded URL.
+		}
+		if ( $workspace && $workspace['shell'] && ! wp_style_is( self::LS_HANDLE, 'enqueued' ) && ! wp_style_is( self::LS_HANDLE, 'done' ) ) {
+			// 0.8.3: the page was not recognised early enough: print the shell's styles here.
+			$css = str_replace( '../../img/', esc_url_raw( TQ_PLUGIN_URL . 'assets/img/' ), $this->read_asset( self::LS_CSS ) );
+			echo '<style id="tq-lesson-shell-inline-css">' . str_ireplace( '</style', '<\/style', $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
 		}
 		?>
 		<div class="tq-chapter<?php echo $fill ? ' tq-chapter--fill' : ''; ?><?php echo $workspace ? ' tq-chapter--ws' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar, $workspace ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
@@ -411,7 +428,7 @@ final class ChapterShortcode {
 	 * @param array      $items    0.7.1: the learner's own items keyed by item key (none in preview).
 	 * @param array      $versions 0.7.1: activity key => version 3 activity (title) or null.
 	 * @param array      $locks    0.7.1: activity key => ActivityVersion::locked_by().
-	 * @return array{menu: array, home: array, dash: string, js: array}
+	 * @return array{menu: array, home: array, dash: string, shell: bool, js: array}
 	 */
 	private function workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user, $items = array(), $versions = array(), $locks = array() ) {
 		$project_on = Migrator::project_ready() && (bool) ContentRepository::stage_keys( $content );
@@ -442,6 +459,9 @@ final class ChapterShortcode {
 		// 0.8.0: a learner who gets the new Home sees this lesson without the left menu, with
 		// "← Dashboard" and "Course lessons"; the per-item places are sent while the setting is on.
 		$dash   = ( $fill && ! $preview && $record && $this->dash && Settings::home_dashboard() && $this->dash->shows_home() ) ? $this->adapter->dashboard_url() : '';
+		// 0.8.3: the same learner sees the dashboard's menu and slim bar here (teacher preview never).
+		$chrome = ( '' !== $dash && $this->lesson_menu ) ? call_user_func( $this->lesson_menu ) : null;
+		$chrome = is_array( $chrome ) ? $chrome : null;
 		$places = null;
 		if ( ! $preview && $record && $this->places && Settings::home_dashboard() && Migrator::places_ready() ) {
 			$places = (object) $this->places->for_chapter( (int) $chapter['tutor_course_id'], isset( $record['user_id'] ) ? (int) $record['user_id'] : (int) get_current_user_id(), (int) $chapter['id'] );
@@ -456,6 +476,9 @@ final class ChapterShortcode {
 			'switch'   => (bool) ( $teacher && $open ),
 			'dash'     => $dash,
 		);
+		if ( $chrome ) {
+			$home['top']['shell'] = array( 'initials' => isset( $chrome['initials'] ) ? (string) $chrome['initials'] : '' );
+		}
 
 		$js = array(
 			'on'        => true,
@@ -467,6 +490,9 @@ final class ChapterShortcode {
 		// 0.8.0: only while the "New Home dashboard" setting is on; absent, the page is 0.7.1's.
 		if ( '' !== $dash ) {
 			$js['dash'] = array( 'url' => $dash );
+			if ( $chrome ) {
+				$js['dash']['shell'] = true; // 0.8.3
+			}
 		}
 		if ( null !== $places ) {
 			$js['places'] = $places;
@@ -488,10 +514,11 @@ final class ChapterShortcode {
 				'back'    => $this->adapter->course_url( (int) $chapter['tutor_course_id'] ),
 				'lesson'  => (bool) $fill,
 				'dash'    => $dash,
-			),
-			'home' => $home,
-			'dash' => $dash,
-			'js'   => $js,
+			) + ( $chrome ? array( 'chrome' => $chrome ) : array() ),
+			'home'  => $home,
+			'dash'  => $dash,
+			'shell' => (bool) $chrome,
+			'js'    => $js,
 		);
 	}
 

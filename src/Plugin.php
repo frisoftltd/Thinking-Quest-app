@@ -88,7 +88,9 @@ final class Plugin {
 		$home->add_provider( new QuestHomeProvider( $adapter, $chapters, $progress, $items, $content, $places, $access ) );
 		$home->add_provider( new CourseHomeProvider( $adapter ) );
 
-		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work, $home, $places );
+		$dashboard = new TutorDashboard( $adapter, $home ); // 0.8.0
+		// 0.8.3: the lesson page shows the dashboard's menu to a Home learner.
+		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work, $home, $places, array( $dashboard, 'lesson_menu' ) );
 
 		( new CompletionGuard( $adapter, $chapters, $audit ) )->register();
 		$shortcode->register();
@@ -98,7 +100,7 @@ final class Plugin {
 		( new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit, $work ) )->register();
 		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
 		( new PositionController( $chapters, $progress, $access, $work, $places ) )->register(); // 0.7.0, places 0.8.0
-		( new TutorDashboard( $adapter, $home ) )->register(); // 0.8.0
+		$dashboard->register(); // 0.8.0
 		( new HomeController( $adapter, $home ) )->register(); // 0.8.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.

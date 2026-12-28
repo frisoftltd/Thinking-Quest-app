@@ -12,6 +12,12 @@
  * escaped here. Icons: Tutor's own for Tutor's items (rendered by the caller), our line icons
  * (24 x 24, stroke, currentColor) for the new ones.
  *
+ * 0.8.3: with 'lesson' => true the same menu is printed on the chapter's lesson page (styles:
+ * assets/src/styles/lesson-shell.css). Links that leave the page carry data-tq-leave (workspace.js
+ * saves the learner's work first), links inside the chapter (#tq-...) carry data-tq-nav, and the
+ * phone bar's "More" list is a plain button and list (workspace.js) instead of Tutor's popover.
+ * Without 'lesson' the output is the 0.8.2 output, byte for byte.
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -85,7 +91,7 @@ final class DashboardChrome {
 	public function sidebar( array $d ) {
 		$h = '<div class="tutor-dashboard-sidebar tq-side">';
 		if ( isset( $d['logo'] ) && null !== $d['logo'] ) {
-			$h .= '<a href="' . esc_url( (string) $d['home_url'] ) . '" class="tutor-dashboard-sidebar-logo">' . $d['logo'] . '</a>'; // Tutor's own template output.
+			$h .= '<a href="' . esc_url( (string) $d['home_url'] ) . '" class="tutor-dashboard-sidebar-logo"' . ( ! empty( $d['lesson'] ) ? ' data-tq-leave' : '' ) . '>' . $d['logo'] . '</a>'; // Tutor's own template output.
 		}
 		$h .= '<div class="tutor-dashboard-sidebar-nav" role="navigation" aria-label="' . esc_attr( (string) $d['nav'] ) . '">';
 		$h .= '<ul>';
@@ -111,6 +117,9 @@ final class DashboardChrome {
 	 * @return string
 	 */
 	public function phone( array $d ) {
+		if ( ! empty( $d['lesson'] ) ) {
+			return $this->lesson_phone( $d );
+		}
 		$h = '<div class="tutor-dashboard-nav-mobile tq-phone" role="navigation" aria-label="' . esc_attr( (string) $d['nav'] ) . '"><ul class="tutor-dashboard-nav-mobile-list">';
 		foreach ( (array) $d['bar'] as $e ) {
 			$cur = ! empty( $e['current'] );
@@ -138,6 +147,58 @@ final class DashboardChrome {
 	}
 
 	/**
+	 * 0.8.3: the phone bar on the lesson page. "More" is a button that opens a list (role=menu);
+	 * workspace.js opens and closes it (Escape, outside click, focus back to the button).
+	 *
+	 * @param array $d As phone(), plus 'id' (unique id part).
+	 * @return string
+	 */
+	private function lesson_phone( array $d ) {
+		$list = 'tq-ls-more-' . sanitize_html_class( isset( $d['id'] ) ? (string) $d['id'] : '0' );
+		$h    = '<div class="tutor-dashboard-nav-mobile tq-phone tq-ls-phone" role="navigation" aria-label="' . esc_attr( (string) $d['nav'] ) . '"><ul class="tutor-dashboard-nav-mobile-list">';
+		foreach ( (array) $d['bar'] as $e ) {
+			$h .= '<li><a class=""' . $this->lesson_attrs( $e ) . '>'
+				. '<span class="tutor-dashboard-nav-mobile-icon">' . $e['svg'] . '</span>'
+				. '<span class="tutor-tiny tutor-dashboard-nav-mobile-text">' . esc_html( (string) $e['title'] ) . '</span></a></li>';
+		}
+		$h .= '<li class="tq-ls-more">'
+			. '<button type="button" data-tq-more aria-controls="' . esc_attr( $list ) . '" aria-expanded="false" aria-haspopup="true">'
+			. '<span class="tutor-dashboard-nav-mobile-icon">' . ( isset( $d['more_svg'] ) ? $d['more_svg'] : '' ) . '</span>'
+			. '<span class="tutor-tiny tutor-dashboard-nav-mobile-text">' . esc_html( (string) $d['more_label'] ) . '</span></button>'
+			. '<div id="' . esc_attr( $list ) . '" class="tutor-popover tutor-dashboard-nav-mobile-more-popover" role="menu" aria-label="' . esc_attr( (string) $d['more_label'] ) . '" data-tq-more-list hidden><ul role="none">';
+		foreach ( (array) $d['more'] as $e ) {
+			$h .= $this->more_item( $e, $d );
+		}
+		if ( ! empty( $d['account'] ) ) {
+			$h .= '<li class="tq-nav-divider" role="separator"></li>';
+			foreach ( (array) $d['account'] as $e ) {
+				$h .= $this->more_item( $e, $d );
+			}
+		}
+		$h .= '<li class="tutor-dashboard-nav-mobile-more-back" role="none"><a role="menuitem" href="' . esc_url( (string) $d['back_url'] ) . '" data-tq-leave>'
+			. ( isset( $d['back_svg'] ) ? $d['back_svg'] : '' ) . '<span class="tutor-tiny">' . esc_html( (string) $d['back'] ) . '</span></a></li>';
+		return $h . '</ul></div></li></ul></div>';
+	}
+
+	/**
+	 * 0.8.3: href and data attributes of a lesson-page link (never current from the server:
+	 * workspace.js marks Tool Vault while it is open).
+	 *
+	 * @param array $e Entry.
+	 * @return string
+	 */
+	private function lesson_attrs( array $e ) {
+		$url = (string) $e['url'];
+		$out = ' href="' . esc_url( $url ) . '"';
+		if ( 0 === strpos( $url, '#tq-' ) ) {
+			$out .= ' data-tq-nav="' . esc_attr( substr( $url, 4 ) ) . '"';
+		} elseif ( 'external' !== $e['kind'] ) {
+			$out .= ' data-tq-leave';
+		}
+		return $out;
+	}
+
+	/**
 	 * @param array $e Entry.
 	 * @param array $d Labels.
 	 * @return string
@@ -150,7 +211,7 @@ final class DashboardChrome {
 				. '<span class="tq-nav-soon__tag"><span class="tq-dash-sr">, </span>' . esc_html( (string) $d['soon'] ) . '</span></span></li>';
 		}
 		$cur   = ! empty( $e['current'] );
-		$attrs = ' href="' . esc_url( (string) $e['url'] ) . '" class="' . ( $cur ? 'active' : '' ) . '"' . ( $cur ? ' aria-current="page"' : '' );
+		$attrs = ! empty( $d['lesson'] ) ? $this->lesson_attrs( $e ) . ' class=""' : ' href="' . esc_url( (string) $e['url'] ) . '" class="' . ( $cur ? 'active' : '' ) . '"' . ( $cur ? ' aria-current="page"' : '' );
 		$after = '';
 		if ( 'external' === $e['kind'] ) {
 			$attrs .= ' target="_blank" rel="noopener"';
@@ -174,7 +235,7 @@ final class DashboardChrome {
 				. '<span class="tq-nav-soon__tag"><span class="tq-dash-sr">, </span>' . esc_html( (string) $d['soon'] ) . '</span></span></li>';
 		}
 		$cur   = ! empty( $e['current'] );
-		$attrs = ' role="menuitem" class="' . ( $cur ? 'active' : '' ) . '" href="' . esc_url( (string) $e['url'] ) . '"' . ( $cur ? ' aria-current="page"' : '' ) . ' @click="open = false"';
+		$attrs = ! empty( $d['lesson'] ) ? ' role="menuitem" class=""' . $this->lesson_attrs( $e ) : ' role="menuitem" class="' . ( $cur ? 'active' : '' ) . '" href="' . esc_url( (string) $e['url'] ) . '"' . ( $cur ? ' aria-current="page"' : '' ) . ' @click="open = false"';
 		$after = '';
 		if ( 'external' === $e['kind'] ) {
 			$attrs .= ' target="_blank" rel="noopener"';

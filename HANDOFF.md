@@ -2,8 +2,10 @@
 
 ## Version
 
-- Released: 0.8.2 (Home learners: slim top bar instead of Tutor's header, menu in the pilot's order).
-- Previous: 0.8.1 (Home look closer to the pilot: navy menu on every learner dashboard page),
+- Released: 0.8.3 (Home learners: one app shell on the lesson page, the same navy menu and slim bar as
+  the dashboard).
+- Previous: 0.8.2 (Home learners: slim top bar instead of Tutor's header, menu in the pilot's order),
+  0.8.1 (Home look closer to the pilot: navy menu on every learner dashboard page),
   0.8.0 (Home dashboard and saved places),
   0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities),
   0.7.0 (Learner workspace: menu, resume, Tool Vault, My activities, private content upload),
@@ -21,7 +23,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 13 with 0.8.0, 0.8.1 and 0.8.2 (0.8.1 and 0.8.2 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
+- Database schema: 13 with 0.8.0, 0.8.1, 0.8.2 and 0.8.3 (0.8.1, 0.8.2 and 0.8.3 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
   changes for anyone until an administrator turns it on); 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
@@ -41,8 +43,8 @@
 - Phase 5: learner workspace (menu, resume, Tool Vault, My activities, private content upload) —
   released (0.7.0), reference look released (0.7.1), not tested on staging.
 - Phase 6: new Home dashboard for Tutor's learner dashboard and saved places — released (0.8.0),
-  look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), setting
-  off by default, not tested on staging.
+  look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), one app shell
+  on the lesson page released (0.8.3), setting off by default, not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -839,7 +841,51 @@
   isolated pages (quiz attempt details) are the same.
 - Profile completion card: no longer printed for Home learners (0.8.1 printed it below Home).
 
+### One app shell on the lesson page (0.8.3)
+
+- No migration (schema 13), nothing new stored, no Tutor file edited; all Tutor calls go through
+  `TutorAdapter`. Setting off = 0.7.1 (20 rendered pages identical).
+- Who: the same Home learner as 0.8.2 (setting on AND `HomeService::shows_home()`), on the mapped
+  lesson. Modern learners, teachers, administrators, teacher preview of a chapter, learners without
+  Home and everyone with the setting off keep the 0.8.0 / 0.7.1 lesson page.
+- How: `TutorDashboard::lesson_menu()` builds the same items as the dashboard menu (MenuRules) and is
+  passed to `ChapterShortcode` as a callable (no direct module call in the other direction).
+  `Frontend\Home\DashboardChrome` prints a lesson variant: same classes as the dashboard menu, no
+  item current, the Tool Vault item links to this chapter's `#tq-vault` (`data-tq-nav`), every link
+  that leaves the page (logo, Home, Courses, Discussions, account items, Back to Site) has
+  `data-tq-leave`, Explore Courses opens a new tab. The phone bar's More button controls a hidden
+  `role="menu"` list (no Alpine): Escape closes it and focus returns to the More button; the list
+  never covers the sticky save bar's buttons (screens end above the bar and above the open list).
+- Body class `tq-ws-shell` (replaces 0.8.0's `tq-ws-dash` in this mode); new
+  `assets/src/styles/lesson-shell.css`, scoped to `body.tq-ws-shell`, loaded only in this mode. Navy
+  220px menu at 1024px and wider, phone bar below 1024px. Slim bar: "Chapter N · name", Course
+  lessons, chapter picker, first name and initials disc ("← Dashboard" is gone in this mode).
+  Tutor's lesson header stays hidden with CSS (since 0.3.3). The 0.8.0 redirect of the lesson home
+  and `#tq-home` to Home is kept.
+- Leaving links save first. If the save fails, the alert says the link can be chosen again; choosing
+  it again leaves (no learner is trapped). Retry stays available.
+- Activity and vault markup inside the content column is identical to 0.8.2; their CSS and JS are
+  unchanged. Measured in Edge with a real 15px scrollbar: Activity side list on the left from a
+  1171px window (column 936; also 1171 without a scrollbar); Tool Vault 3 cards in a row from 1024px
+  to 1242px and 4 from 1243px (1228 without a scrollbar); no sideways scrolling.
+
 ## Tests run
+
+- 0.8.3, outside the repo unless named: `php -l` on all 105 PHP files, `node --check` on all 16 JS
+  files, unit tests 25 suites 1667 checks (`MenuRulesTest` 78, 13 new for the lesson menu: nothing
+  current, Tool Vault `data-tq-nav`, leaving links, Explore new tab, Soon items, order, no Alpine,
+  More controls a hidden menu list, Back to Site, logo, dashboard markup unchanged); 0.8.0 flow 485
+  of 485 on a local MariaDB with made-up data. Headless Edge: new lesson shell suite 59 jobs 1064 of
+  1064 (1440, 1366, 1280, 1171, 1024, 1023, 1000, 900, 768, 390; menu order and look, no item
+  current, Tool Vault item, phone bar and More list with Escape and focus return, list not covering
+  the save bar, save first, failed save then the link still works, Activity 2 place and trial tab,
+  Activity 3 round trip, locks, redirect, no shell for Modern, teacher, preview and setting off);
+  0.8.2 dashboard menu suite 2542 of 2542; Home suite 45 jobs 618 of 618; 0.8.0 lesson suite (no
+  shell) 31 jobs 231 of 231; 0.7.1 suite with the setting off 1804 of 1808 (the 4 known INFO lines
+  as on 0.7.1); setting-off markup vs 0.7.1 20 of 20 identical; role pages vs 0.8.2 17 of 17
+  identical; activity and vault markup in the content column vs 0.8.2 20 of 20 identical; leak
+  check: no new overlap.
+
 
 - 0.8.2, outside the repo unless named: `php -l` on all 105 PHP files, `node --check` on all 16 JS
   files, unit tests 25 suites 1654 checks (new `MenuRulesTest` 65: order, URL sources, Live
@@ -1130,6 +1176,14 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+One app shell on the lesson page (0.8.3) — NOT RUN: WordPress staging with Tutor 4.2.5 and Tutor Pro,
+real devices, real keyboard and screen readers. On staging, as a Home learner on the mapped lesson:
+navy menu and slim bar at 1024px and wider, phone bar below; every menu link saves first; switch the
+network off, change a text, choose Home: the alert shows, choosing Home again leaves; Tool Vault item
+opens this chapter's vault; More list with Escape; Course lessons list; Tutor's lesson header not
+visible. As a Modern learner, a teacher (and teacher preview) and an administrator: the lesson page
+as in 0.8.2.
+
 Slim top bar and pilot menu (0.8.2) — NOT RUN: WordPress staging with Tutor 4.2.5 and Tutor Pro,
 real devices, real keyboard and screen readers. On staging, as a Home learner: no bell, no avatar
 menu; bar title on Home, Courses, Discussions and Calendar; menu order and Soon items; Log out
@@ -1394,6 +1448,16 @@ Phase 1 and earlier:
 
 ## Known issues
 
+One app shell on the lesson page (0.8.3):
+
+- Compared with the 0.7.1 reference pictures: the menu holds the dashboard items (no My chapter, My
+  activities, My project, Examination or local profile rows); the rocket picture shows at the bottom
+  of the menu when the window is at least 900px tall; the slim bar has no Learner/Teacher switch;
+  activity text renders slightly larger in the test pages (Tutor's Kids mode sizes), as in 0.8.2.
+- The Tool Vault item is never shown as current on the lesson page until it is chosen (no item is
+  current on an activity).
+- Rollback to 0.8.2: install the 0.8.2 zip; no data change (no migration, nothing stored).
+
 Slim top bar and pilot menu (0.8.2):
 
 - Tutor Pro's source was not available: its live-class keys (`zoom`, `google-meet`) and any other
@@ -1614,6 +1678,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.8.3 release: on staging, update, check `tq_db_version` = 13, run the 0.8.3 NOT RUN list
+(setting off first, then on) with test accounts (synthetic email addresses) and made-up data only;
+then the 0.8.2 list.
 
 After the 0.8.2 release: on staging, update, check `tq_db_version` = 13, run the 0.8.2 NOT RUN list
 (setting off first, then on) with test accounts (synthetic email addresses) and made-up data only;

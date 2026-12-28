@@ -1,0 +1,589 @@
+/*
+ * Tangnest Thinking Quest 0.8.3: one app shell on the chapter's lesson page.
+ *
+ * Only for a learner who gets the new Home (body.tq-ws-shell, set by ChapterShortcode and
+ * workspace.js while the "New Home dashboard" setting is on). The dashboard's navy menu (220px,
+ * 1024px and wider) or its phone bar (narrower), and the slim top bar with the chapter's name.
+ * The values match the 0.8.2 dashboard menu (dashboard.css over Tutor's dashboard styles, which
+ * are not loaded on a lesson page). The activity screens' own CSS is not changed: an open screen
+ * starts to the right of the menu (workspace.css, 0.7.1) or above the phone bar (here).
+ * Without the body class nothing here applies.
+ */
+
+/* ---------------- Layout ---------------- */
+body.tq-ws-shell .tq-chapter.tq-shell.tq-shell--ls {
+	color: #e7efff;
+	font: 400 16px/1.5 Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body.tq-ws-shell .tq-chapter.tq-shell .tq-ls--side {
+	position: fixed;
+	top: var(--tq-ws-top, 0px);
+	bottom: 0;
+	left: 0;
+	z-index: 100110;
+	width: 220px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	background: #132241;
+}
+
+body.tq-ws-shell .tq-chapter.tq-shell .tq-ls--phone {
+	display: none;
+}
+
+@media (max-width: 1023px) {
+	body.tq-ws-shell .tq-chapter.tq-shell .tq-ls--side {
+		display: none;
+	}
+
+	body.tq-ws-shell .tq-chapter.tq-shell .tq-ls--phone {
+		display: block;
+	}
+
+	/* An open screen starts at the left edge and ends above the phone bar (and above the
+	   "More" list while it is open), so the sticky save bar stays visible. */
+	body.tq-ws-shell.tq-ws-fixed .tq-work {
+		left: 0;
+		bottom: calc(var(--tq-ls-bar-h, 81px) + var(--tq-ls-more-h, 0px));
+	}
+
+	body.tq-chapter-lesson.tq-ws.tq-ws-on.tq-ws-shell .tutor-learning-area .tutor-learning-area-body {
+		padding-inline-start: 0;
+		padding-bottom: var(--tq-ls-bar-h, 81px);
+	}
+
+	body.tq-chapter-lesson.tq-ws.tq-ws-shell.tq-lessons-open .tutor-learning-area .tutor-learning-sidebar {
+		left: 0;
+	}
+}
+
+/* ---------------- The left menu ---------------- */
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	min-height: 100%;
+	margin: 0;
+	padding: 25px 15px 0;
+	border: 0;
+	background: #132241;
+	color: #e7efff;
+	color-scheme: dark;
+	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-size: 16px;
+	line-height: 1.5;
+	text-align: left;
+}
+
+/* The original picture (rocket, hills, stars) at the foot of the menu, as on the dashboard. */
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar::after {
+	content: "";
+	display: block;
+	flex: none;
+	height: 200px;
+	margin: auto -15px 0;
+	padding-top: 24px;
+	background: url("../../img/sidebar-art.svg") center bottom / 220px 200px no-repeat;
+	pointer-events: none;
+}
+
+@media (max-height: 899px) {
+	body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar::after {
+		display: none;
+	}
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-logo {
+	display: flex;
+	align-items: center;
+	min-height: 48px;
+	margin: 0 7px 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: #ffffff;
+	font-family: inherit;
+	text-decoration: none;
+	overflow: visible;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-logo .tutor-brand-logo {
+	display: block;
+	max-width: 100%;
+	color: #ffffff;
+}
+
+body.tq-ws-shell .tq-ls.tq-ls--logo .tutor-brand-logo-light {
+	display: none;
+}
+
+body.tq-ws-shell .tq-ls.tq-ls--logo .tutor-brand-logo-dark {
+	display: inline;
+}
+
+body.tq-ws-shell .tq-ls.tq-ls--logo .tutor-dashboard-sidebar-logo img {
+	max-width: 100%;
+	max-height: 56px;
+}
+
+body.tq-ws-shell .tq-ls:not(.tq-ls--logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo-light,
+body.tq-ws-shell .tq-ls:not(.tq-ls--logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo-dark {
+	display: none;
+}
+
+body.tq-ws-shell .tq-ls:not(.tq-ls--logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo:not(.tq-dash-brand)::before {
+	content: attr(aria-label);
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+body.tq-ws-shell .tq-ls .tq-dash-brand__name {
+	display: block;
+	color: #ffffff;
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+}
+
+body.tq-ws-shell .tq-ls .tq-dash-brand__sub {
+	display: block;
+	margin-top: 4px;
+	color: #ffffff;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-nav {
+	display: block;
+	margin: 0;
+	padding: 0;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar ul {
+	display: flex;
+	flex-direction: column;
+	gap: 7px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar li {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar li::before,
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar li::marker {
+	content: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar li a {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 48px;
+	margin: 0;
+	padding: 12px 15px;
+	border: 0;
+	border-radius: 12px;
+	background: transparent;
+	color: #e7efff;
+	font-family: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.25;
+	text-decoration: none;
+	box-shadow: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar li a:hover {
+	background: #263f67;
+	color: #ffffff;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar li a.active {
+	background: #06d5d9;
+	color: #132241;
+}
+
+body.tq-ws-shell .tq-ls a:focus-visible,
+body.tq-ws-shell .tq-ls button:focus-visible {
+	outline: 2px solid #06d5d9 !important;
+	outline-offset: 2px;
+}
+
+body.tq-ws-shell .tq-ls svg {
+	display: block;
+	flex: none;
+	color: currentColor;
+}
+
+body.tq-ws-shell .tq-ls svg:has([fill^="#"], [stroke^="#"]) {
+	filter: grayscale(1) brightness(1.7) contrast(1.1);
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar a.active svg:has([fill^="#"], [stroke^="#"]),
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > a.active svg:has([fill^="#"], [stroke^="#"]) {
+	filter: grayscale(1) brightness(0.35) contrast(1.3);
+}
+
+body.tq-ws-shell .tq-ls .tq-dash-sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+/* A "Soon" item: the name with a small "Soon" line under it; not a link. */
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar .tq-nav-soon {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr);
+	align-items: center;
+	column-gap: 14px;
+	row-gap: 1px;
+	padding: 6px 15px;
+	border-radius: 12px;
+	color: #e7efff;
+	font-family: inherit;
+	font-size: 1rem;
+	font-weight: 600;
+	line-height: 1.25;
+	opacity: 0.6;
+	cursor: default;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar .tq-nav-soon > svg {
+	grid-row: 1 / span 2;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar .tq-nav-soon__name {
+	grid-column: 2;
+}
+
+body.tq-ws-shell .tq-ls .tq-nav-soon__tag {
+	display: block;
+	grid-column: 2;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	line-height: 1.2;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar ul.tq-nav-account {
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid rgba(231, 239, 255, 0.22);
+}
+
+/* ---------------- The phone bar and its "More" list ---------------- */
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile {
+	position: fixed;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 100105;
+	box-sizing: border-box;
+	margin: 0;
+	padding: 16px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+	border-top: 1px solid #132241;
+	background: #132241;
+	color: #e7efff;
+	color-scheme: dark;
+	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list {
+	display: flex;
+	flex-flow: row;
+	align-items: center;
+	justify-content: space-between;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li {
+	display: flex;
+	flex-flow: column;
+	align-items: center;
+	min-width: 44px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > a,
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > button {
+	display: flex;
+	flex-flow: column;
+	align-items: center;
+	gap: 4px;
+	min-height: 44px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: #e7efff;
+	font: 500 12px/20px Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	text-decoration: none;
+	box-shadow: none;
+	cursor: pointer;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > a:hover,
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > button:hover {
+	color: #ffffff;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > a.active {
+	color: #06d5d9;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	padding: 4px;
+	border-radius: 10px;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > a.active .tutor-dashboard-nav-mobile-icon {
+	background: #06d5d9;
+	color: #132241;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-text {
+	display: block;
+	color: inherit;
+	font-size: 12px;
+	line-height: 20px;
+	white-space: nowrap;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover {
+	position: fixed;
+	right: 8px;
+	bottom: calc(var(--tq-ls-bar-h, 81px) + 8px);
+	z-index: 100106;
+	box-sizing: border-box;
+	width: 200px;
+	max-width: calc(100vw - 16px);
+	max-height: calc(100vh - var(--tq-ws-top, 0px) - var(--tq-ls-bar-h, 81px) - 120px);
+	margin: 0;
+	padding: 4px 0;
+	overflow-y: auto;
+	border: 1px solid #263f67;
+	border-radius: 24px;
+	background: #132241;
+	color: #e7efff;
+	color-scheme: dark;
+	box-shadow: 0 12px 16px -4px rgba(16, 24, 40, 0.3);
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover[hidden] {
+	display: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover ul {
+	display: block;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover li {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover li a {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 40px;
+	margin: 0;
+	padding: 8px 12px;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: #e7efff;
+	font: 400 0.875rem/20px Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	text-decoration: none;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover li a:hover {
+	background: #263f67;
+	color: #ffffff;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover .tq-nav-soon {
+	display: flex;
+	flex-flow: row;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	color: #e7efff;
+	font-size: 0.75rem;
+	line-height: 1.25rem;
+	opacity: 0.6;
+	cursor: default;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover .tq-nav-divider {
+	height: 0;
+	margin: 4px 0;
+	border-top: 1px solid rgba(231, 239, 255, 0.22);
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-back {
+	margin-top: 2px;
+	padding-top: 2px;
+	border-top: 1px solid #263f67;
+}
+
+/* ---------------- The slim top bar ---------------- */
+body.tq-ws-shell .tq-chapter .tq-tb.tq-tb--shell,
+body.tq-ws-shell .tq-work .tq-tb.tq-tb--shell {
+	flex-wrap: nowrap;
+	min-height: 64px;
+	padding: 10px 24px;
+	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body.tq-ws-shell .tq-tb--shell .tq-tb__who {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+body.tq-ws-shell .tq-tb--shell .tq-tb__tools {
+	flex: 0 1 auto;
+	flex-wrap: nowrap;
+	justify-content: flex-end;
+}
+
+body.tq-ws-shell .tq-chapter .tq-tb--shell p.tq-tb__title,
+body.tq-ws-shell .tq-work .tq-tb--shell p.tq-tb__title {
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	overflow: hidden;
+	color: #132241;
+	font-family: inherit;
+	font-size: 1.375rem;
+	font-weight: 700;
+	line-height: 1.25;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+body.tq-ws-shell .tq-tb--shell .tq-tb__pick {
+	min-width: 0;
+	max-width: 260px;
+}
+
+body.tq-ws-shell .tq-tb--shell .tq-tb__user {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 10px;
+}
+
+body.tq-ws-shell .tq-tb--shell .tq-tb__name {
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+body.tq-ws-shell .tq-tb--shell .tq-tb__disc {
+	display: inline-grid;
+	place-items: center;
+	width: 36px;
+	height: 36px;
+	border-radius: 50%;
+	background: #06d5d9;
+	color: #132241;
+	font-size: 0.875rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+@media (max-width: 1200px) {
+	body.tq-ws-shell .tq-tb--shell .tq-tb__name {
+		display: none;
+	}
+}
+
+@media (max-width: 700px) {
+	body.tq-ws-shell .tq-chapter .tq-tb.tq-tb--shell,
+	body.tq-ws-shell .tq-work .tq-tb.tq-tb--shell {
+		flex-wrap: wrap;
+		min-height: 56px;
+		padding: 8px 16px;
+	}
+
+	body.tq-ws-shell .tq-tb--shell .tq-tb__who {
+		flex-basis: 100%;
+	}
+
+	body.tq-ws-shell .tq-tb--shell .tq-tb__tools {
+		flex: 1 1 100%;
+		justify-content: flex-start;
+	}
+
+	body.tq-ws-shell .tq-chapter .tq-tb--shell p.tq-tb__title,
+	body.tq-ws-shell .tq-work .tq-tb--shell p.tq-tb__title {
+		font-size: 1.125rem;
+	}
+
+	body.tq-ws-shell .tq-tb--shell .tq-tb__pick {
+		flex: 1 1 auto;
+		max-width: none;
+	}
+
+	body.tq-ws-shell .tq-tb--shell .tq-tb__disc {
+		margin-left: auto;
+	}
+}
+
+@media (max-width: 420px) {
+	body.tq-ws-shell .tq-tb--shell .tq-tb__lessons span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}
+
+/* The leave note's second sentence (0.8.3). */
+body.tq-ws-shell .tq-ws-note__anyway {
+	font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.tq-ws-shell .tq-ls * {
+		transition: none !important;
+	}
+}

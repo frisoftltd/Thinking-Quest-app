@@ -288,7 +288,7 @@
 			}
 			this.ws = {
 				shell: shell,
-				nav: shell.querySelector('.tq-nav'),
+				nav: shell.querySelector('.tq-nav') || shell,
 				opener: null,
 				topbar: this.root.querySelector('[data-tq-topbar]'),
 				scrim: shell.querySelector('[data-tq-nav-scrim]'),
@@ -311,16 +311,29 @@
 				restored: {},
 				leaving: false,
 				vaultFrom: null,
-				lessonsOpener: null
+				lessonsOpener: null,
+				// 0.8.3: the dashboard's menu on the lesson page (Home learners).
+				shellMode: !!(this.cfg.workspace.dash && this.cfg.workspace.dash.url && this.cfg.workspace.dash.shell),
+				more: false,
+				moreBtn: null,
+				leaveWarned: false
 			};
 			document.body.classList.add('tq-ws-on');
 			if (this.ws.dash) {
-				document.body.classList.add('tq-ws-dash');
+				document.body.classList.add(this.ws.shellMode ? 'tq-ws-shell' : 'tq-ws-dash');
 				document.addEventListener('click', function (event) {
 					var back = event.target.closest ? event.target.closest('[data-tq-dash-back]') : null;
 					if (back) {
 						event.preventDefault();
 						self.wsLeave(false);
+						return;
+					}
+					// 0.8.3: a menu link that leaves the lesson saves the work first.
+					var leave = event.target.closest ? event.target.closest('a[data-tq-leave]') : null;
+					if (leave && !event.defaultPrevented && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+						event.preventDefault();
+						self.wsMore(false, true);
+						self.wsLeave(false, leave.href);
 					}
 				});
 				// Back from Home may restore this page from the browser's cache: show it again.
@@ -333,6 +346,9 @@
 				document.body.classList.add('tq-ws-lesson');
 			}
 			this.wsPlace();
+			if (this.ws.shellMode) {
+				this.wsShellInit();
+			}
 
 			shell.addEventListener('click', function (event) {
 				var link = event.target.closest ? event.target.closest('a[href^="#tq-"]') : null;
@@ -341,6 +357,7 @@
 				}
 				self.returnFocus = null;
 				self.pushed = true;
+				self.wsMore(false, true);
 				if (self.ws.drawer) {
 					self.wsDrawer(false, true);
 				}
@@ -433,6 +450,7 @@
 			};
 			window.addEventListener('resize', function () {
 				self.wsTop();
+				self.wsShellBar();
 				if (self.ws.drawer && !self.wsNarrow()) {
 					self.wsDrawer(false, true);
 				}
@@ -494,11 +512,16 @@
 				return;
 			}
 			var id = menuFor(key);
+			var shellMode = this.ws.shellMode;
 			Array.prototype.forEach.call(this.ws.nav.querySelectorAll('a[data-tq-nav]'), function (link) {
-				if (link.getAttribute('data-tq-nav') === id) {
+				var on = link.getAttribute('data-tq-nav') === id;
+				if (on) {
 					link.setAttribute('aria-current', 'page');
 				} else {
 					link.removeAttribute('aria-current');
+				}
+				if (shellMode) {
+					link.classList.toggle('active', on); // 0.8.3: the dashboard menu's current style.
 				}
 			});
 			// The Learner / Teacher switch (staff only) on My chapter and on every screen.
@@ -561,6 +584,12 @@
 				return false;
 			}
 			var esc = event.key === 'Escape' || event.key === 'Esc';
+			if (ws.more && esc) {
+				event.preventDefault();
+				event.stopPropagation();
+				this.wsMore(false);
+				return true;
+			}
 			if (ws.lessons && esc) {
 				event.preventDefault();
 				event.stopPropagation();
@@ -836,6 +865,84 @@
 			this.act3Go(key, Number(p.step), extra);
 		};
 
+		/* ---------------- 0.8.3: the dashboard's menu on the lesson page ---------------- */
+
+		App.prototype.wsShellInit = function () {
+			var self = this;
+			var ws = this.ws;
+			// The site name in two lines, as dashboard.js does on the dashboard.
+			var logo = ws.shell.querySelector('.tq-ls--side:not(.tq-ls--logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo');
+			if (logo && !logo.classList.contains('tq-dash-brand')) {
+				var words = String(logo.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim().split(' ');
+				var first = words.shift() || '';
+				if (first) {
+					var wrap = el('span', { 'aria-hidden': 'true' }, [el('span', { className: 'tq-dash-brand__name', text: first })]);
+					if (words.length) {
+						wrap.appendChild(el('span', { className: 'tq-dash-brand__sub', text: words.join(' ') }));
+					}
+					logo.classList.add('tq-dash-brand');
+					logo.setAttribute('role', 'img');
+					logo.appendChild(wrap);
+				}
+			}
+			ws.moreBtn = ws.shell.querySelector('[data-tq-more]');
+			ws.moreList = ws.shell.querySelector('[data-tq-more-list]');
+			if (ws.moreBtn && ws.moreList) {
+				ws.moreBtn.addEventListener('click', function (event) {
+					event.stopPropagation();
+					self.wsMore(!ws.more);
+				});
+				document.addEventListener('click', function (event) {
+					if (ws.more && !ws.moreList.contains(event.target) && !ws.moreBtn.contains(event.target)) {
+						self.wsMore(false, true);
+					}
+				});
+			}
+			this.wsShellBar();
+		};
+
+		/** Height of the phone bar (0 when hidden): open screens stop above it. */
+		App.prototype.wsShellBar = function () {
+			var ws = this.ws;
+			if (!ws || !ws.shellMode) {
+				return;
+			}
+			var bar = ws.shell.querySelector('.tq-ls-phone');
+			var h = bar && visible(bar) ? Math.round(bar.getBoundingClientRect().height) : 0;
+			document.body.style.setProperty('--tq-ls-bar-h', h + 'px');
+			if (!h && ws.more) {
+				this.wsMore(false, true);
+			}
+			if (ws.more && ws.moreList) {
+				document.body.style.setProperty('--tq-ls-more-h', Math.round(ws.moreList.getBoundingClientRect().height + 8) + 'px');
+			}
+		};
+
+		/** The phone bar's "More" list. Open: the open screen ends above it (the save bar stays visible). */
+		App.prototype.wsMore = function (open, quiet) {
+			var ws = this.ws;
+			if (!ws || !ws.shellMode || !ws.moreBtn || !ws.moreList || ws.more === !!open) {
+				return;
+			}
+			ws.more = !!open;
+			ws.moreList.hidden = !ws.more;
+			ws.moreBtn.setAttribute('aria-expanded', ws.more ? 'true' : 'false');
+			document.body.classList.toggle('tq-ls-more-open', ws.more);
+			if (ws.more) {
+				this.wsLessonsClose(true);
+				this.wsShellBar();
+				var first = Array.prototype.filter.call(ws.moreList.querySelectorAll('a[role="menuitem"]'), visible)[0];
+				if (first) {
+					first.focus();
+				}
+			} else {
+				document.body.style.removeProperty('--tq-ls-more-h');
+				if (!quiet) {
+					ws.moreBtn.focus();
+				}
+			}
+		};
+
 		/** 0.8.0: Home learners leave the lesson for the dashboard; the work is saved first. */
 		App.prototype.wsDashOn = function () {
 			return !!(this.ws && this.ws.dash);
@@ -850,24 +957,29 @@
 			return true;
 		};
 
-		App.prototype.wsLeave = function (replace) {
+		/**
+		 * Leaves for url (default: Home) once the work is saved. 0.8.3: after a failed save the
+		 * learner may leave anyway by choosing a link again (retry = the "Try again" button).
+		 */
+		App.prototype.wsLeave = function (replace, url, retry) {
 			var self = this;
 			var ws = this.ws;
 			if (!ws || !ws.dash || ws.leaving) {
 				return;
 			}
+			var target = url || ws.dash;
 			ws.leaving = true;
 			this.wsQueue(true);
 			this.wsFlush(true);
 			var go = function () {
 				document.documentElement.classList.add('tq-dash-leaving');
 				if (replace) {
-					window.location.replace(ws.dash);
+					window.location.replace(target);
 				} else {
-					window.location.assign(ws.dash);
+					window.location.assign(target);
 				}
 			};
-			if (!this.hasUnsaved()) {
+			if (!this.hasUnsaved() || (ws.leaveWarned && !retry)) {
 				go();
 				return;
 			}
@@ -876,7 +988,8 @@
 			this.chain.then(function () {
 				if (self.hasUnsaved()) {
 					ws.leaving = false;
-					self.wsLeaveNote('failed', replace);
+					ws.leaveWarned = true;
+					self.wsLeaveNote('failed', replace, target);
 					return;
 				}
 				go();
@@ -884,7 +997,7 @@
 		};
 
 		/** 0.8.0: "Saving your work…" or "not saved yet" with Try again, at the top of the page. */
-		App.prototype.wsLeaveNote = function (state, replace) {
+		App.prototype.wsLeaveNote = function (state, replace, target) {
 			var self = this;
 			var old = document.querySelector('[data-tq-leave-note]');
 			if (old && old.parentNode) {
@@ -899,9 +1012,13 @@
 				note = el('p', { className: 'tq-ws-note', role: 'status', 'data-tq-leave-note': '', text: this.wsT('dashSaving') });
 			} else {
 				var retry = el('button', { type: 'button', className: 'tq-ws-note__retry', text: this.wsT('dashRetry'), onclick: function () {
-					self.wsLeave(!!replace);
+					self.wsLeave(!!replace, target, true);
 				} });
-				note = el('div', { className: 'tq-ws-note tq-ws-note--error', role: 'alert', 'data-tq-leave-note': '' }, [el('span', { text: this.wsT('dashFailed') }), retry]);
+				var words = [el('span', { text: this.wsT('dashFailed') })];
+				if (this.wsT('dashAnyway')) {
+					words.push(el('span', { className: 'tq-ws-note__anyway', text: ' ' + this.wsT('dashAnyway') }));
+				}
+				note = el('div', { className: 'tq-ws-note tq-ws-note--error', role: 'alert', 'data-tq-leave-note': '' }, words.concat([retry]));
 			}
 			holder.insertBefore(note, holder.firstChild);
 			if (state !== 'saving') {

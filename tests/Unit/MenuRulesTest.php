@@ -1,7 +1,7 @@
 <?php
 /**
  * Plain PHP unit test for 0.8.2: Domain\MenuRules (menu order) and Frontend\Home\DashboardChrome
- * (markup). No WordPress needed: the few escaping functions are stubbed. Synthetic values only.
+ * (markup); 0.8.3: the same menu on the lesson page. No WordPress needed: the few escaping functions are stubbed. Synthetic values only.
  *
  * Run: php tests/Unit/MenuRulesTest.php
  * Exits with code 1 when any check fails.
@@ -248,6 +248,51 @@ tq_check( 'top bar has no bell, avatar image or switch', 0, preg_match( '/bell|n
 tq_check( 'top bar elsewhere has no home modifier', false, strpos( $view->header( array( 'title' => 'Courses', 'name' => '', 'initials' => '' ) ), 'tq-topbar--home' ) );
 tq_check( 'line icon uses currentColor and is hidden from readers', 1, preg_match( '#^<svg class="tq-nav-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"[^>]*aria-hidden="true"#', DashboardChrome::icon( 'badge' ) ) );
 tq_check( 'unknown icon is empty', '', DashboardChrome::icon( 'nope' ) );
+
+echo '--- 0.8.3 lesson page' . PHP_EOL;
+$lmain = $add( $m['main'], '' );
+foreach ( $lmain as $i => $e ) {
+	$lmain[ $i ]['current'] = false;
+	if ( 'tq-tool-vault' === $e['key'] ) {
+		$lmain[ $i ]['url'] = '#tq-vault';
+	}
+}
+$lside = $view->sidebar(
+	array(
+		'lesson'   => true,
+		'logo'     => null,
+		'home_url' => '',
+		'main'     => $lmain,
+		'account'  => $add( $m['account'], '' ),
+	) + $lab
+);
+tq_check( 'lesson: nothing current', 0, substr_count( $lside, 'aria-current' ) + substr_count( $lside, 'class="active"' ) );
+tq_check( 'lesson: Tool Vault stays on the page (data-tq-nav, no data-tq-leave)', 1, preg_match( '#<a href="\#tq-vault" data-tq-nav="vault" class="">#', $lside ) );
+tq_check( 'lesson: Home, Courses, Calendar, Discussions, Profile, Settings, Log out save first', 7, substr_count( $lside, ' data-tq-leave' ) );
+tq_check( 'lesson: Explore opens a new tab, not marked as leaving', 1, preg_match( '#<a href="[^"]*courses/" target="_blank" rel="noopener">|<a href="[^"]*" class="" target="_blank" rel="noopener">#', $lside ) );
+tq_check( 'lesson: soon items unchanged (3, not links)', 3, substr_count( $lside, 'aria-disabled="true"' ) );
+tq_check( 'lesson: same order as the dashboard', 1, preg_match( '#Home.*Courses.*Tool Vault.*My badges.*Messages.*Live Classes.*Calendar.*Discussions.*Explore Courses.*Profile.*Settings.*Log out#s', $lside ) );
+$lph = M::phone( $lmain );
+$lphone = $view->phone(
+	array(
+		'lesson'   => true,
+		'id'       => '7',
+		'bar'      => $lph['bar'],
+		'more'     => $lph['more'],
+		'account'  => $add( $m['account'], '' ),
+		'back_url' => 'https://example.test/',
+		'more_svg' => '',
+		'back_svg' => '',
+	) + $lab
+);
+tq_check( 'lesson phone: no Alpine attributes', 0, preg_match( '#x-data|x-ref|x-show|@click|:aria#', $lphone ) );
+tq_check( 'lesson phone: More button controls a hidden role=menu list', 1, preg_match( '#<button type="button" data-tq-more aria-controls="tq-ls-more-7" aria-expanded="false" aria-haspopup="true">.*<div id="tq-ls-more-7" class="[^"]*" role="menu" aria-label="More" data-tq-more-list hidden>#s', $lphone ) );
+tq_check( 'lesson phone: bar Home, Courses, Tool Vault', 1, preg_match( '#Home</span></a></li><li><a class="" href="[^"]*courses/" data-tq-leave>.*Courses</span></a></li><li><a class="" href="\#tq-vault" data-tq-nav="vault">#s', $lphone ) );
+tq_check( 'lesson phone: menu items are role=menuitem, Back to Site saves first', 1, preg_match( '#<a role="menuitem" href="https://example.test/" data-tq-leave>.*Back to Site#s', $lphone ) );
+tq_check( 'lesson phone: separator before account items', 1, preg_match( '#role="separator"></li>.*Profile.*Settings.*Log out#s', $lphone ) );
+tq_check( 'dashboard markup unchanged when lesson is not set', false, strpos( $side . $phone, 'data-tq-' ) );
+$llogo = $view->sidebar( array( 'lesson' => true, 'logo' => '<span class="tutor-brand-logo"></span>', 'home_url' => 'https://example.test/', 'main' => array(), 'account' => array() ) + $lab );
+tq_check( 'lesson: the logo link saves first too', 1, substr_count( $llogo, 'class="tutor-dashboard-sidebar-logo" data-tq-leave>' ) );
 
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures ? 1 : 0 );
