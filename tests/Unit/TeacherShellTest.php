@@ -177,5 +177,19 @@ tcheck( 'teacher current', true, false !== strpos( $b, 'data-tq-switch="teacher"
 tcheck( 'learner link', true, false !== strpos( $b, 'href="https://example.test/lesson/#tq-home" data-tq-switch="learner"' ) );
 tcheck( 'topbar marker', true, false !== strpos( $b, 'data-tq-topbar' ) );
 
+echo "--- 0.9.1 Tutor statistics\n";
+tcheck( 'statistics label', 'Tutor statistics', $lab['tutor_home'] );
+$sg = MenuRules::teacher( $tutor, $urls + array( 'tutor_home' => 'https://example.test/dashboard/?tq_tutor_home=1' ), $lab );
+foreach ( $sg as $g => $group ) {
+	foreach ( $group['entries'] as $i => $e ) {
+		$sg[ $g ]['entries'][ $i ]['current'] = 'tutor-home' === $e['key'];
+	}
+}
+$s1 = ( new TeacherShell() )->markup( array( 'id' => 'dash', 'context' => 'tutor', 'groups' => $sg, 'phone' => MenuRules::teacher_phone( $sg, 'tutor' ), 'tools_open' => false, 'switch' => array() ) + $data );
+tcheck( 'statistics: small item with our icon, last in Course tools', 1, preg_match( '#<li class="tq-ts-item-tutor-home"><a href="https://example.test/dashboard/\?tq_tutor_home=1" class="active" aria-current="page"><svg class="tq-nav-icon"[^>]*><path d="M4 20h16[^"]*"/></svg><span>Tutor statistics</span></a></li></ul></div>#', $s1 ) );
+tcheck( 'statistics current forces Course tools open', true, false !== strpos( $s1, 'data-tq-tools data-tq-tools-current' ) && false !== strpos( $s1, 'aria-expanded="true"' ) );
+$s2 = ( new TeacherShell() )->markup( array( 'groups' => MenuRules::teacher( $tutor, $urls + array( 'tutor_home' => 'https://example.test/dashboard/?tq_tutor_home=1' ), $lab ) ) + $data );
+tcheck( 'statistics on the chapter view leaves the page', true, false !== strpos( $s2, 'href="https://example.test/dashboard/?tq_tutor_home=1" data-tq-leave' ) );
+
 echo "\n" . ( $checks - $failures ) . ' of ' . $checks . " checks passed.\n";
 exit( $failures > 0 ? 1 : 0 );

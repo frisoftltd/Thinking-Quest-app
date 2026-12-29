@@ -397,5 +397,33 @@ tq_check( 'current: nothing on the home', false, M::teacher_current( $courses, '
 tq_check( 'current: ours never', false, M::teacher_current( $byg['classroom'][0], 'overview' ) );
 tq_check( 'current: live by Tutor key', true, M::teacher_current( $byg['communication'][4], 'zoom' ) );
 
+echo '--- 0.9.1 learner Notes after Tool Vault' . PHP_EOL;
+$withnotes = $staging + array( 'notes' => tq_item( 'Notes', 'notes' ) );
+tq_check( 'notes key: right after Tool Vault', 'index,courses,tq-tool-vault,notes,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $withnotes, $urls, $labels )['main'] ) );
+tq_check( 'notes: not listed as extra', array(), M::menu( $withnotes, $urls, $labels )['extra'] );
+$titled = $staging + array( 'pro-notebook' => tq_item( 'Notes', 'pro-notebook' ) );
+tq_check( 'item titled Notes: right after Tool Vault', 'index,courses,tq-tool-vault,pro-notebook,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $titled, $urls, $labels )['main'] ) );
+tq_check( 'no Notes: order unchanged', 'index,courses,tq-tool-vault,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $staging, $urls, $labels )['main'] ) );
+$novault = $staging;
+unset( $novault['tq-tool-vault'] );
+$novault['my-notes'] = tq_item( 'My Notes', 'my-notes' );
+tq_check( 'no Tool Vault: Notes after Courses', 'index,courses,my-notes,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $novault, $urls, $labels )['main'] ) );
+
+echo '--- 0.9.1 Tutor statistics (escape hatch)' . PHP_EOL;
+$th  = M::teacher( $tins, $turls + array( 'tutor_home' => 'https://example.test/dashboard/?tq_tutor_home=1' ), $tlab + array( 'tutor_home' => 'Tutor statistics' ) );
+$thg = array();
+foreach ( $th as $g ) {
+	$thg[ $g['key'] ] = $g['entries'];
+}
+$last = end( $thg['tools'] );
+tq_check( 'statistics: last Course tools entry', array( 'tutor-home', 'Tutor statistics', 'ours', 'https://example.test/dashboard/?tq_tutor_home=1' ), array( $last['key'], $last['title'], $last['kind'], $last['url'] ) );
+tq_check( 'statistics: Tutor items keep their order before it', array_column( $byg['tools'], 'key' ), array_slice( array_column( $thg['tools'], 'key' ), 0, -1 ) );
+tq_check( 'statistics: never current by Tutor rule', false, M::teacher_current( $last, '' ) );
+tq_check( 'statistics: left out without an address', false, in_array( 'tutor-home', array_column( $byg['tools'], 'key' ), true ) );
+$only = M::teacher( array(), array( 'tutor_home' => 'https://example.test/dashboard/?tq_tutor_home=1' ), $tlab );
+tq_check( 'statistics alone still makes Course tools', array( 'classroom', 'assessment', 'communication', 'tools' ), array_column( $only, 'key' ) );
+$tph = M::teacher_phone( $th, 'tutor' );
+tq_check( 'statistics: under More on the phone', true, in_array( 'tutor-home', array_column( $tph['more'], 'key' ), true ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures ? 1 : 0 );

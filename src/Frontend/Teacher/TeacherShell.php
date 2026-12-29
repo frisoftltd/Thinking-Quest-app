@@ -42,6 +42,7 @@ final class TeacherShell {
 		'report'    => 'M4 20V10 M10 20V4 M16 20v-7 M21 20H3',
 		'discuss'   => 'M3 5h12v8H8l-5 4z M17 9h4v9l-3-2.5h-6v-2.5',
 		'switch'    => 'M4 8h13l-3-3 M20 16H7l3 3',
+		'stats'     => 'M4 20h16 M7 17v-5 M12 17V7 M17 17v-8',
 		'chevron'   => 'M6 9l6 6 6-6',
 		'more'      => 'M5 12h.01 M12 12h.01 M19 12h.01',
 	);
@@ -80,6 +81,7 @@ final class TeacherShell {
 			'profile'    => __( 'Profile', 'tangnest-thinking-quest' ),
 			'settings'   => __( 'Settings', 'tangnest-thinking-quest' ),
 			'switch'     => __( 'Switch to learner view', 'tangnest-thinking-quest' ),
+			'tutor_home' => __( 'Tutor statistics', 'tangnest-thinking-quest' ),
 			'logout'     => __( 'Log out', 'tangnest-thinking-quest' ),
 		);
 	}

@@ -146,6 +146,17 @@ body.tq-ws-shell.tq-ws-teacher .tq-ls .tutor-dashboard-sidebar ul.tq-nav-account
 	border-top: 0;
 }
 
+/* "Tutor statistics": a small link at the end of Course tools (?tq_tutor_home=1). */
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-item-tutor-home a {
+	min-height: 36px;
+	font-size: 13px;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-item-tutor-home .tq-nav-icon {
+	width: 18px;
+	height: 18px;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-toggle svg {
 		transition: none;

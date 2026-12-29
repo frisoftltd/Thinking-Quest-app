@@ -15,6 +15,7 @@
 namespace Tangnest\ThinkingQuest\Frontend\Teacher;
 
 use Tangnest\ThinkingQuest\Domain\MenuRules;
+use Tangnest\ThinkingQuest\Integration\StaffLanding;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -41,6 +42,7 @@ final class StaffMenu {
 	 *     @type string $landing Class overview address (Tutor pages).
 	 *     @type bool   $project The chapter has project stages.
 	 *     @type string $slug    Tutor's dashboard page query var (Tutor pages).
+	 *     @type bool   $tutor_home Tutor's Home shown through ?tq_tutor_home=1 (Tutor pages).
 	 * }
 	 * @return array TeacherShell::render() data.
 	 */
@@ -63,11 +65,13 @@ final class StaffMenu {
 			);
 		}
 		$switch = $this->adapter->switch_view_request();
+		$dash   = (string) $this->adapter->dashboard_url();
 		$urls  += array(
-			'profile'  => (string) $this->adapter->account_url( 'profile' ),
-			'settings' => (string) $this->adapter->account_url( 'settings' ),
-			'switch'   => $switch ? (string) $this->adapter->dashboard_url() : '',
-			'logout'   => (string) $this->adapter->logout_url(),
+			'tutor_home' => '' !== $dash ? add_query_arg( StaffLanding::ESCAPE, '1', $dash ) : '',
+			'profile'    => (string) $this->adapter->account_url( 'profile' ),
+			'settings'   => (string) $this->adapter->account_url( 'settings' ),
+			'switch'     => $switch ? $dash : '',
+			'logout'     => (string) $this->adapter->logout_url(),
 		);
 		$slug   = isset( $o['slug'] ) ? (string) $o['slug'] : '';
 		$kids   = $this->adapter->is_kids_mode();
@@ -75,6 +79,9 @@ final class StaffMenu {
 		foreach ( $groups as $g => $group ) {
 			foreach ( $group['entries'] as $i => $e ) {
 				$cur = 'tutor' === $context && MenuRules::teacher_current( $e, $slug );
+				if ( 'tutor-home' === $e['key'] ) {
+					$cur = 'tutor' === $context && '' === $slug && ! empty( $o['tutor_home'] );
+				}
 				$e['current'] = $cur;
 				if ( 'tutor' === $e['kind'] ) {
 					$e['svg']   = $this->adapter->svg_icon( ( $cur && ! $kids ) ? $e['active_icon'] : $e['icon'], 24 );

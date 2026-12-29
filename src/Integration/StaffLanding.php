@@ -10,6 +10,10 @@
  * - template_redirect (9): Tutor's dashboard home (GET / HEAD) sends the same staff member to
  *   the Class overview, once per 15 seconds per user (a transient guards against loops).
  *
+ * - ?tq_tutor_home=1 on the dashboard home: no redirect, Tutor's instructor Home is shown once
+ *   inside the staff shell ("Tutor statistics" at the end of Course tools links to it).
+ * - wp_logout clears the user's loop guard.
+ *
  * Nothing happens while the "New Home dashboard" setting is off, without schema 14, in Tutor's
  * learner view, or when no chapter can be found (Tutor's default stays).
  *
@@ -32,6 +36,9 @@ final class StaffLanding {
 	const GUARD     = 'tq_land_';
 	const GUARD_TTL = 15;
 
+	/** Query argument: show Tutor's instructor Home once instead of redirecting. */
+	const ESCAPE = 'tq_tutor_home';
+
 	/** @var TutorAdapter */
 	private $adapter;
 
@@ -49,6 +56,32 @@ final class StaffLanding {
 	public function register() {
 		$this->adapter->on_login_redirect( array( $this, 'login_redirect' ) );
 		add_action( 'template_redirect', array( $this, 'dashboard_redirect' ), 9 );
+		add_action( 'wp_logout', array( $this, 'clear_guard' ), 10, 1 );
+	}
+
+	/**
+	 * Was Tutor's instructor Home asked for (?tq_tutor_home=1)?
+	 *
+	 * @return bool
+	 */
+	public static function tutor_home_requested() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display flag.
+		return isset( $_GET[ self::ESCAPE ] ) && is_string( $_GET[ self::ESCAPE ] ) && '1' === sanitize_key( wp_unslash( $_GET[ self::ESCAPE ] ) );
+	}
+
+	/**
+	 * Action wp_logout: forget the loop guard of the user who logged out.
+	 *
+	 * @param int $user_id User id (WordPress 5.5 and later; else the current user).
+	 */
+	public function clear_guard( $user_id = 0 ) {
+		$uid = (int) $user_id;
+		if ( $uid <= 0 ) {
+			$uid = (int) get_current_user_id();
+		}
+		if ( $uid > 0 ) {
+			delete_transient( self::GUARD . $uid );
+		}
 	}
 
 	/**
@@ -207,6 +240,9 @@ final class StaffLanding {
 		}
 		if ( ! $this->adapter->is_dashboard_home() || ! $this->is_staff() ) {
 			return '';
+		}
+		if ( self::tutor_home_requested() ) {
+			return ''; // Tutor's instructor Home, once, inside the staff shell.
 		}
 		$target = $this->nav->url();
 		if ( '' === $target ) {

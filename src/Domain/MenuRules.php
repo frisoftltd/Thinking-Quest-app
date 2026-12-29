@@ -38,6 +38,12 @@ final class MenuRules {
 	/** Placed by name, in this order, before the other Tutor items. */
 	const PLACED = array( 'index', 'courses', 'tq-tool-vault' );
 
+	/**
+	 * 0.9.2: Tutor Pro's learner "Notes" item goes right after Tool Vault. Its key is not known
+	 * without the Pro source: these keys, else an item titled "Notes".
+	 */
+	const NOTES_KEYS = array( 'notes', 'my-notes', 'note', 'tutor-notes' );
+
 	/** Placed after Live Classes. */
 	const PLACED_AFTER_LIVE = array( 'calendar', 'discussions' );
 
@@ -78,6 +84,25 @@ final class MenuRules {
 				$main[] = $items[ $key ];
 				$used[] = $key;
 			}
+		}
+		$notes = '';
+		foreach ( self::NOTES_KEYS as $key ) {
+			if ( isset( $items[ $key ] ) ) {
+				$notes = $key;
+				break;
+			}
+		}
+		if ( '' === $notes ) {
+			foreach ( $items as $key => $item ) {
+				if ( ! in_array( $key, $used, true ) && 'notes' === strtolower( trim( $item['title'] ) ) ) {
+					$notes = $key;
+					break;
+				}
+			}
+		}
+		if ( '' !== $notes ) {
+			$main[] = $items[ $notes ];
+			$used[] = $notes;
 		}
 		$main[] = self::soon( 'my-badges', self::label( $labels, 'badges' ), 'badge' );
 		$main[] = self::soon( 'messages', self::label( $labels, 'messages' ), 'message' );
@@ -154,9 +179,11 @@ final class MenuRules {
 	 *
 	 * @param array $tutor  Tutor's instructor items: key => array( 'title', 'url', 'icon', 'active_icon' ).
 	 * @param array $urls   'overview', 'activities', 'projects' ('' = soon), 'profile',
-	 *                      'settings', 'logout', 'switch' ('' = left out).
+	 *                      'settings', 'logout', 'switch', 'tutor_home' ('' = left out).
+	 *                      'tutor_home' ("Tutor statistics") is the last Course tools entry.
 	 * @param array $labels 'overview', 'learners', 'activities', 'projects', 'exams', 'badges',
-	 *                      'messages', 'reports', 'live', 'profile', 'settings', 'switch', 'logout'.
+	 *                      'messages', 'reports', 'live', 'profile', 'settings', 'switch', 'logout',
+	 *                      'tutor_home'.
 	 * @return array[] Groups: array( 'key', 'entries' => entry[] ) with entries as menu(); our
 	 *                 entries have kind 'ours' (or 'soon'); the switch has kind 'switch'.
 	 */
@@ -227,6 +254,9 @@ final class MenuRules {
 			if ( ! in_array( $key, $used, true ) && ! in_array( $key, self::LIVE_KEYS, true ) ) {
 				$tools[] = $item;
 			}
+		}
+		if ( '' !== $url( 'tutor_home' ) ) {
+			$tools[] = self::entry( 'tutor-home', self::label( $labels, 'tutor_home' ), $url( 'tutor_home' ), 'ours', 'stats' );
 		}
 		$account = array();
 		foreach ( array( 'profile' => 'user', 'settings' => 'gear', 'switch' => 'switch', 'logout' => 'logout' ) as $key => $icon ) {

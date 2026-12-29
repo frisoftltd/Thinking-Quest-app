@@ -435,11 +435,12 @@ final class TutorDashboard {
 		$nav  = $this->staff->nav();
 		$menu = ( new StaffMenu( $this->adapter ) )->build(
 			array(
-				'context' => 'tutor',
-				'id'      => 'dash',
-				'landing' => $nav->url(),
-				'project' => $nav->has_project(),
-				'slug'    => $this->adapter->dashboard_slug(),
+				'context'    => 'tutor',
+				'id'         => 'dash',
+				'landing'    => $nav->url(),
+				'project'    => $nav->has_project(),
+				'slug'       => $this->adapter->dashboard_slug(),
+				'tutor_home' => StaffLanding::tutor_home_requested(),
 			)
 		);
 		( new TeacherShell() )->render( $menu );

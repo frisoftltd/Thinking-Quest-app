@@ -173,6 +173,13 @@ html:not([data-tutor-theme="dark"]):not([data-tutor-contrast="high"]) body.tq-st
 	--tutor-surface-brand-tertiary: #eefbf9;
 	--tutor-actions-brand-secondary: #ddf6f3;
 	--tutor-actions-brand-tertiary: #eefbf9;
+	/* Tabs: Tutor's light blue fills become our light teal (brand text keeps 4.5:1 on them). */
+	--tutor-tab-l3: #eefbf9;
+	--tutor-tab-l3-hover: #eefbf9;
+	--tutor-tab-l3-active: #eefbf9;
+	--tutor-tab-l3-active-hover: #eefbf9;
+	--tutor-tab-sidebar-l2-active: #eefbf9;
+	--tutor-tab-sidebar-l4-active: #eefbf9;
 }
 
 html:not([data-tutor-theme="dark"]):not([data-tutor-contrast="high"]) body.tq-staff-restyle .tutor-dashboard-body,

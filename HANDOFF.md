@@ -2,9 +2,12 @@
 
 ## Version
 
-- Released: 0.9.1 (staff dashboard: teachers land on the Class overview after logging in, one
-  grouped navy menu on Tutor's instructor pages and in the chapter view, menu scrolls in short windows).
-- Previous: 0.9.0 (teacher workspace: Class overview, review queue and step-by-step reviews with
+- Released: 0.9.2 (staff dashboard completed: "Tutor statistics" opens Tutor's instructor Home once
+  inside the shell (?tq_tutor_home=1), Tutor Pro's learner Notes item after Tool Vault, landing guard
+  cleared on logout, tab colours with 4.5:1 contrast).
+- Previous: 0.9.1 (staff dashboard: teachers land on the Class overview after logging in, one
+  grouped navy menu on Tutor's instructor pages and in the chapter view, menu scrolls in short windows),
+  0.9.0 (teacher workspace: Class overview, review queue and step-by-step reviews with
   questions and learner replies; Tutor instructor menu item),
   0.8.4 (staff preview of a chapter shows the learner view: the 0.8.3 app shell and the
   learner Home, read-only),
@@ -29,7 +32,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 14 with 0.9.0 and 0.9.1 (0.9.1 has no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
+- Database schema: 14 with 0.9.0 to 0.9.2 (0.9.1 and 0.9.2 have no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
   `tq_items.chapter_status`; it runs on the first page load after Update Now; step reviews are used only
   while the setting "New Home dashboard" is on); 13 with 0.8.0 to 0.8.4 (0.8.1 to 0.8.4 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
@@ -54,7 +57,7 @@
   look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), one app shell
   on the lesson page released (0.8.3), staff preview as the learner view released (0.8.4), setting off by default, not tested on staging.
 - Phase 7: teacher workspace and step reviews — released (0.9.0); staff dashboard (landing, grouped
-  menu on Tutor's instructor pages) released (0.9.1); class roster (My learners) not built yet; used
+  menu on Tutor's instructor pages) released (0.9.1), completed with the escape hatch (0.9.2); class roster (My learners) not built yet; used
   only with the setting on; not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
@@ -993,8 +996,78 @@
   when the window is short, the current item is scrolled into view; CSS and a small script only, no
   markup change for learners.
 
+### Staff dashboard completed (0.9.2)
+
+0.9.1 was released before the 0.9.1 build brief arrived. 0.9.2 adds what that brief asked for on top
+of 0.9.1. Still no migration (schema 14); setting off = exactly 0.9.0; no Tutor file edited.
+
+- Landing rules (unchanged from 0.9.1): after wp-login with no redirect_to, or with redirect_to =
+  Tutor's dashboard home, staff (course instructor, or administrator with private access, in Tutor's
+  instructor view, with a published mapped chapter they may review) go to the Class overview. An
+  explicit redirect_to (wp-admin or any other page) is kept. Never for failed, AJAX, REST, interim or
+  reauth logins; a failing lookup keeps Tutor's default. The WordPress admin bar stays. Tutor's
+  dashboard home (GET/HEAD) redirects the same staff to the Class overview, guarded by the transient
+  `tq_land_<user id>` (15 seconds).
+- Escape hatch: `/dashboard/?tq_tutor_home=1` shows Tutor's instructor Home (with Tutor's statistics)
+  once, inside the staff shell, with no redirect and without setting the guard. "Tutor statistics", a
+  small link at the end of Course tools, opens it and is marked current there. Any other value of the
+  argument redirects as usual.
+- Logout: `wp_logout` deletes the user's `tq_land_` transient, so the next login lands on the Class
+  overview again at once.
+- Learner menu: Tutor Pro's "Notes" item (kept since 0.8.2 as an unknown item) now sits right after
+  Tool Vault (after Courses when there is no Tool Vault). Its key is not known without the Pro source:
+  `MenuRules::NOTES_KEYS` (notes, my-notes, note, tutor-notes), else the first item titled "Notes".
+  Without a Notes item the learner menu is byte-identical to 0.9.0.
+- Course tools toggle: a real button (Enter and Space), `aria-controls` points at the list, the
+  chevron turns when open (no motion with reduced motion), open/closed kept in this browser only
+  (localStorage `tq-ts-tools`).
+- Pro pages with unknown markup: only the chrome (header, sidebar, phone bar) is replaced; nothing
+  inside Tutor's content column is moved or rewritten.
+- Restyle: Tutor's focus rings stay visible; Tutor's tab fills (`--tutor-tab-l3*`,
+  `--tutor-tab-sidebar-l2/l4-active`) become our light teal #eefbf9, so brand text on the active tab
+  is 4.5:1 or more.
+
+Teacher menu (chapter view and Tutor's instructor pages):
+
+| Group | Entry | Where it goes |
+| --- | --- | --- |
+| Classroom | Class overview | first mapped chapter, `?tq_view=teacher#tq-teacher` |
+| Classroom | My learners | Soon |
+| Assessment | Activities, My projects | `#tq-t-activities`, `#tq-t-projects` (My projects Soon without stages) |
+| Assessment | Examinations, Thinking badges | Soon |
+| Communication | Messages, Progress reports | Soon |
+| Communication | Discussions, Announcements | Tutor's own menu URLs |
+| Communication | Live Classes | Tutor Pro Zoom / Google Meet item URL, else Soon |
+| Course tools | Courses, Quiz Attempts, Assignments, Certificate, Analytics, other Pro items | Tutor's own URLs, Tutor's order |
+| Course tools | Tutor statistics | `/dashboard/?tq_tutor_home=1` |
+| Account | Profile, Settings, Switch to learner view, Log out | Tutor's account URLs; the switch posts to Tutor's `tutor_switch_profile` |
+
+Not listed: Tutor's Home, the 0.9.0 "Thinking Quest" item, course and bundle builders, Withdraw,
+Become an instructor, Reviews, Billing (their pages still work by URL). Phone bar: Class overview,
+Activities, Discussions, Courses, More.
+
+Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announcements, discussions,
+account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
+bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
+
 
 ## Tests run
+
+- 0.9.2, outside the repo unless named: `php -l` on all 120 PHP files, `node --check` on all 18 JS
+  files, unit tests 29 suites 2029 checks (PHP 22 suites 1612, JS 7 suites 417; `MenuRulesTest` 134
+  with Notes and Tutor statistics, `TeacherShellTest` 53). 0.8.0 flow 733 of 733 on a local MariaDB with
+  made-up data (new: ?tq_tutor_home=1 for instructor and administrator, guard not set, other values,
+  non-string value; logout clears the guard, with and without a user id; hooks registered; staff shell
+  on the escape page with Tutor statistics current). Rollback: 0.8.4 code on the schema-14 database
+  16 of 16; 0.9.0 code and 0.9.2 code 6 of 6 each. Headless Edge: staff shell suite 44 jobs 1202 of
+  1202 (escape page at 1440, 1024 and 390 added); real-keyboard check 182 of 182 (no console errors on
+  17 pages, Pro-like script runs and keeps its place in the content column at 1440 and 390, toggle with
+  Enter and Space, aria-controls, chevron, focus rings on the toggle, buttons and tabs, text contrast
+  4.5:1 or more on buttons and tabs); 0.9.0 teacher and learner suite 246 of 246; dashboard menu 2542 of 2542; staff preview 1278 of
+  1278; lesson shell 1040 of 1040. Setting-off markup vs 0.9.0 20 of 20 identical; learner pages vs
+  0.9.0 22 of 22 identical (inlined CSS/JS set aside). The Home, lesson and 0.7.1 browser suites were
+  still running when 0.9.2 was committed (owner's choice); their results are in the release report. Leak check of the zip contents: nothing new.
+- Correction: the 0.9.1 line below says "2114 checks"; the per-suite counts add up to 2014.
 
 - 0.9.1, outside the repo unless named: `php -l` on all 120 PHP files, `node --check` on all 18 JS
   files, unit tests 29 suites 2114 checks (`ShellRulesTest` 67 with staff and login-target rules,
@@ -1348,6 +1421,25 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Staff dashboard completed (0.9.2) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 +
+Pro 4.2.5; report PASSED / FAILED per line, with the 0.9.0 list if not yet sent):
+1. Update Now; plugin 0.9.2; schema 14 unchanged.
+2. Log out. Sign in at /wp-login.php as yourself with no redirect: you land on Class overview.
+3. Open /dashboard/: Class overview again. Open /dashboard/?tq_tutor_home=1: Tutor's Home inside the
+   navy shell, Tutor statistics visible.
+4. Menu: Course tools folds and unfolds and remembers it after reload; Courses, Quiz Attempts,
+   Assignments, Certificate, Analytics open inside the shell with our colours; the course builder
+   opens in Tutor's own look.
+5. Announcements, Discussions, Live Classes (or Soon) under Communication; Profile, Settings, Log out.
+6. Shrink the window to about 700px tall: the menu scrolls, the rocket disappears, the current item
+   is visible. Same on a learner account.
+7. As the test learner: menu unchanged except Notes now sits after Tool Vault; Home and activities as
+   before.
+8. Second admin WITHOUT private access, or a teacher of another course: Tutor's normal dashboard,
+   no redirect.
+9. Turn the Home setting OFF: no redirects, Tutor's own dashboard for everyone. Turn it ON again.
+10. Phone width 390: phone bar Class overview, Activities, Discussions, Courses, More.
+
 Staff dashboard (0.9.1) — NOT RUN: WordPress staging with Tutor 4.2.5 (and Tutor Pro if present),
 real devices, real keyboard and screen readers. Setting on, schema 14, made-up accounts only:
 (1) the course instructor logs in on wp-login without redirect_to: lands on the Class overview;
@@ -1657,6 +1749,17 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Staff dashboard completed (0.9.2):
+
+- Not verifiable without the Tutor Pro source: the key of Pro's learner "Notes" item (matched by key
+  list or title), the markup and scripts of Pro pages (Assignments, Certificate, Analytics, Zoom,
+  Google Meet, bundles; checked only on Pro-like mock pages), and Tutor's instructor Home statistics
+  markup under the escape hatch (not restyled).
+- In Tutor's dark and high-contrast modes the restyle is off by design; Tutor's own active tab there
+  measures about 3.3:1 (dark) and 4.3:1 (high contrast) on the mock pages — Tutor's colours, not ours.
+- The 0.9.0 "Thinking Quest" item was a Tutor dashboard rewrite slug; it is no longer added. The old
+  slug is harmless and needs no flush.
+
 Staff dashboard (0.9.1):
 
 - The loop guard means a second visit to Tutor's dashboard home within 15 seconds shows Tutor's
@@ -1921,6 +2024,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.9.2 release: on staging, take a database backup, update, check `tq_db_version` = 14 (no
+migration), run the 0.9.2 NOT RUN list (it replaces the 0.9.1 list; made-up accounts only), then the
+0.9.0 list.
 
 After the 0.9.1 release: on staging, update, check `tq_db_version` = 14 (no migration), run the 0.9.1
 NOT RUN list (made-up accounts only), then the 0.9.0 list.
