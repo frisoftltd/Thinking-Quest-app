@@ -329,18 +329,23 @@ final class TutorDashboard {
 	 * learner does not get Home. Nothing is current (workspace.js marks Tool Vault while it is
 	 * open); Tool Vault opens this chapter's own #tq-vault.
 	 *
+	 * 0.8.4: $preview = staff preview of the lesson (setting on, any staff member): the LEARNER
+	 * menu (Tutor's learner items, not the instructor menu Tutor gives staff), Home opens this
+	 * page's #tq-home, Tool Vault is added here (the dashboard adds it only for Home learners).
+	 *
+	 * @param bool $preview Staff preview.
 	 * @return array|null Entries with icons, labels and the logo for LearnerMenu / DashboardChrome.
 	 */
-	public function lesson_menu() {
-		if ( ! $this->enabled() || ! $this->home->shows_home() ) {
+	public function lesson_menu( $preview = false ) {
+		if ( ! $this->enabled() || ( ! $preview && ! $this->home->shows_home() ) ) {
 			return null;
 		}
-		$menu = $this->menu();
+		$menu = $preview ? $this->preview_menu() : $this->menu();
 		if ( empty( $menu['main'] ) ) {
 			return null;
 		}
-		$size = $this->kids_size( 24, 20 );
-		$main = $this->lesson_entries( $menu['main'] );
+		$size = $preview ? 24 : $this->kids_size( 24, 20 );
+		$main = $this->lesson_entries( $menu['main'], $preview );
 		$user = get_userdata( (int) get_current_user_id() );
 		$uid  = (int) get_current_user_id();
 		$ph   = MenuRules::phone( $main );
@@ -351,11 +356,11 @@ final class TutorDashboard {
 			'main'      => $this->with_lesson_icons( $main, $size ),
 			'account'   => $this->with_lesson_icons( $menu['account'], $size ),
 			'bar'       => $this->with_lesson_icons( $ph['bar'], 20 ),
-			'more'      => $this->with_lesson_icons( $ph['more'], $this->kids_size( 20, 16 ) ),
-			'more_acc'  => $this->with_lesson_icons( $menu['account'], $this->kids_size( 20, 16 ) ),
+			'more'      => $this->with_lesson_icons( $ph['more'], $preview ? 20 : $this->kids_size( 20, 16 ) ),
+			'more_acc'  => $this->with_lesson_icons( $menu['account'], $preview ? 20 : $this->kids_size( 20, 16 ) ),
 			'back_url'  => home_url( '/' ),
 			'more_svg'  => $this->adapter->svg_icon( 'ellipses', 20 ),
-			'back_svg'  => $this->adapter->svg_icon( 'back-2', $this->kids_size( 20, 16 ) ),
+			'back_svg'  => $this->adapter->svg_icon( 'back-2', $preview ? 20 : $this->kids_size( 20, 16 ) ),
 			'initials'  => MenuRules::initials(
 				(string) get_user_meta( $uid, 'first_name', true ),
 				(string) get_user_meta( $uid, 'last_name', true ),
@@ -366,18 +371,53 @@ final class TutorDashboard {
 	}
 
 	/**
-	 * 0.8.3: Tool Vault points to this page's #tq-vault.
+	 * 0.8.3: Tool Vault points to this page's #tq-vault. 0.8.4: in staff preview Home points to
+	 * this page's #tq-home (staff have Tutor's instructor dashboard at the dashboard address).
 	 *
 	 * @param array $entries Main entries.
+	 * @param bool  $preview Staff preview.
 	 * @return array
 	 */
-	private function lesson_entries( array $entries ) {
+	private function lesson_entries( array $entries, $preview = false ) {
 		foreach ( $entries as $i => $e ) {
 			if ( 'tq-tool-vault' === $e['key'] ) {
 				$entries[ $i ]['url'] = '#tq-vault';
+			} elseif ( $preview && 'index' === $e['key'] ) {
+				$entries[ $i ]['url'] = '#tq-home';
 			}
 		}
 		return $entries;
+	}
+
+	/**
+	 * 0.8.4: the learner menu for staff preview: Tutor's learner items plus Tool Vault after
+	 * Courses (its address is set to #tq-vault by lesson_entries()).
+	 *
+	 * @return array
+	 */
+	private function preview_menu() {
+		$items = array();
+		foreach ( $this->adapter->learner_nav_items() as $key => $item ) {
+			$items[ $key ] = $item;
+			if ( 'courses' === $key ) {
+				$items['tq-tool-vault'] = array(
+					'title'       => __( 'Tool Vault', 'tangnest-thinking-quest' ),
+					'url'         => '#tq-vault',
+					'icon'        => 'bulb-line',
+					'active_icon' => 'bulb',
+				);
+			}
+		}
+		return MenuRules::menu(
+			$items,
+			array(
+				'explore'  => $this->adapter->course_archive_url(),
+				'profile'  => $this->adapter->account_url( 'profile' ),
+				'settings' => $this->adapter->account_url( 'settings' ),
+				'logout'   => $this->adapter->logout_url(),
+			),
+			$this->menu_labels()
+		);
 	}
 
 	/**
@@ -410,18 +450,25 @@ final class TutorDashboard {
 					'settings' => $this->adapter->account_url( 'settings' ),
 					'logout'   => $this->adapter->logout_url(),
 				),
-				array(
-					'badges'   => __( 'My badges', 'tangnest-thinking-quest' ),
-					'messages' => __( 'Messages', 'tangnest-thinking-quest' ),
-					'live'     => __( 'Live Classes', 'tangnest-thinking-quest' ),
-					'explore'  => __( 'Explore Courses', 'tangnest-thinking-quest' ),
-					'profile'  => __( 'Profile', 'tangnest-thinking-quest' ),
-					'settings' => __( 'Settings', 'tangnest-thinking-quest' ),
-					'logout'   => __( 'Log out', 'tangnest-thinking-quest' ),
-				)
+				$this->menu_labels()
 			);
 		}
 		return $this->menu;
+	}
+
+	/**
+	 * @return array Labels for MenuRules::menu().
+	 */
+	private function menu_labels() {
+		return array(
+			'badges'   => __( 'My badges', 'tangnest-thinking-quest' ),
+			'messages' => __( 'Messages', 'tangnest-thinking-quest' ),
+			'live'     => __( 'Live Classes', 'tangnest-thinking-quest' ),
+			'explore'  => __( 'Explore Courses', 'tangnest-thinking-quest' ),
+			'profile'  => __( 'Profile', 'tangnest-thinking-quest' ),
+			'settings' => __( 'Settings', 'tangnest-thinking-quest' ),
+			'logout'   => __( 'Log out', 'tangnest-thinking-quest' ),
+		);
 	}
 
 	/**

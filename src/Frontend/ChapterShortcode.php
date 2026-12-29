@@ -21,6 +21,7 @@ use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
+use Tangnest\ThinkingQuest\Domain\ShellRules;
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
@@ -70,6 +71,10 @@ final class ChapterShortcode {
 	/** 0.8.3: the dashboard's menu and slim bar on the lesson page (Home learners only). */
 	const LS_HANDLE = 'tq-lesson-shell';
 	const LS_CSS    = 'assets/src/styles/lesson-shell.css';
+
+	/** 0.8.4: the learner dashboard's Home styles, for Home inside the lesson in staff preview. */
+	const DASH_CSS    = 'assets/src/styles/dashboard.css';
+	const DASH_HANDLE = 'tq-dashboard';
 
 	/** @var TutorAdapter */
 	private $adapter;
@@ -347,6 +352,14 @@ final class ChapterShortcode {
 			// before the page is drawn; replace() adds no history entry, so Back skips the lesson.
 			echo '<script>(function(){var h=window.location.hash;if(document.body){document.body.classList.add(' . ( $workspace['shell'] ? '"tq-ws-shell"' : '"tq-ws-dash"' ) . ');}if(h===""||h==="#"||h==="#tq-home"){document.documentElement.classList.add("tq-dash-leaving");window.location.replace(' . wp_json_encode( $workspace['dash'] ) . ');}}());</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-encoded URL.
 		}
+		if ( $workspace && ! empty( $workspace['preview'] ) ) {
+			// 0.8.4: staff preview in the learner shell; a teacher screen address opens today's teacher view.
+			echo '<script>(function(){if(document.body){document.body.classList.add("tq-ws-shell","tq-ws-preview");}if(/^#tq-(teacher|learner-[0-9]+)$/.test(window.location.hash)){document.documentElement.classList.add("tq-dash-leaving");window.location.replace(' . wp_json_encode( $workspace['teacher_base'] ) . '+window.location.hash);}}());</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-encoded URL.
+			if ( ! wp_style_is( self::DASH_HANDLE, 'enqueued' ) && ! wp_style_is( self::DASH_HANDLE, 'done' ) ) {
+				$css = str_replace( '../../img/', esc_url_raw( TQ_PLUGIN_URL . 'assets/img/' ), $this->read_asset( self::DASH_CSS ) );
+				echo '<style id="tq-preview-home-inline-css">' . str_ireplace( '</style', '<\/style', $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
+			}
+		}
 		if ( $workspace && $workspace['shell'] && ! wp_style_is( self::LS_HANDLE, 'enqueued' ) && ! wp_style_is( self::LS_HANDLE, 'done' ) ) {
 			// 0.8.3: the page was not recognised early enough: print the shell's styles here.
 			$css = str_replace( '../../img/', esc_url_raw( TQ_PLUGIN_URL . 'assets/img/' ), $this->read_asset( self::LS_CSS ) );
@@ -428,7 +441,7 @@ final class ChapterShortcode {
 	 * @param array      $items    0.7.1: the learner's own items keyed by item key (none in preview).
 	 * @param array      $versions 0.7.1: activity key => version 3 activity (title) or null.
 	 * @param array      $locks    0.7.1: activity key => ActivityVersion::locked_by().
-	 * @return array{menu: array, home: array, dash: string, shell: bool, js: array}
+	 * @return array{menu: array, home: array, dash: string, shell: bool, preview: bool, teacher_base: string, js: array}
 	 */
 	private function workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user, $items = array(), $versions = array(), $locks = array() ) {
 		$project_on = Migrator::project_ready() && (bool) ContentRepository::stage_keys( $content );
@@ -462,6 +475,27 @@ final class ChapterShortcode {
 		// 0.8.3: the same learner sees the dashboard's menu and slim bar here (teacher preview never).
 		$chrome = ( '' !== $dash && $this->lesson_menu ) ? call_user_func( $this->lesson_menu ) : null;
 		$chrome = is_array( $chrome ) ? $chrome : null;
+		// 0.8.4: staff preview with the setting on gets the same shell (learner menu, Home inside the
+		// page, read-only); ?tq_view=teacher keeps today's teacher view. Learners are decided above.
+		$lesson_url   = ( $fill && $preview && $this->lesson_menu && Settings::home_dashboard() ) ? (string) $this->adapter->lesson_url( (int) $chapter['tutor_lesson_id'] ) : '';
+		$teacher_view = $preview && ShellRules::teacher_view( isset( $_GET['tq_view'] ) ? sanitize_key( wp_unslash( $_GET['tq_view'] ) ) : null ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only view choice.
+		$pv_on        = '' !== $lesson_url && ShellRules::PREVIEW === ShellRules::mode(
+			array(
+				'setting' => Settings::home_dashboard(),
+				'fill'    => $fill,
+				'preview' => $preview,
+				'menu'    => (bool) $this->lesson_menu,
+				'teacher' => $teacher_view,
+			)
+		);
+		$pv_chrome    = $pv_on ? call_user_func( $this->lesson_menu, true ) : null;
+		if ( is_array( $pv_chrome ) ) {
+			$chrome = $pv_chrome;
+		} else {
+			$pv_on = false;
+		}
+		$teacher_base = '' !== $lesson_url ? add_query_arg( 'tq_view', ShellRules::TEACHER_VIEW, $lesson_url ) : '';
+		$teacher_url  = ( $pv_on && $teacher && $open ) ? $teacher_base . '#tq-teacher' : '';
 		$places = null;
 		if ( ! $preview && $record && $this->places && Settings::home_dashboard() && Migrator::places_ready() ) {
 			$places = (object) $this->places->for_chapter( (int) $chapter['tutor_course_id'], isset( $record['user_id'] ) ? (int) $record['user_id'] : (int) get_current_user_id(), (int) $chapter['id'] );
@@ -478,6 +512,23 @@ final class ChapterShortcode {
 		);
 		if ( $chrome ) {
 			$home['top']['shell'] = array( 'initials' => isset( $chrome['initials'] ) ? (string) $chrome['initials'] : '' );
+		}
+		if ( $pv_on ) {
+			$home['top']['shell'] += array(
+				'preview' => true,
+				'teacher' => $teacher_url,
+			);
+			$panel = ( $this->dash && method_exists( $this->dash, 'preview_panel' ) ) ? $this->dash->preview_panel( (int) $chapter['tutor_course_id'], (int) $chapter['id'] ) : null;
+			if ( is_array( $panel ) ) {
+				$home['preview_home'] = array(
+					'panel'  => ShellRules::local_links( $panel, $lesson_url ),
+					'name'   => $this->first_name( $user ),
+					'action' => $lesson_url,
+				);
+			}
+		} elseif ( $teacher_view && Settings::home_dashboard() && '' !== $lesson_url && $this->lesson_menu ) {
+			// 0.8.4: today's teacher view; "Learner" goes back to the preview shell.
+			$home['top']['learner'] = $lesson_url . '#tq-home';
 		}
 
 		$js = array(
@@ -497,6 +548,9 @@ final class ChapterShortcode {
 		if ( null !== $places ) {
 			$js['places'] = $places;
 		}
+		if ( $pv_on ) {
+			$js['pshell'] = array( 'teacher' => $teacher_base ); // 0.8.4
+		}
 
 		return array(
 			'menu' => array(
@@ -515,10 +569,12 @@ final class ChapterShortcode {
 				'lesson'  => (bool) $fill,
 				'dash'    => $dash,
 			) + ( $chrome ? array( 'chrome' => $chrome ) : array() ),
-			'home'  => $home,
-			'dash'  => $dash,
-			'shell' => (bool) $chrome,
-			'js'    => $js,
+			'home'         => $home,
+			'dash'         => $dash,
+			'shell'        => (bool) $chrome,
+			'preview'      => $pv_on,
+			'teacher_base' => $teacher_base,
+			'js'           => $js,
 		);
 	}
 

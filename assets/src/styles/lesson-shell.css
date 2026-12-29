@@ -587,3 +587,75 @@ body.tq-ws-shell .tq-ws-note__anyway {
 		transition: none !important;
 	}
 }
+
+/* ---------------- 0.8.4: staff preview (body.tq-ws-preview) ---------------- */
+/* The Preview note right under the slim bar, on Home and on every screen (one note only). */
+body.tq-ws-preview .tq-chapter .tq-ls-note,
+body.tq-ws-preview .tq-work .tq-ls-note {
+	box-sizing: border-box;
+	margin: 12px 24px 0;
+	padding: 10px 14px;
+	border: 1px solid #b9d3f5;
+	border-radius: 10px;
+	background: #e7f1ff;
+	color: #205a9d;
+	font: 400 15px/1.45 Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+body.tq-ws-preview .tq-ls-note b {
+	font-weight: 700;
+}
+
+body.tq-ws-preview .tq-work .tq-work__preview:not(.tq-work__preview--file),
+body.tq-ws-preview .tq-work .tq-a3__preview {
+	display: none;
+}
+
+/* The Learner / Teacher switch in the slim bar. */
+body.tq-ws-preview .tq-tb--shell .tq-tb__switch {
+	flex: 0 0 auto;
+}
+
+/* Home inside the page: the learner dashboard's panel (dashboard.css, under data-tutor-ui="kids"). */
+body.tq-ws-preview .tq-pvh {
+	box-sizing: border-box;
+	max-width: 1350px;
+	padding: 20px 24px 32px;
+	background: #f0f6ff radial-gradient(rgba(212, 225, 243, 0.3) 1.4px, transparent 1.4px) 0 0 / 20px 20px;
+}
+
+/* Theme styles for headings and list items do not reach Home (dashboard.css sets none of these). */
+body.tq-ws-preview .tq-pvh h2,
+body.tq-ws-preview .tq-pvh h3,
+body.tq-ws-preview .tq-pvh h4 {
+	font-family: inherit;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+body.tq-ws-preview .tq-pvh li {
+	margin: 0;
+}
+
+body.tq-ws-preview .tq-pvh__sr {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	border: 0;
+	white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+	body.tq-ws-preview .tq-chapter .tq-ls-note,
+	body.tq-ws-preview .tq-work .tq-ls-note {
+		margin: 10px 16px 0;
+	}
+
+	body.tq-ws-preview .tq-pvh {
+		padding: 16px 16px 24px;
+	}
+}

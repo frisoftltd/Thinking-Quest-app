@@ -2,9 +2,11 @@
 
 ## Version
 
-- Released: 0.8.3 (Home learners: one app shell on the lesson page, the same navy menu and slim bar as
-  the dashboard).
-- Previous: 0.8.2 (Home learners: slim top bar instead of Tutor's header, menu in the pilot's order),
+- Released: 0.8.4 (staff preview of a chapter shows the learner view: the 0.8.3 app shell and the
+  learner Home, read-only).
+- Previous: 0.8.3 (Home learners: one app shell on the lesson page, the same navy menu and slim bar as
+  the dashboard),
+  0.8.2 (Home learners: slim top bar instead of Tutor's header, menu in the pilot's order),
   0.8.1 (Home look closer to the pilot: navy menu on every learner dashboard page),
   0.8.0 (Home dashboard and saved places),
   0.7.1 (Workspace reference look: My chapter home, top bar, Tool Vault, My activities),
@@ -23,7 +25,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 13 with 0.8.0, 0.8.1, 0.8.2 and 0.8.3 (0.8.1, 0.8.2 and 0.8.3 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
+- Database schema: 13 with 0.8.0 to 0.8.4 (0.8.1 to 0.8.4 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
   changes for anyone until an administrator turns it on); 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
@@ -44,7 +46,7 @@
   released (0.7.0), reference look released (0.7.1), not tested on staging.
 - Phase 6: new Home dashboard for Tutor's learner dashboard and saved places — released (0.8.0),
   look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), one app shell
-  on the lesson page released (0.8.3), setting off by default, not tested on staging.
+  on the lesson page released (0.8.3), staff preview as the learner view released (0.8.4), setting off by default, not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -869,7 +871,50 @@
   1171px window (column 936; also 1171 without a scrollbar); Tool Vault 3 cards in a row from 1024px
   to 1242px and 4 from 1243px (1228 without a scrollbar); no sideways scrolling.
 
+### Staff preview = learner view (0.8.4)
+
+- No migration (schema 13), nothing new stored, no Tutor file edited; all Tutor calls go through
+  `TutorAdapter`. Setting off = 0.7.1 (20 rendered pages identical); with the setting off the staff
+  preview stays the 0.7.1 preview.
+- Who: a teacher or administrator who may see the chapter but is not enrolled (WorkService preview
+  mode), on the mapped lesson only, with the setting on. The staff member's Kids/Modern choice is
+  ignored: the preview always shows the learner look (a `data-tutor-ui="kids"` wrapper gives the Home
+  panel its styles on a Modern account).
+- What: the 0.8.3 learner shell (navy 220px menu with the learner items from Tutor's
+  `default_menus()`, never the instructor menu; slim bar with chapter title, Course lessons, chapter
+  picker, the staff member's name and initials disc; phone bar below 1024px). Under the slim bar on
+  every preview screen a blue note: "Preview: this is what a learner sees. Nothing you type is
+  saved." Home opens the learner Home panel inside the page at `#tq-home` (same QuestHomeProvider,
+  user 0 = empty progress: Activity 1 to start, Activities 2-3 Locked; greeting with the staff
+  member's first name). Activities, Tool Vault and the project are read-only as before. Courses,
+  Discussions, Calendar, Explore, Profile and Settings open the staff member's own Tutor pages; Log
+  out works normally; Soon items as for learners.
+- Teacher switch: Learner / Teacher in the slim bar (instructor, or administrator with private
+  access). Teacher reloads the lesson with `?tq_view=teacher`, which is exactly the 0.8.3 teacher view
+  (its Learner link returns to the preview Home). Old `#tq-teacher` / `#tq-learner-N` links go to the
+  teacher view.
+- Nothing is written for the preview user: no `tq_places`, no progress, no items, no user meta, no
+  position save (checked twice in a row on the local database).
+- Other finding: a staff member who is ENROLLED in the course is treated as a learner by Tutor's
+  student view and therefore gets a real progress record and items (also in 0.8.3 and earlier).
+  Recommendation: do not enrol staff in learner courses; use the preview instead.
+
 ## Tests run
+
+- 0.8.4, outside the repo unless named: `php -l` on all 108 PHP files, `node --check` on all 16 JS
+  files, unit tests 26 suites 1706 checks (new `ShellRulesTest` 33: who gets the shell or the preview,
+  teacher view, teacher hashes, in-page links; `MenuRulesTest` 84, 6 new for the preview menu); 0.8.0
+  flow 516 of 516 on a local MariaDB with made-up data (31 new: preview shell for an instructor, an
+  administrator without and with private access and a Modern staff account; note text; Home inside
+  the page; switch rules; first name; two visits: no rows in places, progress or items and no user
+  meta; position save refused; `?tq_view=teacher`; setting off; an enrolled staff member gets a
+  record). Headless Edge: new staff preview suite 24 jobs 1278 of 1278 (1440 to 390; menu, Home panel, note,
+  switch, activities, Tool Vault, project, phone bar, no PUT/POST, no localStorage); lesson shell suite
+  on the 0.8.4 code 53 jobs 1040 of 1040; 0.8.2 dashboard menu suite 2542 of 2542; Home suite 45 jobs 618 of 618; 0.8.0
+  lesson suite 31 jobs 231 of 231; 0.7.1 suite with the setting off 60 jobs 1804 of 1808 (the 4 known INFO lines as on 0.7.1; one timing miss at a 1000px resize passed 3 of 3 on rerun); setting-off markup vs 0.7.1 20 of 20
+  identical; learner, Modern, setting-off, teacher and plain-page markup vs 0.8.3 16 of 16 identical
+  (the teacher view differs only in its Learner link); leak check: clean.
+
 
 - 0.8.3, outside the repo unless named: `php -l` on all 105 PHP files, `node --check` on all 16 JS
   files, unit tests 25 suites 1667 checks (`MenuRulesTest` 78, 13 new for the lesson menu: nothing
@@ -1176,6 +1221,15 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Staff preview = learner view (0.8.4) — NOT RUN: WordPress staging with Tutor 4.2.5 and Tutor Pro,
+real devices, real keyboard and screen readers. On staging, with the setting on, as an instructor
+and as an administrator (with and without private access, one on a Modern account), not enrolled in
+the course, on the mapped lesson: navy learner menu (no instructor items), slim bar, blue Preview
+note on every screen, Home inside the page with Activities 2-3 Locked and the first name; type in an
+activity, reload: nothing kept; no new rows in `tq_places` / `tq_progress` / `tq_items` and no new
+user meta; Teacher opens today's teacher view and Learner comes back; Profile, Settings, Courses
+open the staff member's own pages; Log out. With the setting off: the 0.7.1 preview.
+
 One app shell on the lesson page (0.8.3) — NOT RUN: WordPress staging with Tutor 4.2.5 and Tutor Pro,
 real devices, real keyboard and screen readers. On staging, as a Home learner on the mapped lesson:
 navy menu and slim bar at 1024px and wider, phone bar below; every menu link saves first; switch the
@@ -1448,6 +1502,16 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Staff preview = learner view (0.8.4):
+
+- Differences from the real learner page: the activity list shows no lock or status text (activities
+  stay open, read-only, as in earlier previews) while the preview Home shows Activities 2-3 Locked;
+  no save bar; the Learner/Teacher switch in the slim bar (instructor or administrator with private
+  access); the blue Preview note; on phones the chapter picker is narrower because of the switch.
+- Staff enrolled in the course are learners to Tutor's student view and get a real record (see
+  Decisions). Do not enrol staff in learner courses.
+- Rollback to 0.8.3: install the 0.8.3 zip; no data change (no migration, nothing stored).
+
 One app shell on the lesson page (0.8.3):
 
 - Compared with the 0.7.1 reference pictures: the menu holds the dashboard items (no My chapter, My
@@ -1678,6 +1742,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.8.4 release: on staging, update, check `tq_db_version` = 13, run the 0.8.4 NOT RUN list
+(setting off first, then on) with staff test accounts not enrolled in the course and made-up data
+only; then the 0.8.3 list.
 
 After the 0.8.3 release: on staging, update, check `tq_db_version` = 13, run the 0.8.3 NOT RUN list
 (setting off first, then on) with test accounts (synthetic email addresses) and made-up data only;

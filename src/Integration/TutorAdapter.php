@@ -453,8 +453,43 @@ final class TutorAdapter {
 			$this->log( 'tutor_dashboard_nav_ui_items failed: ' . $e->getMessage() );
 			return array();
 		}
+		return $this->resolve_nav( (array) $items );
+	}
+
+	/**
+	 * 0.8.4: Tutor's LEARNER menu items, also for an instructor or administrator (staff preview of
+	 * the lesson page): Tutor's default_menus() (which runs tutor_student_dashboard_nav, where
+	 * Tutor Pro adds its learner items) through the filters Tutor's learner view uses, without
+	 * hidden items and without items that need a capability; addresses as dashboard_nav_items().
+	 *
+	 * @return array key => array( 'title', 'url', 'icon', 'active_icon' ).
+	 */
+	public function learner_nav_items() {
+		if ( ! $this->is_available() || ! method_exists( tutor_utils(), 'default_menus' ) ) {
+			return array();
+		}
+		try {
+			$items = (array) apply_filters( 'tutor_dashboard/nav_items', tutor_utils()->default_menus() ); // Tutor's own filters.
+			$items = (array) apply_filters( 'tutor_dashboard/nav_items_all', $items );
+		} catch ( \Throwable $e ) {
+			$this->log( 'default_menus failed: ' . $e->getMessage() );
+			return array();
+		}
+		foreach ( $items as $key => $item ) {
+			if ( is_array( $item ) && ( ( isset( $item['show_ui'] ) && ! $item['show_ui'] ) || isset( $item['auth_cap'] ) ) ) {
+				unset( $items[ $key ] );
+			}
+		}
+		return $this->resolve_nav( $items );
+	}
+
+	/**
+	 * @param array $items Tutor menu items.
+	 * @return array key => array( 'title', 'url', 'icon', 'active_icon' ).
+	 */
+	private function resolve_nav( array $items ) {
 		$out = array();
-		foreach ( (array) $items as $key => $item ) {
+		foreach ( $items as $key => $item ) {
 			$key   = (string) $key;
 			$title = is_array( $item ) ? (string) ( $item['title'] ?? '' ) : (string) $item;
 			try {

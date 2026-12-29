@@ -268,7 +268,7 @@ final class LearnerMenu {
 				</select>
 				<?php if ( $t['switch'] ) : ?>
 					<nav class="tq-tb__switch" aria-label="<?php esc_attr_e( 'View as', 'tangnest-thinking-quest' ); ?>">
-						<a href="#tq-home" data-tq-switch="learner" aria-current="page"><?php esc_html_e( 'Learner', 'tangnest-thinking-quest' ); ?></a>
+						<a href="<?php echo isset( $t['learner'] ) ? esc_url( $t['learner'] ) : '#tq-home'; ?>" data-tq-switch="learner" aria-current="page"><?php esc_html_e( 'Learner', 'tangnest-thinking-quest' ); ?></a>
 						<a href="#tq-teacher" data-tq-switch="teacher"><?php esc_html_e( 'Teacher', 'tangnest-thinking-quest' ); ?></a>
 					</nav>
 				<?php endif; ?>
@@ -281,14 +281,20 @@ final class LearnerMenu {
 	 * 0.8.3: the slim bar of the lesson page (Home learners): the chapter's name on the left;
 	 * "Course lessons", the chapter selector, the first name and the initials disc on the right.
 	 *
-	 * @param array  $t         topbar() data with 'shell' => array( 'initials' ).
+	 * 0.8.4: staff preview ('shell' => array( 'preview' => true, 'teacher' => URL or '' )) adds the
+	 * Learner / Teacher switch (Teacher reloads the lesson in today's teacher view) and, right
+	 * under the bar, the Preview note (workspace.js copies both to every screen).
+	 *
+	 * @param array  $t         topbar() data with 'shell' => array( 'initials', 'preview', 'teacher' ).
 	 * @param string $select_id Id of the chapter selector.
 	 */
 	private function topbar_shell( $t, $select_id ) {
 		$title    = '';
 		$initials = isset( $t['shell']['initials'] ) ? (string) $t['shell']['initials'] : '';
+		$preview  = ! empty( $t['shell']['preview'] );
+		$teacher  = $preview && isset( $t['shell']['teacher'] ) ? (string) $t['shell']['teacher'] : '';
 		?>
-		<header class="tq-tb tq-tb--shell" data-tq-topbar>
+		<header class="tq-tb tq-tb--shell<?php echo $preview ? ' tq-tb--preview' : ''; ?>" data-tq-topbar>
 			<div class="tq-tb__who">
 				<?php
 				foreach ( $t['chapters'] as $chapter ) {
@@ -323,9 +329,18 @@ final class LearnerMenu {
 						</option>
 					<?php endforeach; ?>
 				</select>
+<?php if ( '' !== $teacher ) : ?>
+					<nav class="tq-tb__switch" aria-label="<?php esc_attr_e( 'View as', 'tangnest-thinking-quest' ); ?>">
+						<a href="#tq-home" data-tq-switch="learner" aria-current="page"><?php esc_html_e( 'Learner', 'tangnest-thinking-quest' ); ?></a>
+						<a href="<?php echo esc_url( $teacher ); ?>" data-tq-switch="teacher"><?php esc_html_e( 'Teacher', 'tangnest-thinking-quest' ); ?></a>
+					</nav>
+<?php endif; ?>
 				<span class="tq-tb__user"><b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b><?php if ( '' !== $initials ) : ?><span class="tq-tb__disc" aria-hidden="true"><?php echo esc_html( $initials ); ?></span><?php endif; ?></span>
 			</div>
 		</header>
+<?php if ( $preview ) : ?>
+			<p class="tq-ls-note" role="note" data-tq-pv-note><b><?php esc_html_e( 'Preview:', 'tangnest-thinking-quest' ); ?></b> <?php esc_html_e( 'this is what a learner sees. Nothing you type is saved.', 'tangnest-thinking-quest' ); ?></p>
+<?php endif; ?>
 		<?php
 	}
 

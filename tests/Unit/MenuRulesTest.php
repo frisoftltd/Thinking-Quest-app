@@ -294,5 +294,22 @@ tq_check( 'dashboard markup unchanged when lesson is not set', false, strpos( $s
 $llogo = $view->sidebar( array( 'lesson' => true, 'logo' => '<span class="tutor-brand-logo"></span>', 'home_url' => 'https://example.test/', 'main' => array(), 'account' => array() ) + $lab );
 tq_check( 'lesson: the logo link saves first too', 1, substr_count( $llogo, 'class="tutor-dashboard-sidebar-logo" data-tq-leave>' ) );
 
+echo '--- 0.8.4 staff preview of the lesson page' . PHP_EOL;
+$pmain = $lmain;
+foreach ( $pmain as $i => $e ) {
+	if ( 'index' === $e['key'] ) {
+		$pmain[ $i ]['url'] = '#tq-home';
+	}
+}
+$pside = $view->sidebar( array( 'lesson' => true, 'logo' => null, 'home_url' => '', 'main' => $pmain, 'account' => $add( $m['account'], '' ) ) + $lab );
+tq_check( 'preview: Home stays on the page (#tq-home, data-tq-nav="home", no data-tq-leave)', 1, preg_match( '#<a href="\#tq-home" data-tq-nav="home" class="">#', $pside ) );
+tq_check( 'preview: Tool Vault stays on the page', 1, preg_match( '#<a href="\#tq-vault" data-tq-nav="vault" class="">#', $pside ) );
+tq_check( 'preview: Courses, Calendar, Discussions, Profile, Settings, Log out leave as links (6)', 6, substr_count( $pside, ' data-tq-leave' ) );
+tq_check( 'preview: same order as the learner menu', 1, preg_match( '#Home.*Courses.*Tool Vault.*My badges.*Messages.*Live Classes.*Calendar.*Discussions.*Explore Courses.*Profile.*Settings.*Log out#s', $pside ) );
+tq_check( 'preview: nothing current in the markup', 0, substr_count( $pside, 'aria-current' ) + substr_count( $pside, 'class="active"' ) );
+$pph    = M::phone( $pmain );
+$pphone = $view->phone( array( 'lesson' => true, 'id' => '7', 'bar' => $pph['bar'], 'more' => $pph['more'], 'account' => $add( $m['account'], '' ), 'back_url' => 'https://example.test/', 'more_svg' => '', 'back_svg' => '' ) + $lab );
+tq_check( 'preview phone: bar Home on the page', 1, preg_match( '#<li><a class="" href="\#tq-home" data-tq-nav="home">#', $pphone ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures ? 1 : 0 );

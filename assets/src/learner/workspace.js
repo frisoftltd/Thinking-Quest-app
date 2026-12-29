@@ -313,7 +313,9 @@
 				vaultFrom: null,
 				lessonsOpener: null,
 				// 0.8.3: the dashboard's menu on the lesson page (Home learners).
-				shellMode: !!(this.cfg.workspace.dash && this.cfg.workspace.dash.url && this.cfg.workspace.dash.shell),
+				shellMode: !!((this.cfg.workspace.dash && this.cfg.workspace.dash.url && this.cfg.workspace.dash.shell) || this.cfg.workspace.pshell),
+				// 0.8.4: staff preview in the same shell (read-only; Home inside the page).
+				pshell: this.cfg.workspace.pshell || null,
 				more: false,
 				moreBtn: null,
 				leaveWarned: false
@@ -341,6 +343,9 @@
 					document.documentElement.classList.remove('tq-dash-leaving');
 					self.ws.leaving = false;
 				});
+			}
+			if (this.ws.pshell) {
+				document.body.classList.add('tq-ws-shell', 'tq-ws-preview');
 			}
 			if (this.cfg.workspace.lesson) {
 				document.body.classList.add('tq-ws-lesson');
@@ -683,6 +688,12 @@
 			if (!this.wsOn()) {
 				return false;
 			}
+			// 0.8.4: in staff preview the teacher screens are today's teacher view (a reload).
+			if (this.ws.pshell && /^(teacher|learner-\d+)$/.test(key || '')) {
+				document.documentElement.classList.add('tq-dash-leaving');
+				window.location.replace((this.ws.pshell.teacher || '') + '#tq-' + key);
+				return true;
+			}
 			if (key === 'home') {
 				if (this.current) {
 					this.close(true);
@@ -802,6 +813,11 @@
 				pick.value = this.ws.chapterValue;
 			}
 			this.wsBindLessons(copy);
+			// 0.8.4: the Preview note right under the bar (staff preview) goes with it.
+			var note = this.ws.topbar.nextElementSibling;
+			if (note && note.hasAttribute('data-tq-pv-note')) {
+				this.screen.insertBefore(note.cloneNode(true), this.screen.firstChild);
+			}
 			this.screen.insertBefore(copy, this.screen.firstChild);
 		};
 

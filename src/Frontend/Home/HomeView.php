@@ -107,15 +107,17 @@ final class HomeView {
 	 * @param array  $p      Panel.
 	 * @param string $name   Learner's first name.
 	 * @param string $action Dashboard address.
+	 * @param array  $opts   0.8.4: 'pick' => false leaves out the chapter selector (staff preview:
+	 *                       its form goes to the dashboard; the lesson's top bar has a selector).
 	 * @return string
 	 */
-	public function panel( $p, $name, $action ) {
+	public function panel( $p, $name, $action, $opts = array() ) {
 		ob_start();
 		if ( 'error' === $p['state'] ) {
 			$this->error_state( $p, $action );
 			return (string) ob_get_clean();
 		}
-		if ( 'quest' === $p['kind'] && count( $p['chapters'] ) > 1 ) {
+		if ( 'quest' === $p['kind'] && count( $p['chapters'] ) > 1 && ( ! isset( $opts['pick'] ) || $opts['pick'] ) ) {
 			$this->chapter_pick( $p, $action );
 		}
 		if ( 'empty' === $p['state'] ) {

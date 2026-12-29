@@ -181,6 +181,37 @@ final class HomeService {
 	}
 
 	/**
+	 * 0.8.4: the panel a brand-new learner would see for this chapter, for staff preview of the
+	 * lesson page (setting on). Read-only: the provider is asked for user 0, so no learner's
+	 * progress, items or places are read and nothing is written. No enrolment check (staff are
+	 * not enrolled); the caller has already checked that the user may view the chapter.
+	 *
+	 * @param int $course_id  The chapter's Tutor course.
+	 * @param int $chapter_id The chapter.
+	 * @return array|null Panel, or null when the setting or the schema is not ready.
+	 */
+	public function preview_panel( $course_id, $chapter_id ) {
+		if ( ! Settings::home_dashboard() || ! Migrator::places_ready() ) {
+			return null;
+		}
+		$courses = $this->adapter->published_courses( array( (int) $course_id ) );
+		$course  = isset( $courses[ (int) $course_id ] ) ? $courses[ (int) $course_id ] : null;
+		if ( ! $course ) {
+			return self::error_panel( array( 'id' => 0, 'title' => '', 'url' => '' ) );
+		}
+		try {
+			foreach ( $this->providers as $provider ) {
+				if ( $provider->supports( (int) $course_id ) ) {
+					return $provider->panel( $course, 0, (int) $chapter_id );
+				}
+			}
+		} catch ( \Throwable $e ) {
+			error_log( '[Tangnest Thinking Quest] Preview Home panel failed for course ' . (int) $course_id . ': ' . get_class( $e ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+		}
+		return self::error_panel( $course );
+	}
+
+	/**
 	 * @param array $course Course.
 	 * @return array
 	 */

@@ -197,7 +197,11 @@ final class ChapterHome {
 			// 0.7.1: My chapter as on the Chapter 1 workspace page; the 0.6.0 sections below are
 			// only for schema 11 and lower.
 			( new LearnerMenu() )->render( $ws['menu'] );
-			( new WorkspaceHome() )->render( $ws['home'] );
+			if ( ! empty( $ws['home']['preview_home'] ) ) {
+				( new PreviewHome() )->render( $ws['home'] ); // 0.8.4: staff preview, Home inside the page.
+			} else {
+				( new WorkspaceHome() )->render( $ws['home'] );
+			}
 			return;
 		}
 		$this->topbar( $v['bar'], $counts['verified'], isset( $v['lesson'] ) ? $v['lesson'] : null );
