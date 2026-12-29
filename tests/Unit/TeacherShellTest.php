@@ -1,6 +1,7 @@
 <?php
 /**
- * Plain PHP unit test for 0.9.0: Frontend\Teacher\TeacherShell (teacher menu entries and markup).
+ * Plain PHP unit test for Frontend\Teacher\TeacherShell (0.9.0 teacher menu; 0.9.1 groups, Course
+ * tools, Account, the Tutor-page context).
  * No WordPress needed: translation and escaping functions are stubbed. Synthetic values only.
  *
  * Run: php tests/Unit/TeacherShellTest.php
@@ -38,10 +39,12 @@ if ( ! function_exists( 'sanitize_html_class' ) ) {
 	}
 }
 
+require dirname( __DIR__, 2 ) . '/src/Domain/MenuRules.php';
 require dirname( __DIR__, 2 ) . '/src/Frontend/Home/DashboardChrome.php';
 require dirname( __DIR__, 2 ) . '/src/Frontend/LearnerMenu.php';
 require dirname( __DIR__, 2 ) . '/src/Frontend/Teacher/TeacherShell.php';
 
+use Tangnest\ThinkingQuest\Domain\MenuRules;
 use Tangnest\ThinkingQuest\Frontend\Teacher\TeacherShell;
 
 $checks   = 0;
@@ -57,48 +60,65 @@ function tcheck( $name, $expected, $actual ) {
 	}
 }
 
-echo "--- entries\n";
-$e    = TeacherShell::entries( array( 'project' => true, 'discussions' => 'https://example.test/dashboard/question-answer/' ) );
-$keys = array_column( $e, 'key' );
-tcheck( 'order', array( 'overview', 'learners', 'activities', 'projects', 'exams', 'badges', 'messages', 'reports', 'discussions' ), $keys );
-tcheck( 'groups', array( 'classroom', 'classroom', 'assessment', 'assessment', 'assessment', 'assessment', 'communication', 'communication', 'communication' ), array_column( $e, 'group' ) );
-$kinds = array_combine( $keys, array_column( $e, 'kind' ) );
-tcheck( 'overview nav', 'nav', $kinds['overview'] );
-tcheck( 'learners soon (0.9.1)', 'soon', $kinds['learners'] );
-tcheck( 'activities nav', 'nav', $kinds['activities'] );
-tcheck( 'projects nav', 'nav', $kinds['projects'] );
-tcheck( 'exams soon', 'soon', $kinds['exams'] );
-tcheck( 'badges soon', 'soon', $kinds['badges'] );
-tcheck( 'messages soon', 'soon', $kinds['messages'] );
-tcheck( 'reports soon', 'soon', $kinds['reports'] );
-tcheck( 'discussions leave', 'leave', $kinds['discussions'] );
-$urls = array_combine( $keys, array_column( $e, 'url' ) );
-tcheck( 'overview url', '#tq-teacher', $urls['overview'] );
-tcheck( 'activities url', '#tq-t-activities', $urls['activities'] );
-tcheck( 'projects url', '#tq-t-projects', $urls['projects'] );
-$e2    = TeacherShell::entries( array( 'project' => false, 'discussions' => '' ) );
-$kinds = array_combine( array_column( $e2, 'key' ), array_column( $e2, 'kind' ) );
-tcheck( 'no project: soon', 'soon', $kinds['projects'] );
-tcheck( 'no Q&A: soon', 'soon', $kinds['discussions'] );
+echo "--- labels and groups\n";
+$lab = TeacherShell::labels();
+tcheck( 'overview label', 'Class overview', $lab['overview'] );
+tcheck( 'switch label', 'Switch to learner view', $lab['switch'] );
+tcheck( 'group titles', array( 'classroom', 'assessment', 'communication', 'tools', 'account' ), array_keys( TeacherShell::groups() ) );
 
-echo "--- markup\n";
-ob_start();
-( new TeacherShell() )->render(
-	array(
-		'id'       => '7',
-		'entries'  => $e,
-		'name'     => 'Test <Teacher>',
-		'initials' => 'TT',
-		'back_url' => 'https://example.test/',
-	)
+$tutor = array(
+	'index'         => array( 'title' => 'Home', 'url' => 'https://example.test/dashboard/', 'icon' => 'home' ),
+	'my-courses'    => array( 'title' => 'Courses', 'url' => 'https://example.test/dashboard/my-courses', 'icon' => 'courses' ),
+	'quiz-attempts' => array( 'title' => 'Quiz Attempts', 'url' => 'https://example.test/dashboard/quiz-attempts', 'icon' => 'quiz' ),
+	'discussions'   => array( 'title' => 'Discussions', 'url' => 'https://example.test/dashboard/discussions', 'icon' => 'qa' ),
 );
-$h = (string) ob_get_clean();
-tcheck( 'shell wrapper', true, false !== strpos( $h, 'class="tq-chapter tq-shell tq-shell--ls tq-shell--teacher" data-tq-shell' ) );
+$urls  = array( 'overview' => '#tq-teacher', 'activities' => '#tq-t-activities', 'projects' => '#tq-t-projects', 'profile' => 'https://example.test/dashboard/account/profile', 'settings' => 'https://example.test/dashboard/account/settings', 'switch' => 'https://example.test/dashboard/', 'logout' => 'https://example.test/logout' );
+$svg   = static function ( $groups ) {
+	foreach ( $groups as $g => $group ) {
+		foreach ( $group['entries'] as $i => $e ) {
+			if ( 'tutor' === $e['kind'] ) {
+				$groups[ $g ]['entries'][ $i ]['svg'] = '<svg data-tutor-icon="' . $e['icon'] . '"></svg>';
+			}
+		}
+	}
+	return $groups;
+};
+$groups = $svg( MenuRules::teacher( $tutor, $urls, $lab ) );
+$data   = array(
+	'id'         => '7',
+	'context'    => 'chapter',
+	'groups'     => $groups,
+	'phone'      => MenuRules::teacher_phone( $groups, 'chapter' ),
+	'tools_open' => false,
+	'switch'     => array( 'url' => 'https://example.test/wp-admin/admin-ajax.php', 'action' => 'tutor_switch_profile', 'field' => '_tutor_nonce', 'value' => 'n"1' ),
+	'name'       => 'Test <Teacher>',
+	'initials'   => 'TT',
+	'back_url'   => 'https://example.test/',
+);
+
+echo "--- chapter markup\n";
+$h = ( new TeacherShell() )->markup( $data );
+ob_start();
+( new TeacherShell() )->render( $data );
+tcheck( 'render echoes markup', $h, (string) ob_get_clean() );
+tcheck( 'shell wrapper', true, false !== strpos( $h, 'class="tq-chapter tq-shell tq-shell--ls tq-shell--teacher" data-tq-shell data-tq-staff="chapter"' ) );
 tcheck( 'logo sub', true, false !== strpos( $h, 'Teacher workspace' ) );
-tcheck( 'three group captions', 3, substr_count( $h, 'class="tq-ts-cap"' ) );
-tcheck( 'overview data-tq-nav', true, false !== strpos( $h, 'href="#tq-teacher" class="" data-tq-nav="teacher"' ) );
+tcheck( 'side marker', true, false !== strpos( $h, 'tq-ts-side" data-tq-side' ) && false !== strpos( $h, 'data-tq-side-nav' ) );
+tcheck( 'four plain captions + tools', 4, substr_count( $h, 'class="tq-ts-cap"' ) );
+tcheck( 'captions in order', 1, preg_match( '/Classroom<.*Assessment<.*Communication<.*Course tools<.*Account</s', $h ) );
+tcheck( 'overview data-tq-nav', true, false !== strpos( $h, 'href="#tq-teacher" data-tq-nav="teacher" class=""' ) );
+tcheck( 'overview label in menu', true, false !== strpos( $h, '<span>Class overview</span>' ) );
 tcheck( 'activities data-tq-nav', true, false !== strpos( $h, 'data-tq-nav="t-activities"' ) );
-tcheck( 'discussions leaves', true, 1 === preg_match( '/question-answer\/" class="" data-tq-leave/', $h ) );
+tcheck( 'projects data-tq-nav', true, false !== strpos( $h, 'data-tq-nav="t-projects"' ) );
+tcheck( 'Tutor discussions leaves (chapter)', true, 1 === preg_match( '#href="https://example.test/dashboard/discussions" data-tq-leave class=""#', $h ) );
+tcheck( 'Tutor icon used for Tutor items', true, false !== strpos( $h, 'data-tutor-icon="qa"' ) );
+tcheck( 'tools toggle closed on chapter', true, false !== strpos( $h, 'aria-expanded="false" aria-controls="tq-ts-7-tools-list" data-tq-tools-toggle' ) );
+tcheck( 'tools list hidden', true, false !== strpos( $h, 'id="tq-ts-7-tools-list" aria-labelledby="tq-ts-7-tools" hidden>' ) );
+tcheck( 'tools: my-courses inside', 1, preg_match( '#id="tq-ts-7-tools-list"[^>]*>.*my-courses.*quiz-attempts.*</ul></div>#s', $h ) );
+tcheck( 'no Tutor Home item', false, false !== strpos( $h, 'tq-ts-item-index' ) );
+tcheck( 'account list class', true, false !== strpos( $h, 'class="tq-nav-account"' ) );
+tcheck( 'switch carries Tutor request', true, false !== strpos( $h, 'data-tq-switch-view data-tq-ajax="https://example.test/wp-admin/admin-ajax.php" data-tq-action="tutor_switch_profile" data-tq-field="_tutor_nonce" data-tq-nonce="n&quot;1"' ) );
+tcheck( 'logout no-instant', true, 1 === preg_match( '#href="https://example.test/logout"[^>]*data-no-instant#', $h ) );
 $li = '';
 foreach ( explode( '<li', $h ) as $part ) {
 	if ( false !== strpos( $part, 'Examinations' ) ) {
@@ -110,8 +130,35 @@ tcheck( 'soon not a link', false, false !== strpos( $li, '<a' ) );
 tcheck( 'soon tag', true, false !== strpos( $h, 'Examinations</span><span class="tq-nav-soon__tag">' ) );
 tcheck( 'name escaped', true, false !== strpos( $h, 'Test &lt;Teacher&gt;' ) && false === strpos( $h, '<Teacher>' ) );
 tcheck( 'footer role', true, false !== strpos( $h, '<small>Teacher</small>' ) );
-tcheck( 'phone bar', true, false !== strpos( $h, 'tq-ls--phone tq-ls--teacher' ) && false !== strpos( $h, 'data-tq-more' ) );
+tcheck( 'phone bar', true, false !== strpos( $h, 'tq-ls--phone tq-ls--teacher' ) && false !== strpos( $h, 'data-tq-more aria-controls="tq-ls-more-t7"' ) );
+tcheck( 'phone bar entries', 4, substr_count( substr( $h, strpos( $h, 'tutor-dashboard-nav-mobile-list' ), strpos( $h, 'tq-ls-more"' ) - strpos( $h, 'tutor-dashboard-nav-mobile-list' ) ), '<li><a' ) );
+tcheck( 'phone back leaves (chapter)', true, false !== strpos( $h, 'href="https://example.test/" data-tq-leave>' ) );
 tcheck( 'no mail icon', false, false !== strpos( $h, 'mail' ) );
+tcheck( 'nothing current on chapter', false, false !== strpos( $h, 'aria-current' ) );
+
+echo "--- Tutor page markup\n";
+$tgroups = $groups;
+foreach ( $tgroups as $g => $group ) {
+	foreach ( $group['entries'] as $i => $e ) {
+		$tgroups[ $g ]['entries'][ $i ]['current'] = MenuRules::teacher_current( $e, 'quiz-attempts' );
+	}
+}
+$t2 = ( new TeacherShell() )->markup( array( 'id' => 'dash', 'context' => 'tutor', 'groups' => $tgroups, 'phone' => MenuRules::teacher_phone( $tgroups, 'tutor' ), 'tools_open' => true, 'switch' => array() ) + $data );
+tcheck( 'tutor: wrapper context', true, false !== strpos( $t2, 'data-tq-staff="tutor"' ) );
+tcheck( 'tutor: no data-tq-leave', false, false !== strpos( $t2, 'data-tq-leave' ) );
+tcheck( 'tutor: current item active', true, 1 === preg_match( '#href="https://example.test/dashboard/quiz-attempts" class="active" aria-current="page"#', $t2 ) );
+tcheck( 'tutor: tools open and marked current', true, false !== strpos( $t2, 'data-tq-tools data-tq-tools-current' ) && false !== strpos( $t2, 'aria-expanded="true" aria-controls="tq-ts-dash-tools-list"' ) );
+tcheck( 'tutor: tools list shown', false, false !== strpos( $t2, 'aria-labelledby="tq-ts-dash-tools" hidden' ) );
+tcheck( 'tutor: phone bar has Courses', true, 1 === preg_match( '#<li><a class=""[^>]*my-courses[^>]*>#', $t2 ) );
+tcheck( 'tutor: More list has the current item', true, 1 === preg_match( '#role="menuitem" class="active" href="https://example.test/dashboard/quiz-attempts" aria-current="page"#', $t2 ) );
+$t3 = ( new TeacherShell() )->markup( array( 'id' => 'dash', 'context' => 'tutor', 'groups' => $groups, 'phone' => MenuRules::teacher_phone( $groups, 'tutor' ), 'tools_open' => true, 'switch' => array() ) + $data );
+tcheck( 'tutor: tools open by default', true, false !== strpos( $t3, 'aria-expanded="true" aria-controls="tq-ts-dash-tools-list"' ) && false === strpos( $t3, 'data-tq-tools-current' ) );
+$t4 = ( new TeacherShell() )->markup( array( 'groups' => MenuRules::teacher( array(), $urls, $lab ) ) + $data );
+tcheck( 'no Tutor items: no Course tools', false, false !== strpos( $t4, 'data-tq-tools' ) );
+tcheck( 'empty group skipped', 0, substr_count( ( new TeacherShell() )->markup( array( 'groups' => array( array( 'key' => 'classroom', 'entries' => array() ) ) ) + $data ), 'tq-ts-cap' ) );
+tcheck( 'icon chevron', true, false !== strpos( TeacherShell::icon( 'chevron', 16 ), 'width="16"' ) );
+tcheck( 'icon unknown', '', TeacherShell::icon( 'nope' ) );
+tcheck( 'entry_icon falls back to DashboardChrome', true, false !== strpos( TeacherShell::entry_icon( array( 'icon' => 'gear' ), 20 ), '<svg' ) );
 
 ob_start();
 ( new TeacherShell() )->topbar(

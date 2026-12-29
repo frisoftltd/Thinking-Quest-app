@@ -1058,6 +1058,94 @@ final class TutorAdapter {
 		add_filter( 'tutor_dashboard/instructor_nav_items', $callback, (int) $priority );
 	}
 
+	/* ---------------- 0.9.1: staff dashboard ---------------- */
+
+	/**
+	 * 0.9.1: Tutor's INSTRUCTOR menu items, as Tutor's instructor view builds them:
+	 * instructor_menus() through 'tutor_dashboard/instructor_nav_items' and
+	 * 'tutor_dashboard/nav_items_all', without hidden items, without items whose capability the
+	 * current user lacks (administrators keep them, as in Tutor) and without the 0.9.0
+	 * "Thinking Quest" item; addresses as dashboard_nav_items().
+	 *
+	 * @return array key => array( 'title', 'url', 'icon', 'active_icon' ).
+	 */
+	public function instructor_nav_items() {
+		if ( ! $this->is_available() || ! method_exists( tutor_utils(), 'instructor_menus' ) ) {
+			return array();
+		}
+		try {
+			$items = (array) apply_filters( 'tutor_dashboard/instructor_nav_items', tutor_utils()->instructor_menus() ); // Tutor's own filters.
+			$items = (array) apply_filters( 'tutor_dashboard/nav_items_all', $items );
+			$admin = class_exists( '\TUTOR\User' ) && method_exists( '\TUTOR\User', 'is_admin' ) ? (bool) \TUTOR\User::is_admin() : current_user_can( 'manage_options' );
+		} catch ( \Throwable $e ) {
+			$this->log( 'instructor_menus failed: ' . $e->getMessage() );
+			return array();
+		}
+		unset( $items['tq-teacher-workspace'] );
+		foreach ( $items as $key => $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			if ( ( isset( $item['show_ui'] ) && ! $item['show_ui'] ) || ( isset( $item['auth_cap'] ) && ! $admin && ! current_user_can( (string) $item['auth_cap'] ) ) ) {
+				unset( $items[ $key ] );
+			}
+		}
+		return $this->resolve_nav( $items );
+	}
+
+	/**
+	 * 0.9.1: Tutor's instructor view mode for the current user (Tutor 4: the user's own choice,
+	 * instructor by default for administrators and instructors).
+	 *
+	 * @return bool
+	 */
+	public function is_instructor_view() {
+		if ( ! $this->is_available() || ! class_exists( '\TUTOR\User' ) ) {
+			return false;
+		}
+		try {
+			if ( method_exists( '\TUTOR\User', 'is_instructor_view' ) ) {
+				return (bool) \TUTOR\User::is_instructor_view();
+			}
+			return method_exists( '\TUTOR\User', 'is_student_view' ) && ! \TUTOR\User::is_student_view();
+		} catch ( \Throwable $e ) {
+			$this->log( 'is_instructor_view failed: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
+	 * 0.9.1: what Tutor's "switch to learner view" needs: its AJAX action (registered by Tutor 4
+	 * as wp_ajax_tutor_switch_profile) with Tutor's nonce, posted with current_mode=instructor.
+	 *
+	 * @return array{url: string, action: string, field: string, value: string}|null
+	 */
+	public function switch_view_request() {
+		if ( ! $this->is_available() || ! has_action( 'wp_ajax_tutor_switch_profile' ) ) {
+			return null;
+		}
+		$nonce = $this->ajax_nonce();
+		if ( ! $nonce ) {
+			return null;
+		}
+		return array(
+			'url'    => admin_url( 'admin-ajax.php' ),
+			'action' => 'tutor_switch_profile',
+			'field'  => $nonce['field'],
+			'value'  => $nonce['value'],
+		);
+	}
+
+	/**
+	 * 0.9.1: adds a callback to WordPress's login_redirect filter (wp-login.php only: Tutor's
+	 * own AJAX login does not run it).
+	 *
+	 * @param callable $callback Receives ( $redirect_to, $requested, $user ).
+	 */
+	public function on_login_redirect( $callback ) {
+		add_filter( 'login_redirect', $callback, 100, 3 );
+	}
+
 	/**
 	 * @param string $message Message.
 	 */

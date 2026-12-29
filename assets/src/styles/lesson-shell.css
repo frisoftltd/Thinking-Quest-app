@@ -23,8 +23,7 @@ body.tq-ws-shell .tq-chapter.tq-shell .tq-ls--side {
 	left: 0;
 	z-index: 100110;
 	width: 220px;
-	overflow-x: hidden;
-	overflow-y: auto;
+	overflow: hidden;
 	overscroll-behavior: contain;
 	background: #132241;
 }
@@ -64,7 +63,8 @@ body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar {
 	display: flex;
 	flex-direction: column;
 	box-sizing: border-box;
-	min-height: 100%;
+	height: 100%;
+	min-height: 0;
 	margin: 0;
 	padding: 25px 15px 0;
 	border: 0;
@@ -95,6 +95,12 @@ body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar::after {
 	}
 }
 
+/* 0.9.1: in the teacher menu the picture gives way when the menu needs the room (staff.js).
+   The learner menu keeps the picture (windows at least 900px tall) and scrolls above it. */
+body.tq-ws-shell .tq-shell--teacher .tutor-dashboard-sidebar.tq-side--tall::after {
+	display: none;
+}
+
 body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-logo {
 	display: flex;
 	align-items: center;
@@ -108,6 +114,7 @@ body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-logo {
 	font-family: inherit;
 	text-decoration: none;
 	overflow: visible;
+	flex: none;
 }
 
 body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-logo .tutor-brand-logo {
@@ -161,10 +168,27 @@ body.tq-ws-shell .tq-ls .tq-dash-brand__sub {
 	text-transform: uppercase;
 }
 
+/* 0.9.1: the logo stays in place; the menu scrolls inside the panel (thin navy scrollbar). */
 body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-nav {
 	display: block;
-	margin: 0;
-	padding: 0;
+	flex: 1 1 auto;
+	min-height: 0;
+	margin: -4px -15px 0;
+	padding: 4px 15px 12px;
+	overflow-x: hidden;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	scrollbar-color: #3a5583 transparent;
+	scrollbar-width: thin;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-nav::-webkit-scrollbar {
+	width: 6px;
+}
+
+body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar-nav::-webkit-scrollbar-thumb {
+	border-radius: 3px;
+	background: #3a5583;
 }
 
 body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar ul {

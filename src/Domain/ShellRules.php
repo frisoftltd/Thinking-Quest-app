@@ -1,6 +1,7 @@
 <?php
 /**
  * 0.8.4: which lesson page a viewer gets (pure rules, no WordPress).
+ * 0.9.1: staff() and login_target(): the staff shell on Tutor's dashboard and the landing.
  *
  * - 'shell'   : the 0.8.3 learner shell (a Home learner on the mapped lesson); unchanged.
  * - 'preview' : staff preview of the mapped lesson with the "New Home dashboard" setting on: the
@@ -45,6 +46,104 @@ final class ShellRules {
 			return ( ! empty( $f['record'] ) && ! empty( $f['shows_home'] ) ) ? self::SHELL : '';
 		}
 		return empty( $f['teacher'] ) ? self::PREVIEW : '';
+	}
+
+	/**
+	 * 0.9.1: does this request get the staff shell (Tutor dashboard pages) or the staff landing?
+	 *
+	 * @param array $f {
+	 *     @type bool   $setting         "New Home dashboard" is on.
+	 *     @type bool   $steps           StepService::active() (schema 14 and the setting).
+	 *     @type bool   $logged_in       A signed-in user.
+	 *     @type string $landing         The user's Class overview address ('' = none).
+	 *     @type bool   $admin           A wp-admin request.
+	 *     @type bool   $ajax            An AJAX request.
+	 *     @type bool   $rest            A REST request.
+	 *     @type bool   $xmlrpc          An XML-RPC request.
+	 *     @type bool   $cron            A WP-Cron request.
+	 *     @type bool   $tutor_page      A Tutor dashboard page (then Tutor's view mode counts).
+	 *     @type bool   $instructor_view Tutor's instructor view mode for this user.
+	 * }
+	 * @return bool
+	 */
+	public static function staff( array $f ) {
+		foreach ( array( 'setting', 'steps', 'logged_in' ) as $k ) {
+			if ( empty( $f[ $k ] ) ) {
+				return false;
+			}
+		}
+		if ( ! isset( $f['landing'] ) || '' === (string) $f['landing'] ) {
+			return false;
+		}
+		foreach ( array( 'admin', 'ajax', 'rest', 'xmlrpc', 'cron' ) as $k ) {
+			if ( ! empty( $f[ $k ] ) ) {
+				return false;
+			}
+		}
+		return empty( $f['tutor_page'] ) || ! empty( $f['instructor_view'] );
+	}
+
+	/**
+	 * 0.9.1: where wp-login.php sends a user after signing in (filter login_redirect).
+	 *
+	 * The default is kept for errors, AJAX / REST / interim / reauth logins, users who are not
+	 * staff with a landing, a wp-admin address and any explicit page other than the dashboard
+	 * home. An empty request or the dashboard home itself goes to the Class overview.
+	 *
+	 * @param array $f {
+	 *     @type string $default   The address WordPress would use.
+	 *     @type string $requested The raw redirect_to value ('' = none).
+	 *     @type bool   $staff     staff() for this user, as of the login.
+	 *     @type string $landing   The user's Class overview address.
+	 *     @type string $dashboard Tutor's dashboard home address.
+	 *     @type string $admin_url admin_url() of the site.
+	 *     @type bool   $error     The login failed (WP_Error).
+	 *     @type bool   $ajax      An AJAX request.
+	 *     @type bool   $rest      A REST request.
+	 *     @type bool   $interim   interim-login (session expiry pop-up).
+	 *     @type bool   $reauth    reauth=1.
+	 * }
+	 * @return string
+	 */
+	public static function login_target( array $f ) {
+		$default = isset( $f['default'] ) ? (string) $f['default'] : '';
+		foreach ( array( 'error', 'ajax', 'rest', 'interim', 'reauth' ) as $k ) {
+			if ( ! empty( $f[ $k ] ) ) {
+				return $default;
+			}
+		}
+		$landing = isset( $f['landing'] ) ? (string) $f['landing'] : '';
+		if ( empty( $f['staff'] ) || '' === $landing ) {
+			return $default;
+		}
+		$requested = trim( isset( $f['requested'] ) ? (string) $f['requested'] : '' );
+		if ( '' === $requested ) {
+			return $landing;
+		}
+		$admin = isset( $f['admin_url'] ) ? (string) $f['admin_url'] : '';
+		if ( '' !== $admin && 0 === strpos( self::bare( $requested ), self::bare( $admin ) ) ) {
+			return $default;
+		}
+		$dash = isset( $f['dashboard'] ) ? (string) $f['dashboard'] : '';
+		if ( '' !== $dash && self::bare( $requested ) === self::bare( $dash ) ) {
+			return $landing;
+		}
+		return $default;
+	}
+
+	/**
+	 * An address without scheme, query, fragment and trailing slash, lower-case host.
+	 *
+	 * @param string $url Address.
+	 * @return string
+	 */
+	public static function bare( $url ) {
+		$url = (string) preg_replace( '/[?#].*$/s', '', trim( (string) $url ) );
+		$url = (string) preg_replace( '#^[a-z][a-z0-9+.-]*://#i', '', $url );
+		$cut = strpos( $url, '/' );
+		$host = false === $cut ? $url : substr( $url, 0, $cut );
+		$path = false === $cut ? '' : substr( $url, $cut );
+		return strtolower( $host ) . rtrim( $path, '/' );
 	}
 
 	/**

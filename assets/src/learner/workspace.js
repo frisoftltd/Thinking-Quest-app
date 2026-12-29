@@ -541,6 +541,9 @@
 					link.classList.toggle('active', on); // 0.8.3: the dashboard menu's current style.
 				}
 			});
+			if (shellMode && !this.ws.tshell && this.wsSideReveal) {
+				this.wsSideReveal(); // 0.9.1
+			}
 			// The Learner / Teacher switch (staff only) on My chapter and on every screen.
 			var mode = (id === 'teacher' || /^t-/.test(id) || this.ws.tshell) ? 'teacher' : 'learner';
 			Array.prototype.forEach.call(document.querySelectorAll('[data-tq-switch]'), function (link) {
@@ -931,6 +934,43 @@
 				});
 			}
 			this.wsShellBar();
+			// 0.9.1: the menu scrolls inside its panel; the picture gives way when it needs room.
+			if (!ws.tshell) {
+				this.wsSideFit();
+				window.addEventListener('resize', function () {
+					self.wsSideFit();
+				});
+			}
+		};
+
+		/**
+		 * 0.9.1: the current entry is scrolled into view inside the menu (the page does not
+		 * move). The picture keeps its 0.8.1 rule. The teacher menu: staff.js.
+		 */
+		App.prototype.wsSideFit = function () {
+			var ws = this.ws;
+			var side = ws && ws.shell ? ws.shell.querySelector('.tq-ls--side .tutor-dashboard-sidebar') : null;
+			var nav = side ? side.querySelector('.tutor-dashboard-sidebar-nav') : null;
+			if (!nav || !visible(side)) {
+				return;
+			}
+			this.wsSideReveal();
+		};
+
+		App.prototype.wsSideReveal = function () {
+			var ws = this.ws;
+			var nav = ws && ws.shell ? ws.shell.querySelector('.tq-ls--side .tutor-dashboard-sidebar-nav') : null;
+			var item = nav ? nav.querySelector('a.active, a[aria-current="page"]') : null;
+			if (!item) {
+				return;
+			}
+			var a = item.getBoundingClientRect();
+			var n = nav.getBoundingClientRect();
+			var bottom = n.top + nav.clientHeight;
+			if (a.top >= n.top && a.bottom <= bottom) {
+				return;
+			}
+			nav.scrollTop += Math.round(a.top - n.top - Math.max(0, (nav.clientHeight - (a.bottom - a.top)) / 2));
 		};
 
 		/** Height of the phone bar (0 when hidden): open screens stop above it. */

@@ -67,6 +67,40 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	}
 }
 
+/* 0.9.1: the logo stays in place; the menu scrolls inside the panel. The picture keeps the
+   0.8.1 rule (windows at least 900px tall); the menu scrolls in the room above it. */
+@media (min-width: 769px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar.tq-side {
+		height: calc(100dvh - var(--tutor-site-header-offset, 0px));
+		min-height: 0;
+	}
+
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar.tq-side > .tutor-dashboard-sidebar-logo {
+		flex: none;
+	}
+
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar.tq-side > .tutor-dashboard-sidebar-nav {
+		flex: 1 1 auto;
+		min-height: 0;
+		margin: -4px -15px 0;
+		padding: 4px 15px 12px;
+		overflow-x: hidden;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		scrollbar-color: #3a5583 transparent;
+		scrollbar-width: thin;
+	}
+
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar.tq-side > .tutor-dashboard-sidebar-nav::-webkit-scrollbar {
+		width: 6px;
+	}
+
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar.tq-side > .tutor-dashboard-sidebar-nav::-webkit-scrollbar-thumb {
+		border-radius: 3px;
+		background: #3a5583;
+	}
+}
+
 /* Logo: Tutor's dark-mode brand logo when one is set, else the site name in white. */
 [data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar-logo {
 	height: auto;

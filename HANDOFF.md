@@ -2,9 +2,11 @@
 
 ## Version
 
-- Released: 0.9.0 (teacher workspace: Class overview, review queue and step-by-step reviews with
-  questions and learner replies; Tutor instructor menu item).
-- Previous: 0.8.4 (staff preview of a chapter shows the learner view: the 0.8.3 app shell and the
+- Released: 0.9.1 (staff dashboard: teachers land on the Class overview after logging in, one
+  grouped navy menu on Tutor's instructor pages and in the chapter view, menu scrolls in short windows).
+- Previous: 0.9.0 (teacher workspace: Class overview, review queue and step-by-step reviews with
+  questions and learner replies; Tutor instructor menu item),
+  0.8.4 (staff preview of a chapter shows the learner view: the 0.8.3 app shell and the
   learner Home, read-only),
   0.8.3 (Home learners: one app shell on the lesson page, the same navy menu and slim bar as
   the dashboard),
@@ -27,7 +29,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 14 with 0.9.0 (migration 14: column `tq_reviews.step`, table `tq_replies`, index
+- Database schema: 14 with 0.9.0 and 0.9.1 (0.9.1 has no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
   `tq_items.chapter_status`; it runs on the first page load after Update Now; step reviews are used only
   while the setting "New Home dashboard" is on); 13 with 0.8.0 to 0.8.4 (0.8.1 to 0.8.4 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
@@ -51,8 +53,9 @@
 - Phase 6: new Home dashboard for Tutor's learner dashboard and saved places — released (0.8.0),
   look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), one app shell
   on the lesson page released (0.8.3), staff preview as the learner view released (0.8.4), setting off by default, not tested on staging.
-- Phase 7: teacher workspace and step reviews — released (0.9.0); class roster (My learners) planned
-  for 0.9.1; used only with the setting on; not tested on staging.
+- Phase 7: teacher workspace and step reviews — released (0.9.0); staff dashboard (landing, grouped
+  menu on Tutor's instructor pages) released (0.9.1); class roster (My learners) not built yet; used
+  only with the setting on; not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -957,8 +960,58 @@
 - Other finding: a staff member who is ENROLLED in the course is treated as a learner by Tutor's
   student view and therefore gets a real progress record and items (also in 0.8.3 and earlier).
   Recommendation: do not enrol staff in learner courses; use the preview instead.
+### Staff dashboard (0.9.1)
+
+- No migration (schema 14). Active only while `StepService::active()` (schema >= 14 and the setting
+  "New Home dashboard" on). Setting off = exactly 0.9.0 (and so 0.7.1). Learner pages unchanged.
+  No Tutor file edited; all Tutor calls go through `TutorAdapter`.
+- Staff = an administrator with private access, or the instructor of a mapped course, who has a
+  landing chapter (`TeacherNav::url_for()`: the first published mapped chapter the user may review).
+- Landing (`StaffLanding`): `login_redirect` (priority 100) sends staff to the Class overview when
+  wp-login has no redirect_to or redirect_to is Tutor's dashboard home; any other redirect_to (wp-admin
+  or another page) is respected. Never for an error, AJAX, REST, interim (pop-up) or reauth login; a
+  failing lookup returns Tutor's default (`wp_validate_redirect`). Tutor's AJAX login does not run
+  `login_redirect`, so `template_redirect` (priority 9) also sends staff from the dashboard home to the
+  Class overview: GET/HEAD only, 302 with no-cache headers, loop guard transient `tq_land_<user id>` for
+  15 seconds (a second visit within 15 seconds shows Tutor's instructor home inside our shell).
+- Only in Tutor's instructor view (`User::is_instructor_view()`); in learner view everything is as in
+  0.9.0. "Switch to learner view" in the Account group posts to Tutor's own `tutor_switch_profile`
+  action with Tutor's nonce, then reloads. There is no link back to Tutor's instructor Home.
+- One grouped menu (`MenuRules::teacher()`, `StaffMenu`, `TeacherShell`) for the chapter view and for
+  Tutor's instructor pages: Classroom (Class overview, My learners Soon), Assessment (Activities, My
+  projects, Examinations Soon, Thinking badges Soon), Communication (Messages Soon, Progress reports
+  Soon, Discussions, Announcements, Live classes = Tutor Pro Zoom / Google Meet page if any, else Soon),
+  Course tools (Tutor's other instructor items, collapsible; open on Tutor pages, closed in the chapter
+  view; the open/closed choice is kept in localStorage `tq-ts-tools`, nothing else), Account (Profile,
+  Settings, Switch to learner view, Log out). Phone bar below 1024px: four entries and More.
+- Tutor's instructor pages get the slim bar with Tutor's page title and the navy menu
+  (`TutorDashboard` staff branch, body class `tq-staff-shell`). Courses, Quiz Attempts, Announcements,
+  Discussions, the account pages and the other listed Tutor pages get a light restyle with Tutor's own
+  tokens (`tq-staff-restyle`; not in dark or high-contrast mode). `staff.css` is scoped to those body
+  classes only.
+- Menu scroll (learner and teacher shells, learner dashboard): the logo stays, the menu list scrolls
+  when the window is short, the current item is scrolled into view; CSS and a small script only, no
+  markup change for learners.
+
 
 ## Tests run
+
+- 0.9.1, outside the repo unless named: `php -l` on all 120 PHP files, `node --check` on all 18 JS
+  files, unit tests 29 suites 2114 checks (`ShellRulesTest` 67 with staff and login-target rules,
+  `MenuRulesTest` 123 with the teacher groups and phone bar, `TeacherShellTest` 49 rewritten, new
+  `staff.test.js` 23). 0.8.0 flow 719 of 719 on a local MariaDB with made-up data (new: login
+  redirect for six kinds of user and four kinds of redirect_to, error, AJAX, interim, reauth, learner
+  view, setting off, schema 13, no published chapter; dashboard redirect with loop guard, POST/HEAD,
+  other pages, cron, logged out; staff shell body classes, templates and menu; REST and XML-RPC).
+  Rollback: 0.8.4 code on the schema-14 database 16 of 16, forward 6 of 6. Headless Edge: new staff
+  shell suite 41 jobs 1091 of 1091 (12 pages at 1440, 1024 and 390, short window 1366x700, stored
+  closed menu); 0.9.0 teacher and learner suite 246 of 246; staff preview 1278 of 1278, lesson shell 1040 of 1040,
+  dashboard menu 2542 of 2542 (the learner picture keeps the 0.8.1 rule), Home 618 of 618, lesson 231
+  of 231; 0.7.1 suite with the setting off 60 jobs 1804 of 1808 (the 4 known INFO lines); learner
+  menu scroll check 126 of 126 (dashboard and lesson shell at 1280x650, 1280x1000, 1440x900: logo
+  stays, menu scrolls, last item reachable, current item visible, page does not move). Setting-off markup vs 0.9.0
+  20 of 20 identical; learner pages vs 0.9.0 22 of 22 identical (inlined CSS/JS set
+  aside). Leak check of the zip contents: nothing new.
 
 - 0.9.0, outside the repo unless named: `php -l` on all 118 PHP files, `node --check` on all 16 JS
   files, unit tests 28 suites 1902 checks (new `StepRulesTest` 101: states, item status, decisions,
@@ -1295,6 +1348,20 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Staff dashboard (0.9.1) — NOT RUN: WordPress staging with Tutor 4.2.5 (and Tutor Pro if present),
+real devices, real keyboard and screen readers. Setting on, schema 14, made-up accounts only:
+(1) the course instructor logs in on wp-login without redirect_to: lands on the Class overview;
+(2) the same with redirect_to = wp-admin: wp-admin opens; (3) Tutor's pop-up/AJAX login on the
+dashboard: lands on the Class overview, a second dashboard visit within 15 seconds shows Tutor's home
+in our shell, after 15 seconds the Class overview again, never a loop; (4) Courses, Quiz Attempts,
+Announcements, Discussions, Profile and Settings open with the navy menu and slim bar, Tutor's
+buttons and forms still work (create course, quiz review, announcement add, Q&A reply, profile save);
+(5) Course tools opens and closes, the choice stays after reload; (6) Switch to learner view gives
+Tutor's learner dashboard as in 0.9.0, Tutor's own switch brings the instructor view back; (7) an
+administrator without private access and a learner: unchanged; (8) a short window (about 700px high):
+the menu scrolls, Log out reachable, current item visible; (9) phone 390: bar and More list work;
+(10) dark mode and high contrast in Tutor: no restyle, menu readable; (11) setting off: exactly 0.9.0.
+
 Teacher workspace and step reviews (0.9.0) — NOT RUN: WordPress staging with Tutor 4.2.5, real
 devices, real keyboard and screen readers. Before: database backup. Update Now; plugin 0.9.0;
 Settings shows schema 14; setting on. With made-up learner accounts only: (1) learner fills Activity 1
@@ -1590,6 +1657,18 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Staff dashboard (0.9.1):
+
+- The loop guard means a second visit to Tutor's dashboard home within 15 seconds shows Tutor's
+  instructor home inside our shell (by design, so a redirect can never loop).
+- Account pages (Profile, Settings) use Tutor's own layout without the dashboard sidebar; they get the
+  light restyle only, not the navy menu.
+- Tutor Pro "Notes" and other Pro items are listed under Course tools as Tutor names them; not checked
+  with Tutor Pro on a real site.
+- `TutorAdapter::discussions_url()` is no longer used by the menu (Discussions uses Tutor's own menu
+  url).
+- Menu links in the chapter view still leave without the unsent-comment check (as in 0.9.0).
+
 Teacher workspace and step reviews (0.9.0):
 
 - Differences from the pilot: Activities is the review queue (the pilot lists activity cards); the step
@@ -1842,6 +1921,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.9.1 release: on staging, update, check `tq_db_version` = 14 (no migration), run the 0.9.1
+NOT RUN list (made-up accounts only), then the 0.9.0 list.
 
 After the 0.9.0 release: on staging, take a database backup, update, check `tq_db_version` = 14, run
 the 0.9.0 NOT RUN list (made-up learner accounts only); then the 0.8.4 list.

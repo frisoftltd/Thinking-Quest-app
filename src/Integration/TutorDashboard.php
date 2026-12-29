@@ -19,6 +19,12 @@
  *   account pages (Profile, Settings ...) and isolated pages use other templates and keep
  *   Tutor's look. Tutor's profile completion card is no longer printed on Home.
  *
+ * 0.9.1, staff (Integration\StaffLanding::is_staff(): Tutor's instructor view, setting on,
+ * schema 14, a chapter to review): the same three templates print the teacher menu
+ * (Frontend\Teacher\TeacherShell, Tutor context) and a slim bar; body classes tq-staff-shell
+ * and tq-staff-page-<page>; lesson-shell.css, steps.css and staff.css draw it (staff.css also
+ * restyles an allow-list of Tutor pages with Tutor's own tokens). Learners are not affected.
+ *
  * With the setting off every filter returns its input unchanged (exactly 0.7.1).
  *
  * @package Tangnest\ThinkingQuest
@@ -31,6 +37,8 @@ use Tangnest\ThinkingQuest\Domain\MenuRules;
 use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeView;
+use Tangnest\ThinkingQuest\Frontend\Teacher\StaffMenu;
+use Tangnest\ThinkingQuest\Frontend\Teacher\TeacherShell;
 use Tangnest\ThinkingQuest\Rest\RestController;
 use Tangnest\ThinkingQuest\Settings;
 
@@ -52,6 +60,18 @@ final class TutorDashboard {
 	const CSS      = 'assets/src/styles/dashboard.css';
 	const JS       = 'assets/src/learner/dashboard.js';
 
+	/** 0.9.1: the staff shell on Tutor pages (and Course tools on the chapter view). */
+	const STAFF_HANDLE = 'tq-staff';
+	const STAFF_CSS    = 'assets/src/styles/staff.css';
+	const STAFF_JS     = 'assets/src/teacher/staff.js';
+	const LS_HANDLE    = 'tq-lesson-shell';
+	const LS_CSS       = 'assets/src/styles/lesson-shell.css';
+	const STEPS_HANDLE = 'tq-steps';
+	const STEPS_CSS    = 'assets/src/styles/steps.css';
+
+	/** 0.9.1: Tutor pages restyled for staff (generic Tutor markup only; builders never). */
+	const RESTYLE = array( 'my-courses', 'quiz-attempts', 'announcements', 'discussions', 'account', 'assignments', 'certificate', 'analytics', 'zoom', 'google-meet', 'my-bundles', 'bundles' );
+
 	/** @var TutorAdapter */
 	private $adapter;
 
@@ -67,9 +87,16 @@ final class TutorDashboard {
 	/** @var array|null 0.8.2: menu entries of this request. */
 	private $menu = null;
 
-	public function __construct( TutorAdapter $adapter, HomeService $home ) {
+	/** @var StaffLanding|null 0.9.1 */
+	private $staff;
+
+	/** @var bool|null 0.9.1: staff shell on this Tutor page. */
+	private $on_staff = null;
+
+	public function __construct( TutorAdapter $adapter, HomeService $home, ?StaffLanding $staff = null ) {
 		$this->adapter = $adapter;
 		$this->home    = $home;
+		$this->staff   = $staff;
 	}
 
 	public function register() {
@@ -105,7 +132,7 @@ final class TutorDashboard {
 		}
 		$name = str_replace( '\\', '/', (string) $template );
 		if ( isset( self::CHROME[ $name ] ) ) {
-			if ( ! $this->on_learner() ) {
+			if ( ! $this->on_learner() && ! $this->on_staff() ) {
 				return $location;
 			}
 			$file = TQ_PLUGIN_DIR . self::CHROME[ $name ];
@@ -206,10 +233,44 @@ final class TutorDashboard {
 	}
 
 	/**
+	 * 0.9.1: a staff member in Tutor's instructor view on a Tutor dashboard page (and not a Home
+	 * learner).
+	 *
+	 * @return bool
+	 */
+	public function on_staff() {
+		if ( null === $this->on_staff ) {
+			$this->on_staff = $this->enabled() && null !== $this->staff && $this->adapter->is_dashboard_page() && ! $this->on_learner() && $this->staff->is_staff();
+		}
+		return $this->on_staff;
+	}
+
+	/**
+	 * 0.9.1: the page name for body classes ('home' for the dashboard home).
+	 *
+	 * @return string
+	 */
+	private function staff_page() {
+		$slug = sanitize_html_class( $this->adapter->dashboard_slug() );
+		return '' !== $slug ? $slug : 'home';
+	}
+
+	/**
 	 * @param string[] $classes Body classes.
 	 * @return string[]
 	 */
 	public function body_class( $classes ) {
+		if ( $this->on_staff() ) {
+			$page      = $this->staff_page();
+			$classes[] = 'tq-ws-shell'; // lesson-shell.css draws the navy menu and the phone bar.
+			$classes[] = 'tq-ws-teacher';
+			$classes[] = 'tq-staff-shell';
+			$classes[] = 'tq-staff-page-' . $page;
+			if ( in_array( $page, self::RESTYLE, true ) ) {
+				$classes[] = 'tq-staff-restyle';
+			}
+			return $classes;
+		}
 		if ( ! $this->on_learner() ) {
 			return $classes;
 		}
@@ -224,6 +285,16 @@ final class TutorDashboard {
 	}
 
 	public function enqueue() {
+		if ( $this->on_staff() ) {
+			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
+				define( 'DONOTCACHEPAGE', true );
+			}
+			wp_enqueue_style( self::LS_HANDLE, TQ_PLUGIN_URL . self::LS_CSS, array(), TQ_VERSION );
+			wp_enqueue_style( self::STEPS_HANDLE, TQ_PLUGIN_URL . self::STEPS_CSS, array( self::LS_HANDLE ), TQ_VERSION );
+			wp_enqueue_style( self::STAFF_HANDLE, TQ_PLUGIN_URL . self::STAFF_CSS, array( self::STEPS_HANDLE ), TQ_VERSION );
+			wp_enqueue_script( self::STAFF_HANDLE, TQ_PLUGIN_URL . self::STAFF_JS, array(), TQ_VERSION, true );
+			return;
+		}
 		if ( ! $this->on_learner() ) {
 			return;
 		}
@@ -262,6 +333,10 @@ final class TutorDashboard {
 	 * 0.8.2: the slim top bar ("My learning" on Home, Tutor's page title elsewhere).
 	 */
 	public function render_header() {
+		if ( $this->on_staff() ) {
+			$this->render_staff_header();
+			return;
+		}
 		if ( ! $this->on_learner() ) {
 			return;
 		}
@@ -286,6 +361,10 @@ final class TutorDashboard {
 	 * 0.8.2: the left menu.
 	 */
 	public function render_sidebar() {
+		if ( $this->on_staff() ) {
+			$this->render_staff_menu();
+			return;
+		}
 		if ( ! $this->on_learner() ) {
 			return;
 		}
@@ -305,6 +384,9 @@ final class TutorDashboard {
 	 * 0.8.2: the phone bar and its More list.
 	 */
 	public function render_nav_mobile() {
+		if ( $this->on_staff() ) {
+			return; // 0.9.1: the staff phone bar is printed with the side menu.
+		}
 		if ( ! $this->on_learner() ) {
 			return;
 		}
@@ -322,6 +404,45 @@ final class TutorDashboard {
 				'back_svg' => $this->adapter->svg_icon( 'back-2', $small ),
 			) + $this->labels()
 		);
+	}
+
+	/**
+	 * 0.9.1: the staff slim bar: Tutor's page title, first name and initials (no bell, no
+	 * avatar menu, no mode switch).
+	 */
+	private function render_staff_header() {
+		$user_id = (int) get_current_user_id();
+		$user    = get_userdata( $user_id );
+		$view    = new DashboardChrome();
+		echo $view->header( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome.
+			array(
+				'home'     => false,
+				'title'    => $this->adapter->dashboard_page_title(),
+				'name'     => self::first_name( $user_id ),
+				'initials' => MenuRules::initials(
+					(string) get_user_meta( $user_id, 'first_name', true ),
+					(string) get_user_meta( $user_id, 'last_name', true ),
+					$user ? (string) $user->display_name : ''
+				),
+			)
+		);
+	}
+
+	/**
+	 * 0.9.1: the teacher menu in place of Tutor's sidebar (side menu and phone bar).
+	 */
+	private function render_staff_menu() {
+		$nav  = $this->staff->nav();
+		$menu = ( new StaffMenu( $this->adapter ) )->build(
+			array(
+				'context' => 'tutor',
+				'id'      => 'dash',
+				'landing' => $nav->url(),
+				'project' => $nav->has_project(),
+				'slug'    => $this->adapter->dashboard_slug(),
+			)
+		);
+		( new TeacherShell() )->render( $menu );
 	}
 
 	/**

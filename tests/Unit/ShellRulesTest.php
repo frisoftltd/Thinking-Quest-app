@@ -88,5 +88,42 @@ tq_check( 'course page kept', 'https://site.test/courses/x/', $out['course']['ur
 tq_check( 'empty lesson address: unchanged', $panel, R::local_links( $panel, '' ) );
 tq_check( 'lesson address without hash is not rewritten', array( 'url' => $lesson ), R::local_links( array( 'url' => $lesson ), $lesson ) );
 
+echo '--- 0.9.1 staff()' . PHP_EOL;
+$st = array( 'setting' => true, 'steps' => true, 'logged_in' => true, 'landing' => 'https://site.test/lesson/c1/?tq_view=teacher#tq-teacher', 'admin' => false, 'ajax' => false, 'rest' => false, 'xmlrpc' => false, 'cron' => false, 'tutor_page' => true, 'instructor_view' => true );
+tq_check( 'staff: all conditions', true, R::staff( $st ) );
+foreach ( array( 'setting', 'steps', 'logged_in' ) as $k ) {
+	tq_check( 'staff: no ' . $k, false, R::staff( array( $k => false ) + $st ) );
+}
+tq_check( 'staff: no landing', false, R::staff( array( 'landing' => '' ) + $st ) );
+tq_check( 'staff: landing missing', false, R::staff( array_diff_key( $st, array( 'landing' => 1 ) ) ) );
+foreach ( array( 'admin', 'ajax', 'rest', 'xmlrpc', 'cron' ) as $k ) {
+	tq_check( 'staff: not on ' . $k, false, R::staff( array( $k => true ) + $st ) );
+}
+tq_check( 'staff: learner view on a Tutor page', false, R::staff( array( 'instructor_view' => false ) + $st ) );
+tq_check( 'staff: view mode ignored off Tutor pages', true, R::staff( array( 'tutor_page' => false, 'instructor_view' => false ) + $st ) );
+tq_check( 'staff: empty flags', false, R::staff( array() ) );
+
+echo '--- 0.9.1 login_target()' . PHP_EOL;
+$land = 'https://site.test/lesson/c1/?tq_view=teacher#tq-teacher';
+$lt   = array( 'default' => 'https://site.test/wp-admin/', 'requested' => '', 'staff' => true, 'landing' => $land, 'dashboard' => 'https://site.test/dashboard/', 'admin_url' => 'https://site.test/wp-admin/', 'error' => false, 'ajax' => false, 'rest' => false, 'interim' => false, 'reauth' => false );
+tq_check( 'login: nothing requested -> landing', $land, R::login_target( $lt ) );
+tq_check( 'login: blank requested -> landing', $land, R::login_target( array( 'requested' => '  ' ) + $lt ) );
+tq_check( 'login: dashboard home -> landing', $land, R::login_target( array( 'requested' => 'https://site.test/dashboard/' ) + $lt ) );
+tq_check( 'login: dashboard home without slash -> landing', $land, R::login_target( array( 'requested' => 'https://site.test/dashboard' ) + $lt ) );
+tq_check( 'login: dashboard home other scheme/case -> landing', $land, R::login_target( array( 'requested' => 'http://SITE.test/dashboard/?x=1' ) + $lt ) );
+tq_check( 'login: wp-admin kept', $lt['default'], R::login_target( array( 'requested' => 'https://site.test/wp-admin/' ) + $lt ) );
+tq_check( 'login: wp-admin page kept', 'https://site.test/wp-admin/edit.php', R::login_target( array( 'requested' => 'https://site.test/wp-admin/edit.php', 'default' => 'https://site.test/wp-admin/edit.php' ) + $lt ) );
+tq_check( 'login: dashboard sub page kept', 'https://site.test/dashboard/my-courses/', R::login_target( array( 'requested' => 'https://site.test/dashboard/my-courses/', 'default' => 'https://site.test/dashboard/my-courses/' ) + $lt ) );
+tq_check( 'login: other page kept', 'https://site.test/courses/x/', R::login_target( array( 'requested' => 'https://site.test/courses/x/', 'default' => 'https://site.test/courses/x/' ) + $lt ) );
+tq_check( 'login: not staff kept', $lt['default'], R::login_target( array( 'staff' => false ) + $lt ) );
+tq_check( 'login: no landing kept', $lt['default'], R::login_target( array( 'landing' => '' ) + $lt ) );
+foreach ( array( 'error', 'ajax', 'rest', 'interim', 'reauth' ) as $k ) {
+	tq_check( 'login: ' . $k . ' kept', $lt['default'], R::login_target( array( $k => true ) + $lt ) );
+}
+tq_check( 'login: no dashboard address, dashboard requested kept', 'https://site.test/dashboard/', R::login_target( array( 'dashboard' => '', 'requested' => 'https://site.test/dashboard/', 'default' => 'https://site.test/dashboard/' ) + $lt ) );
+tq_check( 'login: landing never the default for a failed login', true, $land !== R::login_target( array( 'error' => true ) + $lt ) );
+tq_check( 'bare: strips scheme, query, hash, slash', 'site.test/a/b', R::bare( 'HTTPS://Site.Test/a/b/?q=1#h' ) );
+tq_check( 'bare: host only', 'site.test', R::bare( 'https://site.test/' ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

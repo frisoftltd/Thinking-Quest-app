@@ -61,6 +61,36 @@
 		logo.appendChild(wrap);
 	}
 
+	/**
+	 * 0.9.1: how far to scroll the menu so the current item is visible (0 = it is); the item is
+	 * centred when it has to move. Rectangles: top / bottom in page pixels.
+	 */
+	function scrollDelta(item, nav) {
+		if (item.top >= nav.top && item.bottom <= nav.bottom) {
+			return 0;
+		}
+		return Math.round(item.top - nav.top - Math.max(0, (nav.bottom - nav.top - (item.bottom - item.top)) / 2));
+	}
+
+	/** 0.9.1: the current item into view inside the scrolling menu (the page does not move). */
+	function sideFit() {
+		var body = document.body;
+		var side = body && body.classList.contains('tq-dash-learner') ? document.querySelector('.tutor-dashboard-sidebar.tq-side') : null;
+		var nav = side ? side.querySelector('.tutor-dashboard-sidebar-nav') : null;
+		if (!nav || !side.getClientRects().length || getComputedStyle(nav).overflowY !== 'auto') {
+			return;
+		}
+		var item = nav.querySelector('a.active, a[aria-current="page"]');
+		if (item) {
+			var a = item.getBoundingClientRect();
+			var n = nav.getBoundingClientRect();
+			var d = scrollDelta({ top: a.top, bottom: a.bottom }, { top: n.top, bottom: n.top + nav.clientHeight });
+			if (d) {
+				nav.scrollTop += d;
+			}
+		}
+	}
+
 	function init(root) {
 		var cfg = {};
 		try {
@@ -161,6 +191,8 @@
 		});
 		var start = function () {
 			brand();
+			sideFit();
+			window.addEventListener('resize', sideFit);
 			Array.prototype.forEach.call(document.querySelectorAll('[data-tq-dash]'), init);
 		};
 		if (document.readyState === 'loading') {
@@ -170,6 +202,6 @@
 		}
 	}
 	if (typeof module !== 'undefined' && module.exports) {
-		module.exports = { body: body, brandParts: brandParts };
+		module.exports = { body: body, brandParts: brandParts, scrollDelta: scrollDelta };
 	}
 }());

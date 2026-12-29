@@ -1,0 +1,109 @@
+<?php
+/**
+ * 0.9.1: builds the teacher menu for TeacherShell, for the chapter view ('chapter') and for
+ * Tutor's dashboard pages ('tutor'): Tutor's instructor items, our addresses, icons, the current
+ * entry, the phone bar and Tutor's "switch to learner view" request.
+ *
+ * Chapter view: our entries open screens in the page (#tq-teacher, #tq-t-activities,
+ * #tq-t-projects). Tutor pages: the same screens through the Class overview address
+ * (lesson?tq_view=teacher#...). Course tools is open by default on Tutor pages and closed on
+ * the chapter view (staff.js remembers the teacher's choice).
+ *
+ * @package Tangnest\ThinkingQuest
+ */
+
+namespace Tangnest\ThinkingQuest\Frontend\Teacher;
+
+use Tangnest\ThinkingQuest\Domain\MenuRules;
+use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+final class StaffMenu {
+
+	/** @var TutorAdapter */
+	private $adapter;
+
+	/**
+	 * @param TutorAdapter $adapter Tutor adapter (any object with the same methods; the test
+	 *                              pages pass a stand-in).
+	 */
+	public function __construct( $adapter ) {
+		$this->adapter = $adapter;
+	}
+
+	/**
+	 * @param array $o {
+	 *     @type string $context 'chapter' or 'tutor'.
+	 *     @type string $id      Unique id part.
+	 *     @type string $landing Class overview address (Tutor pages).
+	 *     @type bool   $project The chapter has project stages.
+	 *     @type string $slug    Tutor's dashboard page query var (Tutor pages).
+	 * }
+	 * @return array TeacherShell::render() data.
+	 */
+	public function build( array $o ) {
+		$context = isset( $o['context'] ) && 'tutor' === $o['context'] ? 'tutor' : 'chapter';
+		$project = ! empty( $o['project'] );
+		if ( 'tutor' === $context ) {
+			$landing = isset( $o['landing'] ) ? (string) $o['landing'] : '';
+			$base    = (string) preg_replace( '/#.*$/s', '', $landing );
+			$urls    = array(
+				'overview'   => $landing,
+				'activities' => '' !== $base ? $base . '#tq-t-activities' : '',
+				'projects'   => ( $project && '' !== $base ) ? $base . '#tq-t-projects' : '',
+			);
+		} else {
+			$urls = array(
+				'overview'   => '#tq-teacher',
+				'activities' => '#tq-t-activities',
+				'projects'   => $project ? '#tq-t-projects' : '',
+			);
+		}
+		$switch = $this->adapter->switch_view_request();
+		$urls  += array(
+			'profile'  => (string) $this->adapter->account_url( 'profile' ),
+			'settings' => (string) $this->adapter->account_url( 'settings' ),
+			'switch'   => $switch ? (string) $this->adapter->dashboard_url() : '',
+			'logout'   => (string) $this->adapter->logout_url(),
+		);
+		$slug   = isset( $o['slug'] ) ? (string) $o['slug'] : '';
+		$kids   = $this->adapter->is_kids_mode();
+		$groups = MenuRules::teacher( $this->adapter->instructor_nav_items(), $urls, TeacherShell::labels() );
+		foreach ( $groups as $g => $group ) {
+			foreach ( $group['entries'] as $i => $e ) {
+				$cur = 'tutor' === $context && MenuRules::teacher_current( $e, $slug );
+				$e['current'] = $cur;
+				if ( 'tutor' === $e['kind'] ) {
+					$e['svg']   = $this->adapter->svg_icon( ( $cur && ! $kids ) ? $e['active_icon'] : $e['icon'], 24 );
+					$e['svg20'] = $this->adapter->svg_icon( ( $cur && ! $kids ) ? $e['active_icon'] : $e['icon'], 20 );
+				}
+				$groups[ $g ]['entries'][ $i ] = $e;
+			}
+		}
+		$phone = MenuRules::teacher_phone( $groups, $context );
+		foreach ( array( 'bar', 'more', 'account' ) as $part ) {
+			foreach ( $phone[ $part ] as $i => $e ) {
+				if ( isset( $e['svg20'] ) ) {
+					$phone[ $part ][ $i ]['svg'] = $e['svg20'];
+				}
+			}
+		}
+		$uid  = (int) get_current_user_id();
+		$user = get_userdata( $uid );
+		$name = $user ? (string) $user->display_name : '';
+		return array(
+			'id'         => isset( $o['id'] ) ? (string) $o['id'] : 'dash',
+			'context'    => $context,
+			'groups'     => $groups,
+			'phone'      => $phone,
+			'tools_open' => 'tutor' === $context,
+			'switch'     => $switch ? $switch : array(),
+			'name'       => $name,
+			'initials'   => MenuRules::initials( (string) get_user_meta( $uid, 'first_name', true ), (string) get_user_meta( $uid, 'last_name', true ), $name ),
+			'back_url'   => home_url( '/' ),
+		);
+	}
+}

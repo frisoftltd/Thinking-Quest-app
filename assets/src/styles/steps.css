@@ -97,6 +97,61 @@ body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-who small {
 	font-size: 0.75rem;
 }
 
+/* 0.9.1: Course tools (a heading that opens and closes Tutor's items) and Account. */
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-cap--tools {
+	margin-right: 0;
+	margin-left: 0;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-toggle {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 32px;
+	margin: 0;
+	padding: 4px 12px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-align: left;
+	text-transform: inherit;
+	cursor: pointer;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-toggle:hover {
+	background: #263f67;
+	color: #ffffff;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-toggle svg {
+	transition: transform 0.15s ease;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-toggle[aria-expanded="true"] svg {
+	transform: rotate(180deg);
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-tools ul[hidden] {
+	display: none;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tutor-dashboard-sidebar ul.tq-nav-account {
+	margin-top: 0;
+	padding-top: 0;
+	border-top: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-toggle svg {
+		transition: none;
+	}
+}
+
 body.tq-ws-teacher .tq-tb--teacher .tq-tb__title {
 	display: flex;
 	flex-direction: column;

@@ -311,5 +311,91 @@ $pph    = M::phone( $pmain );
 $pphone = $view->phone( array( 'lesson' => true, 'id' => '7', 'bar' => $pph['bar'], 'more' => $pph['more'], 'account' => $add( $m['account'], '' ), 'back_url' => 'https://example.test/', 'more_svg' => '', 'back_svg' => '' ) + $lab );
 tq_check( 'preview phone: bar Home on the page', 1, preg_match( '#<li><a class="" href="\#tq-home" data-tq-nav="home">#', $pphone ) );
 
+echo '--- 0.9.1 teacher()' . PHP_EOL;
+$it = function ( $title, $icon = 'x' ) {
+	return array( 'title' => $title, 'url' => 'https://example.test/dashboard/' . strtolower( str_replace( ' ', '-', $title ) ) . '/', 'icon' => $icon, 'active_icon' => $icon . '-fill' );
+};
+$tins = array(
+	'index'                => $it( 'Home' ),
+	'my-courses'           => $it( 'Courses' ),
+	'announcements'        => $it( 'Announcements' ),
+	'quiz-attempts'        => $it( 'Quiz Attempts' ),
+	'discussions'          => $it( 'Discussions' ),
+	'tq-teacher-workspace' => $it( 'Thinking Quest' ),
+	'withdraw'             => $it( 'Withdraw' ),
+	'reviews'              => $it( 'Reviews' ),
+	'zoom'                 => $it( 'Zoom' ),
+	'assignments'          => $it( 'Assignments' ),
+	'certificate'          => $it( 'Certificate' ),
+	'analytics'            => $it( 'Analytics' ),
+	'my-new-thing'         => $it( 'New thing' ),
+	'create-course'        => $it( 'Create Course' ),
+	'account'              => $it( 'Account' ),
+);
+$turls = array( 'overview' => '#tq-teacher', 'activities' => '#tq-t-activities', 'projects' => '#tq-t-projects', 'profile' => 'https://example.test/dashboard/account/profile', 'settings' => 'https://example.test/dashboard/account/settings', 'switch' => 'https://example.test/dashboard/', 'logout' => 'https://example.test/logout' );
+$tlab  = array( 'overview' => 'Class overview', 'live' => 'Live Classes', 'switch' => 'Switch to learner view' );
+$tg    = M::teacher( $tins, $turls, $tlab );
+$gkeys = array_column( $tg, 'key' );
+tq_check( 'teacher: groups', array( 'classroom', 'assessment', 'communication', 'tools', 'account' ), $gkeys );
+$byg = array();
+foreach ( $tg as $g ) {
+	$byg[ $g['key'] ] = $g['entries'];
+}
+tq_check( 'teacher: classroom', array( 'overview', 'learners' ), array_column( $byg['classroom'], 'key' ) );
+tq_check( 'teacher: overview title', 'Class overview', $byg['classroom'][0]['title'] );
+tq_check( 'teacher: overview ours', 'ours', $byg['classroom'][0]['kind'] );
+tq_check( 'teacher: learners soon', 'soon', $byg['classroom'][1]['kind'] );
+tq_check( 'teacher: assessment', array( 'activities', 'projects', 'exams', 'badges' ), array_column( $byg['assessment'], 'key' ) );
+tq_check( 'teacher: assessment kinds', array( 'ours', 'ours', 'soon', 'soon' ), array_column( $byg['assessment'], 'kind' ) );
+tq_check( 'teacher: communication', array( 'messages', 'reports', 'discussions', 'announcements', 'live-classes' ), array_column( $byg['communication'], 'key' ) );
+tq_check( 'teacher: discussions Tutor url', 'https://example.test/dashboard/discussions/', $byg['communication'][2]['url'] );
+tq_check( 'teacher: live = zoom, renamed', array( 'Live Classes', 'tutor', 'zoom' ), array( $byg['communication'][4]['title'], $byg['communication'][4]['kind'], $byg['communication'][4]['tutor_key'] ) );
+tq_check( 'teacher: course tools in Tutor order', array( 'my-courses', 'quiz-attempts', 'assignments', 'certificate', 'analytics', 'my-new-thing' ), array_column( $byg['tools'], 'key' ) );
+tq_check( 'teacher: account', array( 'profile', 'settings', 'switch', 'logout' ), array_column( $byg['account'], 'key' ) );
+tq_check( 'teacher: switch kind', 'switch', $byg['account'][2]['kind'] );
+$all = array();
+foreach ( $tg as $g ) {
+	$all = array_merge( $all, array_column( $g['entries'], 'key' ) );
+}
+foreach ( array( 'index', 'tq-teacher-workspace', 'withdraw', 'reviews', 'create-course', 'account', 'zoom' ) as $k ) {
+	tq_check( 'teacher: ' . $k . ' left out', false, in_array( $k, $all, true ) );
+}
+$tg2 = M::teacher( array( 'my-courses' => $it( 'Courses' ) ), array( 'overview' => '#tq-teacher', 'activities' => '#tq-t-activities' ), $tlab );
+$b2  = array();
+foreach ( $tg2 as $g ) {
+	$b2[ $g['key'] ] = $g['entries'];
+}
+tq_check( 'teacher: no project = soon', 'soon', $b2['assessment'][1]['kind'] );
+tq_check( 'teacher: no Tutor Q&A = no discussions', array( 'messages', 'reports', 'live-classes' ), array_column( $b2['communication'], 'key' ) );
+tq_check( 'teacher: no live item = soon', 'soon', $b2['communication'][2]['kind'] );
+tq_check( 'teacher: no account urls = no account group', false, isset( $b2['account'] ) );
+$tg3 = M::teacher( array(), array( 'overview' => '#tq-teacher' ), $tlab );
+tq_check( 'teacher: no Tutor items = no Course tools', array( 'classroom', 'assessment', 'communication' ), array_column( $tg3, 'key' ) );
+$tg4 = M::teacher( array( 'google-meet' => $it( 'Google Meet' ), 'zoom' => array( 'title' => 'Zoom', 'url' => '' ) ), array(), $tlab );
+$c4  = $tg4[2]['entries'];
+tq_check( 'teacher: zoom without url skipped, google-meet used', 'google-meet', $c4[2]['tutor_key'] );
+tq_check( 'teacher: empty-url zoom not in tools', array( 'classroom', 'assessment', 'communication' ), array_column( $tg4, 'key' ) );
+$tg5 = M::teacher( array( 'my-courses' => 'Courses' ), array(), $tlab );
+tq_check( 'teacher: string item kept as title', 'Courses', $tg5[3]['entries'][0]['title'] );
+
+echo '--- 0.9.1 teacher_phone()' . PHP_EOL;
+$ph = M::teacher_phone( $tg, 'tutor' );
+tq_check( 'phone tutor: bar', array( 'overview', 'activities', 'discussions', 'my-courses' ), array_column( $ph['bar'], 'key' ) );
+tq_check( 'phone tutor: more keeps order, no bar items', array( 'learners', 'projects', 'exams', 'badges', 'messages', 'reports', 'announcements', 'live-classes', 'quiz-attempts', 'assignments', 'certificate', 'analytics', 'my-new-thing' ), array_column( $ph['more'], 'key' ) );
+tq_check( 'phone tutor: account', array( 'profile', 'settings', 'switch', 'logout' ), array_column( $ph['account'], 'key' ) );
+$pc = M::teacher_phone( $tg, 'chapter' );
+tq_check( 'phone chapter: bar', array( 'overview', 'activities', 'projects', 'discussions' ), array_column( $pc['bar'], 'key' ) );
+$pc2 = M::teacher_phone( $tg2, 'chapter' );
+tq_check( 'phone chapter: soon projects not on bar', array( 'overview', 'activities' ), array_column( $pc2['bar'], 'key' ) );
+tq_check( 'phone: unknown context = chapter', array_column( $pc['bar'], 'key' ), array_column( M::teacher_phone( $tg, 'x' )['bar'], 'key' ) );
+
+echo '--- 0.9.1 teacher_current()' . PHP_EOL;
+$courses = $byg['tools'][0];
+tq_check( 'current: my-courses on my-courses', true, M::teacher_current( $courses, 'my-courses' ) );
+tq_check( 'current: my-courses elsewhere', false, M::teacher_current( $courses, 'quiz-attempts' ) );
+tq_check( 'current: nothing on the home', false, M::teacher_current( $courses, '' ) );
+tq_check( 'current: ours never', false, M::teacher_current( $byg['classroom'][0], 'overview' ) );
+tq_check( 'current: live by Tutor key', true, M::teacher_current( $byg['communication'][4], 'zoom' ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures ? 1 : 0 );

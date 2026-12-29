@@ -13,6 +13,8 @@
  * without one it is "soon". Only Tutor's account pages Reviews and Billing are deliberately
  * left out of the menu (HIDDEN keys); their pages still work.
  *
+ * 0.9.1: teacher() and teacher_phone(): the staff menu in groups (chapter view and Tutor pages).
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -127,6 +129,179 @@ final class MenuRules {
 			'account' => $account,
 			'extra'   => $extra,
 		);
+	}
+
+	/* ---------------- 0.9.1: the teacher menu ---------------- */
+
+	/** Tutor instructor items that are never listed in the teacher menu. */
+	const TEACHER_SKIP = array( 'index', 'tq-teacher-workspace', 'withdraw', 'withdrawals', 'become-an-instructor', 'create-course', 'create-bundle' );
+
+	/** Tutor instructor items placed in one of our groups (the rest go to Course tools). */
+	const TUTOR_GROUPS = array(
+		'discussions'   => 'communication',
+		'announcements' => 'communication',
+	);
+
+	/** Phone bar entries, by context; everything else is under More. */
+	const TEACHER_BAR = array(
+		'chapter' => array( 'overview', 'activities', 'projects', 'discussions' ),
+		'tutor'   => array( 'overview', 'activities', 'discussions', 'my-courses' ),
+	);
+
+	/**
+	 * The teacher menu, in groups: Classroom, Assessment, Communication, Course tools (Tutor's
+	 * remaining instructor items, in Tutor's order; left out when empty) and Account.
+	 *
+	 * @param array $tutor  Tutor's instructor items: key => array( 'title', 'url', 'icon', 'active_icon' ).
+	 * @param array $urls   'overview', 'activities', 'projects' ('' = soon), 'profile',
+	 *                      'settings', 'logout', 'switch' ('' = left out).
+	 * @param array $labels 'overview', 'learners', 'activities', 'projects', 'exams', 'badges',
+	 *                      'messages', 'reports', 'live', 'profile', 'settings', 'switch', 'logout'.
+	 * @return array[] Groups: array( 'key', 'entries' => entry[] ) with entries as menu(); our
+	 *                 entries have kind 'ours' (or 'soon'); the switch has kind 'switch'.
+	 */
+	public static function teacher( array $tutor, array $urls, array $labels ) {
+		$items = array();
+		foreach ( $tutor as $key => $item ) {
+			$key = (string) $key;
+			if ( in_array( $key, self::TEACHER_SKIP, true ) || in_array( $key, self::ROUTE_KEYS, true ) || in_array( $key, self::HIDDEN_KEYS, true ) ) {
+				continue;
+			}
+			$item          = is_array( $item ) ? $item : array( 'title' => (string) $item );
+			$items[ $key ] = array(
+				'key'         => $key,
+				'title'       => isset( $item['title'] ) ? (string) $item['title'] : '',
+				'url'         => isset( $item['url'] ) ? (string) $item['url'] : '',
+				'kind'        => 'tutor',
+				'icon'        => isset( $item['icon'] ) ? (string) $item['icon'] : '',
+				'active_icon' => isset( $item['active_icon'] ) ? (string) $item['active_icon'] : ( isset( $item['icon'] ) ? (string) $item['icon'] : '' ),
+				'tutor_key'   => $key,
+			);
+		}
+		$ours = static function ( $key, $label, $url, $icon ) use ( $labels ) {
+			$url = (string) $url;
+			return self::entry( $key, self::label( $labels, $label ), $url, '' === $url ? 'soon' : 'ours', $icon );
+		};
+		$url  = static function ( $key ) use ( $urls ) {
+			return isset( $urls[ $key ] ) ? (string) $urls[ $key ] : '';
+		};
+		$used = array();
+
+		$classroom = array(
+			$ours( 'overview', 'overview', $url( 'overview' ), 'overview' ),
+			$ours( 'learners', 'learners', '', 'learners' ),
+		);
+		$assessment = array(
+			$ours( 'activities', 'activities', $url( 'activities' ), 'activity' ),
+			$ours( 'projects', 'projects', $url( 'projects' ), 'project' ),
+			$ours( 'exams', 'exams', '', 'exam' ),
+			$ours( 'badges', 'badges', '', 'badge' ),
+		);
+		$communication = array(
+			$ours( 'messages', 'messages', '', 'message' ),
+			$ours( 'reports', 'reports', '', 'report' ),
+		);
+		foreach ( self::TUTOR_GROUPS as $key => $group ) {
+			if ( 'communication' === $group && isset( $items[ $key ] ) ) {
+				$communication[] = $items[ $key ];
+				$used[]          = $key;
+			}
+		}
+		$live = null;
+		foreach ( self::LIVE_KEYS as $key ) {
+			if ( isset( $items[ $key ] ) && '' !== $items[ $key ]['url'] ) {
+				$live   = $items[ $key ];
+				$used[] = $key;
+				break;
+			}
+		}
+		if ( $live ) {
+			$live['key']     = 'live-classes';
+			$live['title']   = self::label( $labels, 'live' );
+			$communication[] = $live;
+		} else {
+			$communication[] = self::soon( 'live-classes', self::label( $labels, 'live' ), 'video' );
+		}
+		$tools = array();
+		foreach ( $items as $key => $item ) {
+			if ( ! in_array( $key, $used, true ) && ! in_array( $key, self::LIVE_KEYS, true ) ) {
+				$tools[] = $item;
+			}
+		}
+		$account = array();
+		foreach ( array( 'profile' => 'user', 'settings' => 'gear', 'switch' => 'switch', 'logout' => 'logout' ) as $key => $icon ) {
+			if ( '' !== $url( $key ) ) {
+				$account[] = self::entry( $key, self::label( $labels, $key ), $url( $key ), 'switch' === $key ? 'switch' : 'ours', $icon );
+			}
+		}
+
+		$groups = array(
+			array( 'key' => 'classroom', 'entries' => $classroom ),
+			array( 'key' => 'assessment', 'entries' => $assessment ),
+			array( 'key' => 'communication', 'entries' => $communication ),
+		);
+		if ( $tools ) {
+			$groups[] = array( 'key' => 'tools', 'entries' => $tools );
+		}
+		if ( $account ) {
+			$groups[] = array( 'key' => 'account', 'entries' => $account );
+		}
+		return $groups;
+	}
+
+	/**
+	 * Phone bar for the teacher menu: up to four linked entries on the bar (by context), the
+	 * rest (account excluded) under More, in menu order.
+	 *
+	 * @param array  $groups  teacher() groups.
+	 * @param string $context 'chapter' or 'tutor'.
+	 * @return array array( 'bar' => entry[], 'more' => entry[], 'account' => entry[] ).
+	 */
+	public static function teacher_phone( array $groups, $context ) {
+		$want = isset( self::TEACHER_BAR[ $context ] ) ? self::TEACHER_BAR[ $context ] : self::TEACHER_BAR['chapter'];
+		$bar  = array();
+		$more = array();
+		$acc  = array();
+		$all  = array();
+		foreach ( $groups as $group ) {
+			foreach ( (array) $group['entries'] as $entry ) {
+				if ( 'account' === $group['key'] ) {
+					$acc[] = $entry;
+				} else {
+					$all[] = $entry;
+				}
+			}
+		}
+		foreach ( $want as $key ) {
+			foreach ( $all as $entry ) {
+				if ( $entry['key'] === $key && 'soon' !== $entry['kind'] ) {
+					$bar[] = $entry;
+					break;
+				}
+			}
+		}
+		foreach ( $all as $entry ) {
+			if ( ! in_array( $entry, $bar, true ) ) {
+				$more[] = $entry;
+			}
+		}
+		return array(
+			'bar'     => $bar,
+			'more'    => $more,
+			'account' => $acc,
+		);
+	}
+
+	/**
+	 * Is an entry of the teacher menu current on a Tutor page? Tutor items by Tutor's rule;
+	 * our entries never (the chapter view marks them in the browser).
+	 *
+	 * @param array  $entry Entry.
+	 * @param string $slug  Tutor's dashboard page query var.
+	 * @return bool
+	 */
+	public static function teacher_current( array $entry, $slug ) {
+		return 'tutor' === $entry['kind'] && '' !== (string) $slug && self::is_current( $entry, $slug );
 	}
 
 	/**

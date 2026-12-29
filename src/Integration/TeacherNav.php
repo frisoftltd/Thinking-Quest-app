@@ -1,13 +1,10 @@
 <?php
 /**
  * 0.9.0: "Thinking Quest" in Tutor's instructor menu.
- *
- * Tutor 4.2.5 passes the instructor items of its dashboard menu through
- * 'tutor_dashboard/instructor_nav_items' (TutorAdapter::on_instructor_nav()). The item is added
- * only while the "New Home dashboard" setting is on and schema 14 is in place, and only for a
- * user who may review at least one published, mapped chapter. It opens the first such chapter's
- * teacher workspace (lesson address + ?tq_view=teacher#tq-teacher), with an own 'url' like our
- * learner items. With the setting off the filter returns its input unchanged.
+ * 0.9.1: the menu item is gone (the staff shell replaces Tutor's menu); this class is now the
+ * source of the staff landing: the Class overview of the first published, mapped chapter the
+ * user may review (lesson address + ?tq_view=teacher#tq-teacher). Only while the "New Home
+ * dashboard" setting is on and schema 14 is in place; '' otherwise and on any failure.
  *
  * @package Tangnest\ThinkingQuest
  */
@@ -16,6 +13,8 @@ namespace Tangnest\ThinkingQuest\Integration;
 
 use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ContentRepository;
+use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
 use Tangnest\ThinkingQuest\Domain\StepService;
 
@@ -25,6 +24,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 final class TeacherNav {
 
+	/** The 0.9.0 menu key (still removed from Tutor's items if another copy adds it). */
 	const KEY = 'tq-teacher-workspace';
 
 	/** @var TutorAdapter */
@@ -36,8 +36,11 @@ final class TeacherNav {
 	/** @var AccessService */
 	private $access;
 
-	/** @var string|null Address worked out once per request. */
-	private $url = null;
+	/** @var array<int, string> Address per user, worked out once per request. */
+	private $urls = array();
+
+	/** @var array<int, array|null> The landing chapter per user. */
+	private $found = array();
 
 	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, AccessService $access ) {
 		$this->adapter  = $adapter;
@@ -45,54 +48,78 @@ final class TeacherNav {
 		$this->access   = $access;
 	}
 
-	public function register() {
-		$this->adapter->on_instructor_nav( array( $this, 'nav' ), 99 );
-	}
-
 	/**
-	 * @param mixed $items Tutor's instructor items.
-	 * @return mixed
-	 */
-	public function nav( $items ) {
-		if ( ! is_array( $items ) || ! StepService::active() || ! is_user_logged_in() ) {
-			return $items;
-		}
-		$url = $this->url();
-		if ( '' === $url ) {
-			return $items;
-		}
-		$items[ self::KEY ] = array(
-			'title'       => __( 'Thinking Quest', 'tangnest-thinking-quest' ),
-			'url'         => $url,
-			'icon'        => 'bulb-line',
-			'active_icon' => 'bulb',
-		);
-		return $items;
-	}
-
-	/**
-	 * The first published, mapped chapter this user may review (by programme, then position).
+	 * The current user's Class overview address.
 	 *
 	 * @return string '' when there is none.
 	 */
 	public function url() {
-		if ( null !== $this->url ) {
-			return $this->url;
+		return $this->url_for( (int) get_current_user_id() );
+	}
+
+	/**
+	 * A user's Class overview address. Access is checked as that user (the current user is set
+	 * for the lookup and restored afterwards). Any failure gives '' (Tutor's default stays).
+	 *
+	 * @param int $user_id User id.
+	 * @return string
+	 */
+	public function url_for( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 || ! StepService::active() ) {
+			return '';
 		}
-		$this->url = '';
-		foreach ( $this->chapters->all() as $chapter ) {
-			if ( ! ChapterRepository::is_published( $chapter ) || ! ChapterRepository::is_mapped( $chapter ) ) {
-				continue;
-			}
-			if ( ! $this->access->can_review_chapter( $chapter ) ) {
-				continue;
-			}
-			$lesson = (string) $this->adapter->lesson_url( (int) $chapter['tutor_lesson_id'] );
-			if ( '' !== $lesson ) {
-				$this->url = add_query_arg( 'tq_view', ShellRules::TEACHER_VIEW, $lesson ) . '#tq-teacher';
-				break;
-			}
+		if ( isset( $this->urls[ $user_id ] ) ) {
+			return $this->urls[ $user_id ];
 		}
-		return $this->url;
+		$before = (int) get_current_user_id();
+		$url    = '';
+		try {
+			if ( $before !== $user_id ) {
+				wp_set_current_user( $user_id );
+			}
+			foreach ( $this->chapters->all() as $chapter ) {
+				if ( ! ChapterRepository::is_published( $chapter ) || ! ChapterRepository::is_mapped( $chapter ) ) {
+					continue;
+				}
+				if ( ! $this->access->can_review_chapter( $chapter ) ) {
+					continue;
+				}
+				$lesson = (string) $this->adapter->lesson_url( (int) $chapter['tutor_lesson_id'] );
+				if ( '' !== $lesson ) {
+					$url                     = add_query_arg( 'tq_view', ShellRules::TEACHER_VIEW, $lesson ) . '#tq-teacher';
+					$this->found[ $user_id ] = $chapter;
+					break;
+				}
+			}
+		} catch ( \Throwable $e ) {
+			$url = '';
+		}
+		if ( (int) get_current_user_id() !== $before ) {
+			wp_set_current_user( $before );
+		}
+		$this->urls[ $user_id ] = $url;
+		if ( '' === $url ) {
+			$this->found[ $user_id ] = null;
+		}
+		return $url;
+	}
+
+	/**
+	 * Does the current user's landing chapter have project stages (My projects is a link)?
+	 *
+	 * @return bool
+	 */
+	public function has_project() {
+		$uid = (int) get_current_user_id();
+		if ( '' === $this->url_for( $uid ) || empty( $this->found[ $uid ] ) || ! Migrator::project_ready() ) {
+			return false;
+		}
+		try {
+			$version = ( new ContentRepository() )->published_for( $this->found[ $uid ] );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+		return $version && (bool) ContentRepository::stage_keys( $version['content'] );
 	}
 }

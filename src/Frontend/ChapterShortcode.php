@@ -19,7 +19,6 @@ use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\FileRules;
-use Tangnest\ThinkingQuest\Domain\MenuRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
@@ -28,10 +27,11 @@ use Tangnest\ThinkingQuest\Domain\ReviewRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
 use Tangnest\ThinkingQuest\Frontend\Teacher\StepStrings;
-use Tangnest\ThinkingQuest\Frontend\Teacher\TeacherShell;
+use Tangnest\ThinkingQuest\Frontend\Teacher\StaffMenu;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+use Tangnest\ThinkingQuest\Integration\TutorDashboard;
 use Tangnest\ThinkingQuest\Rest\RestController;
 use Tangnest\ThinkingQuest\Settings;
 
@@ -377,6 +377,10 @@ final class ChapterShortcode {
 			// 0.9.0: the teacher workspace; an empty address or #tq-home opens the Overview.
 			echo '<script>(function(){if(document.body){document.body.classList.add("tq-ws-shell","tq-ws-teacher");}var h=window.location.hash;if(h===""||h==="#"||h==="#tq-home"){window.location.replace("#tq-teacher");}}());</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static.
 		}
+		if ( $workspace && ! empty( $workspace['tshell'] ) ) {
+			// 0.9.1: Course tools, the menu's scrolling and the learner-view switch (footer script).
+			wp_enqueue_script( TutorDashboard::STAFF_HANDLE, TQ_PLUGIN_URL . TutorDashboard::STAFF_JS, array(), TQ_VERSION, true );
+		}
 		if ( $workspace && $workspace['shell'] && ! wp_style_is( self::LS_HANDLE, 'enqueued' ) && ! wp_style_is( self::LS_HANDLE, 'done' ) ) {
 			// 0.8.3: the page was not recognised early enough: print the shell's styles here.
 			$css = str_replace( '../../img/', esc_url_raw( TQ_PLUGIN_URL . 'assets/img/' ), $this->read_asset( self::LS_CSS ) );
@@ -561,18 +565,13 @@ final class ChapterShortcode {
 		}
 		$tmenu = null;
 		if ( $tshell ) {
-			$uid   = (int) get_current_user_id();
-			$tmenu = array(
-				'id'       => (string) $chapter['id'],
-				'entries'  => TeacherShell::entries(
-					array(
-						'project'     => $project_on,
-						'discussions' => $this->adapter->discussions_url(),
-					)
-				),
-				'name'     => (string) $user->display_name,
-				'initials' => MenuRules::initials( (string) get_user_meta( $uid, 'first_name', true ), (string) get_user_meta( $uid, 'last_name', true ), (string) $user->display_name ),
-				'back_url' => home_url( '/' ),
+			// 0.9.1: the grouped staff menu (Course tools and Account included).
+			$tmenu = ( new StaffMenu( $this->adapter ) )->build(
+				array(
+					'context' => 'chapter',
+					'id'      => (string) $chapter['id'],
+					'project' => $project_on,
+				)
 			);
 		}
 

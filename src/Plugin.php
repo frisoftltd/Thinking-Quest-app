@@ -32,6 +32,7 @@ use Tangnest\ThinkingQuest\Frontend\LessonLayout;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\CompletionGuard;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+use Tangnest\ThinkingQuest\Integration\StaffLanding;
 use Tangnest\ThinkingQuest\Integration\TeacherNav;
 use Tangnest\ThinkingQuest\Integration\TutorDashboard;
 use Tangnest\ThinkingQuest\Rest\FileController;
@@ -89,7 +90,8 @@ final class Plugin {
 		$home->add_provider( new QuestHomeProvider( $adapter, $chapters, $progress, $items, $content, $places, $access ) );
 		$home->add_provider( new CourseHomeProvider( $adapter ) );
 
-		$dashboard = new TutorDashboard( $adapter, $home ); // 0.8.0
+		$staff     = new StaffLanding( $adapter, new TeacherNav( $adapter, $chapters, $access ) ); // 0.9.1
+		$dashboard = new TutorDashboard( $adapter, $home, $staff ); // 0.8.0; staff shell 0.9.1
 		// 0.8.3: the lesson page shows the dashboard's menu to a Home learner.
 		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work, $home, $places, array( $dashboard, 'lesson_menu' ) );
 
@@ -102,7 +104,7 @@ final class Plugin {
 		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
 		( new PositionController( $chapters, $progress, $access, $work, $places ) )->register(); // 0.7.0, places 0.8.0
 		$dashboard->register(); // 0.8.0
-		( new TeacherNav( $adapter, $chapters, $access ) )->register(); // 0.9.0
+		$staff->register(); // 0.9.1: staff land on the Class overview (the 0.9.0 menu item is gone).
 		( new HomeController( $adapter, $home ) )->register(); // 0.8.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
