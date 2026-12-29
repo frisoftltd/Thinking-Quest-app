@@ -55,6 +55,13 @@
 		if (key === 'teacher' || /^learner-\d+$/.test(key)) {
 			return 'teacher';
 		}
+		// 0.9.0: teacher workspace screens.
+		if (key === 't-activities' || key === 't-written' || /^t-item-activity-\d+$/.test(key)) {
+			return 't-activities';
+		}
+		if (key === 't-projects' || /^t-item-stage-\d+$/.test(key)) {
+			return 't-projects';
+		}
 		return key === 'vault' ? 'vault' : 'home';
 	}
 
@@ -313,7 +320,9 @@
 				vaultFrom: null,
 				lessonsOpener: null,
 				// 0.8.3: the dashboard's menu on the lesson page (Home learners).
-				shellMode: !!((this.cfg.workspace.dash && this.cfg.workspace.dash.url && this.cfg.workspace.dash.shell) || this.cfg.workspace.pshell),
+				shellMode: !!((this.cfg.workspace.dash && this.cfg.workspace.dash.url && this.cfg.workspace.dash.shell) || this.cfg.workspace.pshell || this.cfg.workspace.tshell),
+				// 0.9.0: the teacher workspace shell (?tq_view=teacher, step reviews on).
+				tshell: this.cfg.workspace.tshell || null,
 				// 0.8.4: staff preview in the same shell (read-only; Home inside the page).
 				pshell: this.cfg.workspace.pshell || null,
 				more: false,
@@ -346,6 +355,9 @@
 			}
 			if (this.ws.pshell) {
 				document.body.classList.add('tq-ws-shell', 'tq-ws-preview');
+			}
+			if (this.ws.tshell) {
+				document.body.classList.add('tq-ws-shell', 'tq-ws-teacher');
 			}
 			if (this.cfg.workspace.lesson) {
 				document.body.classList.add('tq-ws-lesson');
@@ -530,7 +542,7 @@
 				}
 			});
 			// The Learner / Teacher switch (staff only) on My chapter and on every screen.
-			var mode = id === 'teacher' ? 'teacher' : 'learner';
+			var mode = (id === 'teacher' || /^t-/.test(id) || this.ws.tshell) ? 'teacher' : 'learner';
 			Array.prototype.forEach.call(document.querySelectorAll('[data-tq-switch]'), function (link) {
 				if (link.getAttribute('data-tq-switch') === mode) {
 					link.setAttribute('aria-current', 'page');
@@ -692,6 +704,10 @@
 			if (this.ws.pshell && /^(teacher|learner-\d+)$/.test(key || '')) {
 				document.documentElement.classList.add('tq-dash-leaving');
 				window.location.replace((this.ws.pshell.teacher || '') + '#tq-' + key);
+				return true;
+			}
+			if (key === 'home' && this.ws.tshell) {
+				window.location.replace('#tq-teacher'); // 0.9.0: no learner Home in the teacher workspace.
 				return true;
 			}
 			if (key === 'home') {

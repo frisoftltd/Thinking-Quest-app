@@ -24,6 +24,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration010Reviews;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration011ActivitiesV3;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration012Workspace;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration013Places;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration014StepReviews;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -56,6 +57,9 @@ final class Migrator {
 	/** Saved places per activity and stage (tq_places) need migration 13. 0.8.0 */
 	const PLACES_SCHEMA = 13;
 
+	/** 0.9.0: step-level reviews (tq_reviews.step) and learner replies (tq_replies). */
+	const STEPS_SCHEMA = 14;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -76,6 +80,7 @@ final class Migrator {
 			11 => Migration011ActivitiesV3::class,
 			12 => Migration012Workspace::class,
 			13 => Migration013Places::class,
+			14 => Migration014StepReviews::class,
 		);
 	}
 
@@ -154,6 +159,16 @@ final class Migrator {
 	 */
 	public static function places_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::PLACES_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has step reviews and replies (0.9.0). Below 14 every review is
+	 * item-level, as in 0.8.4.
+	 *
+	 * @return bool
+	 */
+	public static function steps_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::STEPS_SCHEMA;
 	}
 
 	/**

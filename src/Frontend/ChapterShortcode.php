@@ -19,12 +19,16 @@ use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\FileRules;
+use Tangnest\ThinkingQuest\Domain\MenuRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
+use Tangnest\ThinkingQuest\Domain\StepService;
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
+use Tangnest\ThinkingQuest\Frontend\Teacher\StepStrings;
+use Tangnest\ThinkingQuest\Frontend\Teacher\TeacherShell;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration002Seed;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -71,6 +75,9 @@ final class ChapterShortcode {
 	/** 0.8.3: the dashboard's menu and slim bar on the lesson page (Home learners only). */
 	const LS_HANDLE = 'tq-lesson-shell';
 	const LS_CSS    = 'assets/src/styles/lesson-shell.css';
+	/** 0.9.0: step reviews, the teacher workspace and the learner's step chips (setting on, schema 14). */
+	const STEPS_HANDLE = 'tq-steps';
+	const STEPS_CSS    = 'assets/src/styles/steps.css';
 
 	/** 0.8.4: the learner dashboard's Home styles, for Home inside the lesson in staff preview. */
 	const DASH_CSS    = 'assets/src/styles/dashboard.css';
@@ -262,6 +269,12 @@ final class ChapterShortcode {
 		if ( $this->lesson_menu && $this->dash && Settings::home_dashboard() && $this->dash->shows_home() ) {
 			wp_enqueue_style( self::LS_HANDLE, TQ_PLUGIN_URL . self::LS_CSS, array( self::WS_HANDLE ), TQ_VERSION );
 		}
+		// 0.9.0: only while step reviews are on (setting on, schema 14).
+		if ( StepService::active() ) {
+			// After the lesson shell's styles when they are loaded, so the teacher shell rules win.
+			$deps = wp_style_is( self::LS_HANDLE, 'enqueued' ) ? array( self::WS_HANDLE, self::LS_HANDLE ) : array( self::WS_HANDLE );
+			wp_enqueue_style( self::STEPS_HANDLE, TQ_PLUGIN_URL . self::STEPS_CSS, $deps, TQ_VERSION );
+		}
 		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE, self::ACT3_HANDLE, self::WS_HANDLE ), TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
@@ -360,10 +373,18 @@ final class ChapterShortcode {
 				echo '<style id="tq-preview-home-inline-css">' . str_ireplace( '</style', '<\/style', $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
 			}
 		}
+		if ( $workspace && ! empty( $workspace['tshell'] ) ) {
+			// 0.9.0: the teacher workspace; an empty address or #tq-home opens the Overview.
+			echo '<script>(function(){if(document.body){document.body.classList.add("tq-ws-shell","tq-ws-teacher");}var h=window.location.hash;if(h===""||h==="#"||h==="#tq-home"){window.location.replace("#tq-teacher");}}());</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static.
+		}
 		if ( $workspace && $workspace['shell'] && ! wp_style_is( self::LS_HANDLE, 'enqueued' ) && ! wp_style_is( self::LS_HANDLE, 'done' ) ) {
 			// 0.8.3: the page was not recognised early enough: print the shell's styles here.
 			$css = str_replace( '../../img/', esc_url_raw( TQ_PLUGIN_URL . 'assets/img/' ), $this->read_asset( self::LS_CSS ) );
 			echo '<style id="tq-lesson-shell-inline-css">' . str_ireplace( '</style', '<\/style', $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
+		}
+		// 0.9.0: after the lesson shell's styles, so the teacher shell rules win.
+		if ( $content && StepService::active() && ! wp_style_is( self::STEPS_HANDLE, 'enqueued' ) && ! wp_style_is( self::STEPS_HANDLE, 'done' ) ) {
+			echo '<style id="tq-steps-inline-css">' . $this->read_asset( self::STEPS_CSS ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
 		}
 		?>
 		<div class="tq-chapter<?php echo $fill ? ' tq-chapter--fill' : ''; ?><?php echo $workspace ? ' tq-chapter--ws' : ''; ?>" data-tq-chapter="<?php echo esc_attr( (string) $chapter['id'] ); ?>"<?php echo $this->config_attr( $chapter, $subject, $record, $context['items'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in config_attr(). ?><?php echo $this->work_attr( $chapter, $content, $preview, $bar, $workspace ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in work_attr(). ?>>
@@ -441,7 +462,7 @@ final class ChapterShortcode {
 	 * @param array      $items    0.7.1: the learner's own items keyed by item key (none in preview).
 	 * @param array      $versions 0.7.1: activity key => version 3 activity (title) or null.
 	 * @param array      $locks    0.7.1: activity key => ActivityVersion::locked_by().
-	 * @return array{menu: array, home: array, dash: string, shell: bool, preview: bool, teacher_base: string, js: array}
+	 * @return array{menu: array, home: array, dash: string, shell: bool, tshell: bool, preview: bool, teacher_base: string, js: array}
 	 */
 	private function workspace( $chapter, $content, $preview, $record, $teacher, $open, $fill, $user, $items = array(), $versions = array(), $locks = array() ) {
 		$project_on = Migrator::project_ready() && (bool) ContentRepository::stage_keys( $content );
@@ -496,6 +517,8 @@ final class ChapterShortcode {
 		}
 		$teacher_base = '' !== $lesson_url ? add_query_arg( 'tq_view', ShellRules::TEACHER_VIEW, $lesson_url ) : '';
 		$teacher_url  = ( $pv_on && $teacher && $open ) ? $teacher_base . '#tq-teacher' : '';
+		// 0.9.0: ?tq_view=teacher with step reviews on: the teacher workspace shell.
+		$tshell       = $teacher_view && $teacher && $open && ! $pv_on && '' !== $lesson_url && StepService::active();
 		$places = null;
 		if ( ! $preview && $record && $this->places && Settings::home_dashboard() && Migrator::places_ready() ) {
 			$places = (object) $this->places->for_chapter( (int) $chapter['tutor_course_id'], isset( $record['user_id'] ) ? (int) $record['user_id'] : (int) get_current_user_id(), (int) $chapter['id'] );
@@ -529,6 +552,28 @@ final class ChapterShortcode {
 		} elseif ( $teacher_view && Settings::home_dashboard() && '' !== $lesson_url && $this->lesson_menu ) {
 			// 0.8.4: today's teacher view; "Learner" goes back to the preview shell.
 			$home['top']['learner'] = $lesson_url . '#tq-home';
+			if ( $tshell ) {
+				$home['top']['tshell'] = array(
+					'course'  => $this->adapter->course_title( (int) $chapter['tutor_course_id'] ),
+					'learner' => $lesson_url . '#tq-home',
+				);
+			}
+		}
+		$tmenu = null;
+		if ( $tshell ) {
+			$uid   = (int) get_current_user_id();
+			$tmenu = array(
+				'id'       => (string) $chapter['id'],
+				'entries'  => TeacherShell::entries(
+					array(
+						'project'     => $project_on,
+						'discussions' => $this->adapter->discussions_url(),
+					)
+				),
+				'name'     => (string) $user->display_name,
+				'initials' => MenuRules::initials( (string) get_user_meta( $uid, 'first_name', true ), (string) get_user_meta( $uid, 'last_name', true ), (string) $user->display_name ),
+				'back_url' => home_url( '/' ),
+			);
 		}
 
 		$js = array(
@@ -551,6 +596,13 @@ final class ChapterShortcode {
 		if ( $pv_on ) {
 			$js['pshell'] = array( 'teacher' => $teacher_base ); // 0.8.4
 		}
+		if ( $tshell ) {
+			$js['tshell'] = array( // 0.9.0
+				'learner' => $lesson_url . '#tq-home',
+				/* translators: 1: chapter number, 2: chapter name. */
+				'title'   => sprintf( __( 'Chapter %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $chapter['position'], ! empty( $texts['display'] ) ? (string) $texts['display'] : (string) $chapter['title'] ),
+			);
+		}
 
 		return array(
 			'menu' => array(
@@ -568,10 +620,11 @@ final class ChapterShortcode {
 				'back'    => $this->adapter->course_url( (int) $chapter['tutor_course_id'] ),
 				'lesson'  => (bool) $fill,
 				'dash'    => $dash,
-			) + ( $chrome ? array( 'chrome' => $chrome ) : array() ),
+			) + ( $chrome ? array( 'chrome' => $chrome ) : array() ) + ( $tmenu ? array( 'tshell' => $tmenu ) : array() ),
 			'home'         => $home,
 			'dash'         => $dash,
-			'shell'        => (bool) $chrome,
+			'shell'        => (bool) $chrome || $tshell,
+			'tshell'       => $tshell,
 			'preview'      => $pv_on,
 			'teacher_base' => $teacher_base,
 			'js'           => $js,
@@ -651,7 +704,7 @@ final class ChapterShortcode {
 				'mode'    => HomeSummary::hero( $resume, $preview ),
 				'resume'  => $preview ? '' : (string) $resume,
 			),
-			'counts'   => HomeSummary::counts( $items, $keys, $project_on ),
+			'counts'   => self::step_counts( HomeSummary::counts( $items, $keys, $project_on ), $items, $project_on ),
 			'rows'     => $rows,
 			'project'  => array(
 				'open'   => (bool) $project_on,
@@ -675,6 +728,30 @@ final class ChapterShortcode {
 	 * @param \WP_User $user Current user.
 	 * @return string Plain text (escape on output).
 	 */
+	/**
+	 * 0.9.0: with step reviews on, "X of 16 verified" counts verified steps and stages.
+	 *
+	 * @param array $counts     HomeSummary::counts().
+	 * @param array $items      Items keyed by item key.
+	 * @param bool  $project_on Project available.
+	 * @return array
+	 */
+	private static function step_counts( $counts, $items, $project_on ) {
+		if ( ! StepService::active() || ! $project_on ) {
+			return $counts;
+		}
+		$ids = array();
+		foreach ( (array) $items as $one ) {
+			if ( is_array( $one ) && isset( $one['id'] ) ) {
+				$ids[] = (int) $one['id'];
+			}
+		}
+		$steps              = StepService::progress( $items, StepService::load( $ids ) );
+		$counts['verified'] = $steps['verified'];
+		$counts['total']    = $steps['total'];
+		return $counts;
+	}
+
 	private function first_name( $user ) {
 		$first = trim( (string) get_user_meta( (int) $user->ID, 'first_name', true ) );
 		return '' !== $first ? $first : trim( (string) $user->display_name );
@@ -783,6 +860,14 @@ final class ChapterShortcode {
 		);
 		if ( $ws ) {
 			$config['i18n']['ws'] = LearnerMenu::strings( '' !== (string) $ws['dash'] );
+		}
+		// 0.9.0: step reviews (absent with the setting off or below schema 14, as in 0.8.4).
+		if ( StepService::active() ) {
+			$config['review']['steps']   = true;
+			$config['review']['maxReply'] = \Tangnest\ThinkingQuest\Domain\StepRules::MAX_REPLY;
+			$config['i18n']['steps']      = StepStrings::all();
+			// The teacher's history and the learner's earlier comments name a question too.
+			$config['i18n']['decisionNames']['clarify'] = __( 'Question', 'tangnest-thinking-quest' );
 		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
 	}

@@ -29,6 +29,7 @@ use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
+use Tangnest\ThinkingQuest\Domain\StepService;
 use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrator;
@@ -254,7 +255,7 @@ final class FileController {
 			return $this->wrong_type( $kinds ); // For example a screenshot on stage 6.
 		}
 
-		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) ) {
+		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) || StepService::file_locked( $item ) ) {
 			return $this->locked( $item );
 		}
 		if ( (int) $item['lock_version'] !== $lock ) {
@@ -308,7 +309,7 @@ final class FileController {
 		if ( ProjectRules::SLOT_MAIN !== $slot && ! Migrator::project_ready() ) {
 			return $this->not_ready();
 		}
-		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) ) {
+		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) || StepService::file_locked( $item ) ) {
 			return $this->locked( $item );
 		}
 		$previous = $this->current_file( $item, $slot );

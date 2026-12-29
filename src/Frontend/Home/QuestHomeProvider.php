@@ -22,6 +22,7 @@ use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
+use Tangnest\ThinkingQuest\Domain\StepService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 
@@ -268,6 +269,16 @@ final class QuestHomeProvider implements HomeProvider {
 		$total   = count( $activity_keys ) + count( $stage_keys );
 		foreach ( array_merge( $activity_keys, $stage_keys ) as $key ) {
 			$counted += 'verified' === $status[ $key ] ? 1 : 0;
+		}
+		if ( StepService::active() && $project_on ) {
+			// 0.9.0: verified steps (9) and stages (7) over the items that exist (16 today).
+			$ids = array();
+			foreach ( $items as $one ) {
+				$ids[] = (int) $one['id'];
+			}
+			$steps   = StepService::progress( $items, StepService::load( $ids ) );
+			$counted = $steps['verified'];
+			$total   = $steps['total'];
 		}
 		$times = array();
 		foreach ( $places as $key => $place ) {

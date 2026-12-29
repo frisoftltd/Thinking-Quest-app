@@ -13,6 +13,8 @@
 namespace Tangnest\ThinkingQuest\Data;
 
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
+use Tangnest\ThinkingQuest\Domain\ItemRules;
+use Tangnest\ThinkingQuest\Domain\StepRules;
 use Tangnest\ThinkingQuest\Install\Migrator;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -26,6 +28,7 @@ final class ReviewRepository {
 	const OK       = 'ok';
 	const CONFLICT = 'conflict';
 	const ERROR    = 'error';
+	const REFUSED  = 'refused'; // 0.9.0: the step cannot take this decision in its current state.
 
 	/** Most review rows sent for one item. */
 	const MAX_HISTORY = 50;
@@ -132,7 +135,8 @@ final class ReviewRepository {
 		global $wpdb;
 		$table = Tables::reviews();
 		$in    = implode( ', ', array_fill( 0, count( $item_ids ), '%d' ) );
-		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, item_id, submission_id, reviewer_id, decision, comment, created_at FROM {$table} WHERE item_id IN ({$in}) ORDER BY item_id, id", $item_ids ), ARRAY_A );
+		$step  = Migrator::steps_ready() ? ', step' : ''; // 0.9.0
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, item_id, submission_id, reviewer_id, decision, comment, created_at{$step} FROM {$table} WHERE item_id IN ({$in}) ORDER BY item_id, id", $item_ids ), ARRAY_A );
 		$out   = array();
 		foreach ( (array) $rows as $row ) {
 			$out[ (int) $row['item_id'] ][] = self::normalise( $row );
@@ -239,6 +243,99 @@ final class ReviewRepository {
 			'decision'      => (string) $row['decision'],
 			'comment'       => null === $row['comment'] ? '' : (string) $row['comment'],
 			'created_at'    => (string) $row['created_at'],
+			'step'          => isset( $row['step'] ) ? (string) $row['step'] : '',
 		);
+	}
+
+	/**
+	 * 0.9.0: applies a step decision. The review row and the item status written from the step
+	 * states are saved in one transaction; the item row is locked first, and lock_version and the
+	 * current submission must still be the ones the teacher saw.
+	 *
+	 * @param int    $item_id       Item id.
+	 * @param string $step          Step (StepRules::is_step already checked).
+	 * @param int    $reviewer_id   Teacher.
+	 * @param string $decision      StepRules decision.
+	 * @param string $comment       Comment (already validated).
+	 * @param int    $lock_version  Version the teacher saw.
+	 * @param int    $submission_id Submission the teacher reviewed.
+	 * @param array  $replies       The item's reply rows (ReplyRepository::for_items).
+	 * @return array{result: string, review_id: int, status: string, from: string}
+	 */
+	public function apply_step( $item_id, $step, $reviewer_id, $decision, $comment, $lock_version, $submission_id, $replies = array() ) {
+		global $wpdb;
+		$items   = Tables::items();
+		$reviews = Tables::reviews();
+		$stored  = StepRules::stored( $decision );
+		$out     = array(
+			'result'    => self::ERROR,
+			'review_id' => 0,
+			'status'    => '',
+			'from'      => '',
+		);
+		if ( '' === $stored || $submission_id <= 0 ) {
+			return $out;
+		}
+		$now = Tables::now();
+		$wpdb->query( 'START TRANSACTION' );
+		$item = $wpdb->get_row( $wpdb->prepare( "SELECT id, item_key, status, lock_version, current_submission_id FROM {$items} WHERE id = %d FOR UPDATE", (int) $item_id ), ARRAY_A );
+		if ( ! $item || (int) $item['lock_version'] !== (int) $lock_version || (int) $item['current_submission_id'] !== (int) $submission_id || ItemRules::STATUS_DRAFT === (string) $item['status'] ) {
+			$wpdb->query( 'ROLLBACK' );
+			$out['result'] = $item ? self::CONFLICT : self::ERROR;
+			return $out;
+		}
+		$out['from'] = (string) $item['status'];
+		$rows        = $wpdb->get_results( $wpdb->prepare( "SELECT id, step, decision, submission_id FROM {$reviews} WHERE item_id = %d ORDER BY id", (int) $item_id ), ARRAY_A );
+		$states      = StepRules::states( $item, (array) $rows, $replies );
+		if ( ! isset( $states[ $step ] ) || ! StepRules::allows( $states[ $step ], $decision ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			$out['result'] = self::REFUSED;
+			return $out;
+		}
+		$previous = $wpdb->suppress_errors( true ); // A failed insert must not log the comment.
+		$inserted = $wpdb->query(
+			$wpdb->prepare(
+				"INSERT INTO {$reviews} (item_id, submission_id, reviewer_id, decision, comment, created_at, step) VALUES (%d, %d, %d, %s, %s, %s, %s)",
+				(int) $item_id,
+				(int) $submission_id,
+				(int) $reviewer_id,
+				$stored,
+				(string) $comment,
+				$now,
+				(string) $step
+			)
+		);
+		$wpdb->suppress_errors( $previous );
+		if ( 1 !== (int) $inserted ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $out;
+		}
+		$review_id = (int) $wpdb->insert_id;
+		$rows[]    = array(
+			'id'            => $review_id,
+			'step'          => (string) $step,
+			'decision'      => $stored,
+			'submission_id' => (int) $submission_id,
+		);
+		$status  = StepRules::item_status( StepRules::states( $item, $rows, $replies ) );
+		$updated = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$items} SET status = %s, lock_version = lock_version + 1, updated_at = %s WHERE id = %d AND lock_version = %d",
+				$status,
+				$now,
+				(int) $item_id,
+				(int) $lock_version
+			)
+		);
+		if ( 1 !== (int) $updated ) {
+			$wpdb->query( 'ROLLBACK' );
+			$out['result'] = false === $updated ? self::ERROR : self::CONFLICT;
+			return $out;
+		}
+		$wpdb->query( 'COMMIT' );
+		$out['result']    = self::OK;
+		$out['review_id'] = $review_id;
+		$out['status']    = $status;
+		return $out;
 	}
 }

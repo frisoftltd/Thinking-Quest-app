@@ -29,6 +29,11 @@ use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\ResponseValidator;
 use Tangnest\ThinkingQuest\Domain\StageValidator;
+use Tangnest\ThinkingQuest\Domain\StepRules;
+use Tangnest\ThinkingQuest\Domain\StepService;
+use Tangnest\ThinkingQuest\Data\ReplyRepository;
+use Tangnest\ThinkingQuest\Data\ReviewRepository;
+use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 
@@ -120,6 +125,17 @@ final class WorkController {
 			array(
 				'methods'             => 'POST',
 				'callback'            => array( $this, 'post_submit' ),
+				'permission_callback' => array( $this, 'item_permission' ),
+				'args'                => array( 'id' => $id_arg ),
+			)
+		);
+		// 0.9.0: the learner's answer to a teacher's question on one step.
+		register_rest_route(
+			$ns,
+			'/items/(?P<id>\d+)/reply',
+			array(
+				'methods'             => 'POST',
+				'callback'            => array( $this, 'post_reply' ),
 				'permission_callback' => array( $this, 'item_permission' ),
 				'args'                => array( 'id' => $id_arg ),
 			)
@@ -248,6 +264,10 @@ final class WorkController {
 		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_SAVE ) ) {
 			return $this->locked( $item );
 		}
+		if ( StepService::active() && ItemRules::is_stage_key( $item['item_key'] ) && ! $this->project_open( $item ) ) {
+			return $this->project_locked( $item, 423 ); // 0.9.0: no stage drafts while the project is locked.
+		}
+		$check['value'] = $this->keep_closed_steps( $item, $info, $check['value'] );
 		if ( ! $this->items->save_draft( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $this->pin( $item, $info ) ) ) {
 			return $this->refused( $item['id'], ItemRules::ACTION_SAVE );
 		}
@@ -307,6 +327,7 @@ final class WorkController {
 			}
 			$slots = ProjectRules::slots_in( $check['value'] );
 		}
+		$check['value'] = $this->keep_closed_steps( $item, $info, $check['value'] ); // 0.9.0 (D)
 
 		// 0.6.0: the submission stores the item's own version (version 3 or the old one).
 		$result = $this->items->submit( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $request_id, (int) $info['id'], $slots, $this->pin( $item, $info ) > 0 );
@@ -344,13 +365,116 @@ final class WorkController {
 		if ( ! ItemRules::allows( $item['status'], ItemRules::ACTION_WITHDRAW ) ) {
 			return $this->locked( $item );
 		}
+		if ( StepService::active() ) {
+			$data = StepService::load( array( $item['id'] ) );
+			if ( ! StepRules::can_withdraw( $item, isset( $data['reviews'][ $item['id'] ] ) ? $data['reviews'][ $item['id'] ] : array() ) ) {
+				return $this->locked( $item ); // 0.9.0 (E): the teacher has started reviewing it.
+			}
+		}
 		if ( ! $this->items->withdraw( $item['id'], $item['user_id'], $lock, $submission_id ) ) {
 			return $this->refused( $item['id'], ItemRules::ACTION_WITHDRAW );
 		}
 		return $this->item_response( $item['id'] );
 	}
 
+	/**
+	 * 0.9.0: a reply to the teacher's open question on one step. Plain text, at most 2000
+	 * characters; several replies are fine while the question is open. Not a resubmission.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function post_reply( $request ) {
+		list( $item ) = $this->checked_item( $request );
+		if ( ! $item ) {
+			return $this->not_found();
+		}
+		if ( ! StepService::active() ) {
+			return $this->not_found();
+		}
+		$body       = $this->body( $request );
+		$fields     = array();
+		$step       = isset( $body['step'] ) ? $body['step'] : null;
+		$text       = StepRules::clean_reply( isset( $body['body'] ) ? $body['body'] : null );
+		$request_id = isset( $body['request_id'] ) && is_string( $body['request_id'] ) ? $body['request_id'] : '';
+		if ( ! StepRules::is_step( $item['item_key'], $step ) ) {
+			$fields[] = 'step';
+		}
+		if ( '' === $text ) {
+			$fields[] = 'body';
+		}
+		if ( 1 !== preg_match( '/^[A-Za-z0-9-]{8,64}$/', $request_id ) ) {
+			$fields[] = 'request_id';
+		}
+		if ( $fields ) {
+			return $this->invalid( $fields );
+		}
+		$data   = StepService::load( array( $item['id'] ) );
+		$steps  = StepService::learner_steps( $item, $data );
+		$replies = new ReplyRepository();
+		$review = isset( $steps[ $step ]['review_id'] ) ? (int) $steps[ $step ]['review_id'] : 0;
+		if ( ! isset( $steps[ $step ] ) || ! StepRules::can_reply( $steps[ $step ]['state'] ) || $review <= 0 ) {
+			return new \WP_Error(
+				'tq_no_question',
+				__( 'There is no question from your teacher on this step now.', 'tangnest-thinking-quest' ),
+				array(
+					'status' => 409,
+					'item'   => $this->describe( $item ),
+				)
+			);
+		}
+		$id = $replies->add( $item['id'], $review, $step, (int) get_current_user_id(), $text, $request_id );
+		if ( $id <= 0 ) {
+			return $this->server_error();
+		}
+		// Ids only: never the reply text.
+		( new AuditLog() )->log(
+			(int) get_current_user_id(),
+			'step_reply',
+			'item',
+			$item['id'],
+			$step,
+			array(
+				'reply_id'  => $id,
+				'review_id' => $review,
+			)
+		);
+		return $this->item_response( $item['id'] );
+	}
+
 	/* ---------------- Helpers ---------------- */
+
+	/**
+	 * 0.9.0 (D): while an activity is sent back for some steps, the other steps keep the values of
+	 * the last submission (a verified step can never change). Setting off: unchanged (0.7.1).
+	 *
+	 * @param array      $item  Item.
+	 * @param array|null $info  item_version() result.
+	 * @param array      $value Validated response.
+	 * @return array
+	 */
+	private function keep_closed_steps( $item, $info, $value ) {
+		if ( ! StepService::active() || ! ItemRules::is_activity_key( $item['item_key'] ) || ItemRules::STATUS_REVISION !== $item['status'] || (int) $item['current_submission_id'] <= 0 ) {
+			return $value;
+		}
+		if ( ! $info || empty( $info['v3'] ) || empty( $info['activity']['flow'] ) ) {
+			return $value;
+		}
+		$data   = StepService::load( array( $item['id'] ) );
+		$open   = StepRules::open_steps( StepService::states( $item, $data ) );
+		$subs   = ( new ReviewRepository() )->submissions( array( (int) $item['current_submission_id'] ) );
+		$before = isset( $subs[ (int) $item['current_submission_id'] ]['response'] ) ? $subs[ (int) $item['current_submission_id'] ]['response'] : null;
+		return StepRules::merge( (string) $info['activity']['flow'], $value, $before, $open );
+	}
+
+	/**
+	 * @param array $item Item.
+	 * @return bool
+	 */
+	private function project_open( $item ) {
+		$mine = $this->items->for_learner( $item['course_id'], $item['user_id'], $item['chapter_id'] );
+		return ProjectRules::unlocked( ProjectRules::statuses( $mine ) );
+	}
 
 	/**
 	 * Validates a response with the rules of the item's kind (activity or project stage).
@@ -420,12 +544,12 @@ final class WorkController {
 	 * @param array $item Item.
 	 * @return \WP_Error
 	 */
-	private function project_locked( $item ) {
+	private function project_locked( $item, $status = 409 ) {
 		return new \WP_Error(
 			'tq_project_locked',
 			__( 'Your teacher needs to verify all three activities before you can submit project stages.', 'tangnest-thinking-quest' ),
 			array(
-				'status' => 409,
+				'status' => (int) $status,
 				'item'   => $this->describe( $item ),
 			)
 		);

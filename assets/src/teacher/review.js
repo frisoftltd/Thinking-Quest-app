@@ -23,6 +23,8 @@
 	var LEARNER_RE = /^learner-(\d+)$/;
 	var STAGE_RE = /^stage-(\d+)$/;
 	var FILTERS = ['waiting', 'revision', 'verified', 'all', 'not_started'];
+	/** 0.9.0: step mode; Not started and All stay as secondary filters (correction 5). */
+	var STEP_FILTERS = ['waiting', 'clarify', 'revision', 'verified', 'not_started', 'all'];
 	/** The card state each filter lists (0.5.1); 'all' lists every state. */
 	var FILTER_STATE = { waiting: 'submitted', revision: 'revision', verified: 'verified', not_started: 'not_started' };
 	/** The filter a card in each state belongs to. */
@@ -148,6 +150,72 @@
 				return (c.waiting || 0) + (c.revision || 0) + (c.verified || 0) + (c.not_started || 0);
 			}
 			return c[filter] || 0;
+		},
+		/* 0.9.0: step reviews and the teacher workspace. */
+		/** "5 min ago" from an ISO time; now in ms. */
+		relTime: function (iso, now, w) {
+			var t = new Date(iso).getTime();
+			if (!iso || isNaN(t)) {
+				return '';
+			}
+			var mins = Math.max(0, Math.floor((now - t) / 60000));
+			if (mins < 1) {
+				return w.justNow;
+			}
+			if (mins < 60) {
+				return String(w.minAgo).replace('%s', mins);
+			}
+			var hours = Math.floor(mins / 60);
+			if (hours < 24) {
+				return String(w.hoursAgo).replace('%s', hours);
+			}
+			var days = Math.floor(hours / 24);
+			return days === 1 ? w.dayAgo : String(w.daysAgo).replace('%s', days);
+		},
+		/** Ready counts items; the other tabs count steps (the labels say which). */
+		tabLabel: function (tab, count, w) {
+			var name = (w.tabs || {})[tab] || tab;
+			var one = tab === 'ready' ? w.tabItemsOne : w.tabStepsOne;
+			if (Number(count) === 1 && one) {
+				return String(one).replace('%s', name);
+			}
+			return String(tab === 'ready' ? w.tabItems : w.tabSteps).replace('%1$s', name).replace('%2$s', count);
+		},
+		/** A queue row's "Review item": "Activity 1 · 3 steps ready" or "Activity 1 · Test". */
+		rowLabel: function (row, itemName, w) {
+			if (row.tab === 'ready') {
+				return row.count === 1 ? String(w.stepReady).replace('%s', itemName) : String(w.stepsReady).replace('%1$s', itemName).replace('%2$s', row.count);
+			}
+			var step = row.steps && row.steps[0] ? row.steps[0] : '';
+			var stepName = (w.names || {})[step] || step;
+			return step === 'stage' ? itemName : String(w.itemStep).replace('%1$s', itemName).replace('%2$s', stepName);
+		},
+		/** The item-view filter a queue tab opens on. */
+		tabFilter: function (tab) {
+			return { ready: 'waiting', replies: 'waiting', clarify: 'clarify', revise: 'revision' }[tab] || 'waiting';
+		},
+		/** Decisions a teacher may take on a step in this state. */
+		stepDecisions: function (state) {
+			if (state === 'ready' || state === 'clarify' || state === 'replied') {
+				return ['verify', 'clarify', 'revise'];
+			}
+			return state === 'verified' ? ['reopen'] : [];
+		},
+		/** Does a step decision need a comment? */
+		stepNeedsComment: function (decision) {
+			return decision === 'clarify' || decision === 'revise' || decision === 'reopen';
+		},
+		/** The learner's chip for a step state ('' = none: not started, in progress). */
+		chipFor: function (state) {
+			return ['ready', 'clarify', 'replied', 'revise', 'verified'].indexOf(state) >= 0 ? state : '';
+		},
+		/** Teacher workspace screen keys. */
+		isWorkspaceKey: function (key) {
+			return /^t-(activities|projects|written|item-(activity|stage)-\d+)$/.test(String(key || ''));
+		},
+		/** 0..100 for a bar. */
+		percent: function (n, total) {
+			return total > 0 ? Math.round(Math.min(n, total) * 100 / total) : 0;
 		}
 	};
 
@@ -161,7 +229,7 @@
 		/* ---------------- Keys, state ---------------- */
 
 		App.prototype.isTeacherKey = function (key) {
-			return key === 'teacher' || LEARNER_RE.test(String(key || ''));
+			return key === 'teacher' || LEARNER_RE.test(String(key || '')) || (this.tsOn() && Pure.isWorkspaceKey(key));
 		};
 
 		App.prototype.teacherOn = function () {
@@ -258,14 +326,18 @@
 		};
 
 		App.prototype.revLoadCards = function () {
+			var self = this;
 			var s = this.rev();
 			var q = '?filter=' + encodeURIComponent(s.filter) + '&page=' + encodeURIComponent(s.page) + (s.search ? '&search=' + encodeURIComponent(s.search) : '');
 			return this.api('GET', this.revPath('/items/' + encodeURIComponent(s.key) + q)).then(function (r) {
 				if (r.status !== 200 || !r.json || !Array.isArray(r.json.cards)) {
 					throw r;
 				}
-				// 0.5.1 guard: a filter never shows a card with a different status.
-				r.json.cards = Pure.keep(r.json.filter, r.json.cards);
+				// 0.5.1 guard: a filter never shows a card with a different status (0.9.0: in step
+				// mode the server filters by step states, which item states do not show).
+				if (!(self.tsOn && self.tsOn())) {
+					r.json.cards = Pure.keep(r.json.filter, r.json.cards);
+				}
 				s.list = r.json;
 				s.page = r.json.page;
 				return r.json;
@@ -317,6 +389,33 @@
 			if (m) {
 				s.keep = false;
 				return this.renderLearnerView(parseInt(m[1], 10), s.token);
+			}
+			s.written = false;
+			if (this.tsOn()) {
+				// 0.9.0: the teacher workspace screens.
+				if (key === 'teacher') {
+					s.keep = false;
+					return this.tsOverview(s.token);
+				}
+				if (key === 't-activities' || key === 't-projects') {
+					s.keep = false;
+					return this.tsQueue(key === 't-projects' ? 'stage' : 'activity', s.token);
+				}
+				var mi = /^t-item-(.+)$/.exec(key);
+				if (mi || key === 't-written') {
+					if (!s.keep) {
+						var preset = s.preset && (!mi || s.preset.key === mi[1]) ? s.preset : null;
+						s.key = mi ? mi[1] : (s.key && /^activity-/.test(s.key) ? s.key : null);
+						s.filter = preset ? preset.filter : 'waiting';
+						s.search = preset ? preset.search : '';
+						s.page = 1;
+						s.list = null;
+					}
+					s.preset = null;
+					s.keep = false;
+					s.written = key === 't-written';
+					return this.renderItemView(s.token);
+				}
 			}
 			if (!s.keep) {
 				// 0.5.1: a fresh open starts on the first item with work waiting, on Waiting.
@@ -371,8 +470,13 @@
 			var r = this.t.review || {};
 			var s = this.rev();
 			var refs = this.refs;
-			var inner = el('div', { className: 'tq-work__inner tq-rev' });
-			inner.appendChild(this.revHead(this.revEyebrow(), r.title, r.intro));
+			var inner = el('div', { className: 'tq-work__inner tq-rev' + (this.tsOn() ? ' tq-ts tq-ts--items' : '') });
+			if (this.tsOn()) {
+				var w = this.tsW();
+				inner.appendChild(this.tsHead(s.written ? w.taskWritten : r.title, s.written ? w.writtenIntro : r.intro, true));
+			} else {
+				inner.appendChild(this.revHead(this.revEyebrow(), r.title, r.intro));
+			}
 
 			refs.revMetrics = el('ul', { className: 'tq-rev__metrics' });
 			inner.appendChild(el('section', { className: 'tq-rev__panel tq-rev__panel--metrics', 'aria-label': r.title }, refs.revMetrics));
@@ -507,7 +611,7 @@
 			}
 			var groups = [
 				{ title: r.learnGroup, items: o.items.filter(function (item) { return /^activity-/.test(item.key); }) },
-				{ title: r.projectGroup, items: o.items.filter(function (item) { return STAGE_RE.test(item.key); }) }
+				{ title: r.projectGroup, items: s.written ? [] : o.items.filter(function (item) { return STAGE_RE.test(item.key); }) }
 			];
 			groups.forEach(function (group) {
 				if (!group.items.length) {
@@ -554,6 +658,10 @@
 			s.page = 1;
 			s.drafts = {};
 			s.reopen = {};
+			if (this.tsOn() && !s.written && window.history && window.history.replaceState) {
+				window.history.replaceState(window.history.state, '', '#tq-t-item-' + key); // 0.9.0
+				this.current = 't-item-' + key;
+			}
 			this.revPaintOverview();
 			this.revRefresh(s.token, 'itemTitle');
 		};
@@ -605,14 +713,16 @@
 			]);
 
 			refs.revFilters.textContent = '';
-			FILTERS.forEach(function (filter) {
+			var steps = this.tsOn();
+			var names = steps ? (this.tsW().filters || {}) : (r.filters || {});
+			(steps ? STEP_FILTERS : FILTERS).forEach(function (filter) {
 				var pressed = list.filter === filter;
 				var button = el('button', {
 					type: 'button',
 					className: 'tq-rev__chip' + (pressed ? ' tq-rev__chip--on' : ''),
 					'aria-pressed': pressed ? 'true' : 'false',
 					'data-tq-rev-filter': filter,
-					text: fmt(r.filterCount, (r.filters || {})[filter] || filter, Pure.filterCount(list.counts, filter)),
+					text: fmt(r.filterCount, names[filter] || filter, steps ? ((list.counts || {})[filter] || 0) : Pure.filterCount(list.counts, filter)),
 					onclick: function () {
 						if (s.filter === filter && list.filter === filter) {
 							return;
@@ -647,12 +757,17 @@
 		App.prototype.revCtx = function (card, i) {
 			var self = this;
 			var id = cardId(card);
-			return {
+			var ctx = {
 				index: i,
 				onReviewed: function (fresh, node, flash, kind) {
+					if (self.tsOn() && fresh) {
+						self.tsReplaced(fresh, node, ctx); // 0.9.0
+						return;
+					}
 					self.revReplaced(fresh, node, id, flash, kind);
 				}
 			};
+			return ctx;
 		};
 
 		App.prototype.revPaintShowing = function () {
@@ -917,9 +1032,11 @@
 			if (s.list && s.list.key === key && this.refs.revFilters) {
 				s.list.counts = counts;
 				var r = this.t.review || {};
+				var steps = this.tsOn();
+				var names = steps ? (this.tsW().filters || {}) : (r.filters || {});
 				Array.prototype.forEach.call(this.refs.revFilters.querySelectorAll('[data-tq-rev-filter]'), function (button) {
 					var filter = button.getAttribute('data-tq-rev-filter');
-					button.textContent = fmt(r.filterCount, (r.filters || {})[filter] || filter, Pure.filterCount(counts, filter));
+					button.textContent = fmt(r.filterCount, names[filter] || filter, steps ? (counts[filter] || 0) : Pure.filterCount(counts, filter));
 				});
 			}
 		};
@@ -976,6 +1093,14 @@
 			}
 
 			node.appendChild(this.revSubmission(card, base));
+			if (this.tsOn() && card.steps) {
+				// 0.9.0: one decision per step; the item-level history stays below, folded.
+				node.appendChild(this.tsSteps(card, base, node, ctx));
+				var past = el('details', { className: 'tq-step__history' }, [el('summary', { text: r.conversation })]);
+				past.appendChild(this.revHistory(card));
+				node.appendChild(past);
+				return node;
+			}
 			node.appendChild(this.revHistory(card));
 
 			var flash = s.flash[id];
@@ -1202,6 +1327,7 @@
 
 		/** "Conversation on this item": every review, oldest first (V1.5 bubbles). */
 		App.prototype.revHistory = function (card) {
+			var self = this;
 			var r = this.t.review || {};
 			var names = this.t.decisionNames || {};
 			var box = el('section', { className: 'tq-rev__history', 'aria-label': r.conversation });
@@ -1211,7 +1337,10 @@
 				return box;
 			}
 			box.appendChild(el('ol', { className: 'tq-rev__bubbles' }, card.reviews.map(function (review) {
-				var who = [review.reviewer || r.teacher, names[review.decision] || review.decision, review.created_at ? localDate(review.created_at) : ''].filter(Boolean).join(' · ');
+				var w = self.tsW ? self.tsW() : {};
+				var decision = names[review.decision] || (review.decision === 'clarify' ? w.clarify : '') || review.decision;
+				var stepName = review.step ? ((w.names || {})[review.step] || review.step) : '';
+				var who = [review.reviewer || r.teacher, stepName, decision, review.created_at ? localDate(review.created_at) : ''].filter(Boolean).join(' · ');
 				return el('li', { className: 'tq-rev__bubble tq-rev__bubble--' + review.decision }, [
 					el('small', { text: who }),
 					review.comment ? el('p', { text: review.comment }) : null
@@ -1476,6 +1605,11 @@
 						put(f || card, n, fl, k);
 					} });
 					delete s.flash[cardId(card)];
+					Object.keys(s.flash).forEach(function (key) {
+						if (key.indexOf(cardId(card) + ':') === 0) {
+							delete s.flash[key]; // 0.9.0: step messages, shown once.
+						}
+					});
 					status.textContent = (states[card.state] || card.state) + (card.draft ? ' · ' + r.draftInProgress : '');
 					if (node && node.parentNode) {
 						node.parentNode.replaceChild(fresh, node);
@@ -1503,6 +1637,554 @@
 				slot.textContent = '';
 				slot.appendChild(el('p', { className: 'tq-rev__problem', role: 'alert', text: code === 401 || code === 403 ? r.signIn : (code === 404 ? r.gone : r.loadFailed) }));
 			});
+		};
+
+		/* ---------------- 0.9.0: step reviews and the teacher workspace ---------------- */
+
+		App.prototype.tsOn = function () {
+			return !!(this.cfg.review && this.cfg.review.steps);
+		};
+
+		App.prototype.tsW = function () {
+			return (this.t && this.t.steps) || {};
+		};
+
+		/** "5 min ago", with the full date for the title attribute. */
+		App.prototype.tsWhen = function (iso) {
+			return el('time', { className: 'tq-ts-when', dateTime: iso || '', title: iso ? localDate(iso) : '', text: Pure.relTime(iso, Date.now(), this.tsW()) });
+		};
+
+		App.prototype.tsHead = function (titleText, intro, back, noEyebrow) {
+			var self = this;
+			var w = this.tsW();
+			var title = el('h2', { id: 'tq-work-title', className: 'tq-work__title tq-ts-title', tabindex: '-1', text: titleText });
+			this.refs.title = title;
+			return el('header', { className: 'tq-ts-head' }, [
+				back ? el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-ts-back', text: w.backOverview, onclick: function (event) {
+					var opener = event.currentTarget;
+					self.teacherGuard(function () {
+						self.goTo('teacher');
+					}, opener);
+				} }) : null,
+				noEyebrow ? null : el('span', { className: 'tq-rev__eyebrow', text: this.revEyebrow() }),
+				title,
+				intro ? el('p', { className: 'tq-rev__intro', 'data-tq-ts-intro': '', text: intro }) : null
+			]);
+		};
+
+		App.prototype.tsPath = function (rest) {
+			return 'chapters/' + this.cfg.chapterId + '/teacher' + rest;
+		};
+
+		/** The queue table (phones: a list, by CSS). */
+		App.prototype.tsTable = function (rows) {
+			var self = this;
+			var w = this.tsW();
+			if (!rows.length) {
+				return el('p', { className: 'tq-ts-empty', text: w.emptyTab });
+			}
+			var body = el('tbody', null, rows.map(function (row) {
+				var label = Pure.rowLabel(row, self.revItemNumber(row.key), w);
+				var open = el('button', { type: 'button', className: 'tq-ts-rowbtn', 'data-tq-ts-row': row.key + ':' + row.user_id, text: row.name, 'aria-label': w.open + ': ' + row.name + ', ' + label, onclick: function () {
+					self.tsOpenRow(row);
+				} });
+				return el('tr', { className: 'tq-ts-row' }, [
+					el('td', { className: 'tq-ts-cell tq-ts-cell--who', 'data-label': w.colLearner }, open),
+					el('td', { className: 'tq-ts-cell', 'data-label': w.colItem, text: label }),
+					el('td', { className: 'tq-ts-cell tq-ts-cell--when', 'data-label': w.colWhen }, self.tsWhen(row.since))
+				]);
+			}));
+			return el('table', { className: 'tq-ts-table' }, [
+				el('thead', null, el('tr', null, [
+					el('th', { scope: 'col', text: w.colLearner }),
+					el('th', { scope: 'col', text: w.colItem }),
+					el('th', { scope: 'col', text: w.colWhen })
+				])),
+				body
+			]);
+		};
+
+		/** A queue row opens the item's step review for that learner. */
+		App.prototype.tsOpenRow = function (row) {
+			var s = this.rev();
+			s.preset = { key: row.key, filter: Pure.tabFilter(row.tab), search: row.name };
+			this.goTo('t-item-' + row.key);
+		};
+
+		/** Tabs with counts; onPick(tab, button). */
+		App.prototype.tsTabs = function (counts, current, onPick) {
+			var w = this.tsW();
+			return el('div', { className: 'tq-ts-tabs', role: 'group', 'aria-label': w.attention }, ['ready', 'clarify', 'revise', 'replies'].map(function (tab) {
+				var on = tab === current;
+				var button = el('button', { type: 'button', className: 'tq-ts-tab' + (on ? ' tq-ts-tab--on' : ''), 'aria-pressed': on ? 'true' : 'false', 'data-tq-ts-tab': tab, text: Pure.tabLabel(tab, (counts || {})[tab] || 0, w) });
+				button.addEventListener('click', function () {
+					onPick(tab, button);
+				});
+				return button;
+			}));
+		};
+
+		/* Overview (#tq-teacher) */
+		App.prototype.tsOverview = function (token) {
+			var self = this;
+			var w = this.tsW();
+			var r = this.t.review || {};
+			var bar = this.cfg.topbar || {};
+			var inner = el('div', { className: 'tq-work__inner tq-rev tq-ts tq-ts--overview' });
+			var tsc = this.cfg.workspace && this.cfg.workspace.tshell;
+			inner.appendChild(this.tsHead(w.overviewTitle, (tsc && tsc.title) || bar.chapter || '', false, true));
+			var host = el('div', { className: 'tq-ts-body', 'aria-busy': 'true' }, el('p', { className: 'tq-rev__muted', text: r.loading }));
+			inner.appendChild(host);
+			this.refs.revCards = host;
+			this.api('GET', this.tsPath('/overview')).then(function (res) {
+				if (res.status !== 200 || !res.json || !res.json.tabs) {
+					throw res;
+				}
+				if (self.revLive(token)) {
+					self.tsPaintOverview(host, res.json);
+				}
+			}).catch(function (err) {
+				if (self.revLive(token)) {
+					self.revFailed(err, token);
+				}
+			});
+			return inner;
+		};
+
+		/* Original line drawings (same as the teacher menu): currentColor on a tinted disc. */
+		var TS_ICONS = {
+			learners: 'M9 4a3.5 3.5 0 1 0 0 7 3.5 3.5 0 1 0 0-7 M2.5 20c1-3.6 3.5-5.4 6.5-5.4s5.5 1.8 6.5 5.4 M16 5a3 3 0 0 1 0 6 M18 14.8c1.8.6 3 2.4 3.5 5.2',
+			acts: 'M6 3h9l4 4v14H6z M15 3v4h4 M9 12h7 M9 16h5',
+			projects: 'M3 7h7l2 2h9v11H3z M3 7V5h6l2 2',
+			exams: 'M5 3h14v18H5z M9 8h6 M9 12h6 M9 16h3'
+		};
+		var SVG_NS = 'http://www.w3.org/2000/svg';
+		function svgEl(name, attrs) {
+			var node = document.createElementNS(SVG_NS, name);
+			Object.keys(attrs || {}).forEach(function (k) {
+				node.setAttribute(k, attrs[k]);
+			});
+			return node;
+		}
+		function tsIcon(kind) {
+			var svg = svgEl('svg', { viewBox: '0 0 24 24', width: '20', height: '20', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.8', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true', focusable: 'false' });
+			svg.appendChild(svgEl('path', { d: TS_ICONS[kind] || '' }));
+			return el('span', { className: 'tq-ts-card__icon tq-ts-card__icon--' + kind }, svg);
+		}
+		/** Ring: n of total, "Eligible" under the number. */
+		function tsRing(n, total, label) {
+			var pct = Pure.percent(n, total);
+			var r = 54;
+			var len = 2 * Math.PI * r;
+			var svg = svgEl('svg', { viewBox: '0 0 128 128', width: '128', height: '128', 'aria-hidden': 'true', focusable: 'false', 'class': 'tq-ts-ring__svg' });
+			svg.appendChild(svgEl('circle', { cx: '64', cy: '64', r: String(r), fill: 'none', 'stroke-width': '10', 'class': 'tq-ts-ring__track' }));
+			svg.appendChild(svgEl('circle', { cx: '64', cy: '64', r: String(r), fill: 'none', 'stroke-width': '10', 'stroke-linecap': pct > 0 ? 'round' : 'butt', 'class': 'tq-ts-ring__fill', 'stroke-dasharray': (len * pct / 100).toFixed(1) + ' ' + len.toFixed(1), transform: 'rotate(-90 64 64)' }));
+			return el('div', { className: 'tq-ts-ring', role: 'img', 'aria-label': n + ' / ' + total + ' ' + label }, [
+				svg,
+				el('span', { className: 'tq-ts-ring__text' }, [
+					el('strong', { className: 'tq-ts-ring__num', text: n + ' / ' + total }),
+					el('small', { className: 'tq-ts-ring__label', text: label })
+				])
+			]);
+		}
+
+		App.prototype.tsPaintOverview = function (host, o) {
+			var self = this;
+			var w = this.tsW();
+			var s = this.rev();
+			host.textContent = '';
+			host.removeAttribute('aria-busy');
+			// Subtitle: "Chapter 1 · Castle Explorer · N learners started".
+			var intro = this.refs.title && this.refs.title.parentNode && this.refs.title.parentNode.querySelector('[data-tq-ts-intro]');
+			if (intro && typeof o.started === 'number') {
+				var ts = this.cfg.workspace && this.cfg.workspace.tshell;
+				var chapter = (ts && ts.title) || (this.cfg.topbar || {}).chapter || '';
+				intro.textContent = o.started === 1 ? fmt(w.overviewSubOne, chapter) : fmt(w.overviewSub, chapter, o.started);
+			}
+			function card(cls, label, value, total, sub, extra) {
+				return el('li', { className: 'tq-ts-card tq-ts-card--' + cls }, [
+					el('div', { className: 'tq-ts-card__top' }, [
+						el('span', { className: 'tq-ts-card__label', text: label }),
+						tsIcon(cls)
+					]),
+					el('p', { className: 'tq-ts-card__nums' }, [
+						el('strong', { className: 'tq-ts-card__value', text: value }),
+						total ? el('span', { className: 'tq-ts-card__of', text: '/ ' + total }) : null
+					]),
+					sub ? el('span', { className: 'tq-ts-card__sub', text: sub }) : null,
+					extra || null
+				]);
+			}
+			host.appendChild(el('ul', { className: 'tq-ts-cards', 'aria-label': w.overviewTitle }, [
+				card('learners', w.cardLearners, String(o.learners), '', '', el('span', { className: 'tq-ts-card__link', 'aria-disabled': 'true' }, [w.roster + ' ', el('span', { className: 'tq-wh-tag tq-ts-soon', text: w.soon })])),
+				card('acts', w.cardActs, String(o.activities_sent), String(o.activities_possible), w.subActs),
+				o.has_project ? card('projects', w.cardProjects, String(o.projects_sent), String(o.learners), w.subProjects) : card('projects', w.cardProjects, '–', '', w.comingSoon),
+				card('exams', w.cardExams, '–', '', w.comingSoon)
+			]));
+
+			// Needs my attention.
+			var tab = s.tsTab || 'ready';
+			var tableHost = el('div', { className: 'tq-ts-tablewrap' });
+			var tabsHost = el('div');
+			var paint = function () {
+				tabsHost.textContent = '';
+				tabsHost.appendChild(self.tsTabs(o.tabs, tab, function (pick) {
+					tab = pick;
+					s.tsTab = pick;
+					paint();
+					var b = tabsHost.querySelector('[data-tq-ts-tab="' + pick + '"]');
+					if (b) {
+						b.focus();
+					}
+				}));
+				tableHost.textContent = '';
+				tableHost.appendChild(self.tsTable((o.preview && o.preview[tab]) || []));
+			};
+			paint();
+			host.appendChild(el('section', { className: 'tq-ts-panel tq-ts-panel--attention', 'aria-labelledby': 'tq-ts-att' }, [
+				el('div', { className: 'tq-ts-panel__head' }, [
+					el('h3', { id: 'tq-ts-att', className: 'tq-ts-h3', text: w.attention }),
+					el('a', { className: 'tq-work__btn tq-work__btn--sm tq-ts-viewq', href: '#tq-t-activities', text: w.viewQueue, onclick: function () {
+						s.tsTab = tab;
+					} })
+				]),
+				tabsHost,
+				tableHost
+			]));
+
+			// Chapter progress.
+			var bars = [[w.barActs, o.activities_verified, false]];
+			if (o.has_project) {
+				bars.push([w.barProjects, o.projects_verified, false]);
+			}
+			bars.push([w.barExams, 0, true], [w.barBadges, 0, true]);
+			host.appendChild(el('section', { className: 'tq-ts-panel tq-ts-panel--progress', 'aria-labelledby': 'tq-ts-prog' }, [
+				el('h3', { id: 'tq-ts-prog', className: 'tq-ts-h3', text: w.progress }),
+				el('p', { className: 'tq-ts-meeting' }, w.meeting),
+				tsRing(o.meeting, o.learners, w.eligible),
+				el('ul', { className: 'tq-ts-bars' }, bars.map(function (b) {
+					var pct = Pure.percent(b[1], o.learners);
+					return el('li', { className: 'tq-ts-bar' + (b[2] ? ' tq-ts-bar--soon' : '') }, [
+						el('span', { className: 'tq-ts-bar__label', text: b[0] }),
+						b[2] ? el('span', { className: 'tq-wh-tag tq-ts-soon', text: w.soon }) : el('span', { className: 'tq-ts-bar__num', text: b[1] + '/' + o.learners }),
+						b[2] ? null : el('span', { className: 'tq-ts-bar__track', role: 'img', 'aria-label': b[1] + '/' + o.learners }, el('span', { className: 'tq-ts-bar__fill', style: 'width:' + pct + '%' }))
+					]);
+				}))
+			]));
+
+			// Review by task.
+			var keys = o.keys || [];
+			var tasks = keys.filter(function (k) {
+				return /^activity-/.test(k);
+			}).map(function (k) {
+				return [self.revItemTitle(k), '#tq-t-item-' + k, ''];
+			});
+			if (o.has_project) {
+				var firstStage = keys.filter(function (k) {
+					return STAGE_RE.test(k);
+				})[0];
+				if (firstStage) {
+					tasks.push([w.taskStages, '#tq-t-item-' + firstStage, '']);
+				}
+			}
+			tasks.push([w.taskWritten, '#tq-t-written', w.taskWrittenSub]);
+			host.appendChild(el('section', { className: 'tq-ts-panel tq-ts-panel--tasks', 'aria-labelledby': 'tq-ts-task' }, [
+				el('h3', { id: 'tq-ts-task', className: 'tq-ts-h3', text: w.byTask }),
+				el('ul', { className: 'tq-ts-tasks' }, tasks.map(function (t) {
+					return el('li', null, el('a', { className: 'tq-ts-task', href: t[1] }, [el('b', { text: t[0] }), t[2] ? el('span', { text: t[2] }) : null]));
+				}))
+			]));
+		};
+
+		/* Activities / My projects (#tq-t-activities, #tq-t-projects) */
+		App.prototype.tsQueue = function (kind, token) {
+			var self = this;
+			var w = this.tsW();
+			var r = this.t.review || {};
+			var s = this.rev();
+			var inner = el('div', { className: 'tq-work__inner tq-rev tq-ts tq-ts--queue' });
+			inner.appendChild(this.tsHead(kind === 'stage' ? w.projects : w.activities, w.queueIntro, true));
+			var tabsHost = el('div');
+			var host = el('div', { className: 'tq-ts-tablewrap', 'aria-live': 'polite' });
+			var pager = el('nav', { className: 'tq-rev__pager', 'aria-label': r.pagesLabel });
+			inner.appendChild(el('section', { className: 'tq-ts-panel' }, [tabsHost, host, pager]));
+			this.refs.revCards = host;
+			var state = { tab: s.tsTab || 'ready', page: 1 };
+			var load = function (focusTab) {
+				host.setAttribute('aria-busy', 'true');
+				self.api('GET', self.tsPath('/queue?kind=' + kind + '&tab=' + encodeURIComponent(state.tab) + '&page=' + state.page)).then(function (res) {
+					if (res.status !== 200 || !res.json || !Array.isArray(res.json.rows)) {
+						throw res;
+					}
+					if (!self.revLive(token)) {
+						return;
+					}
+					var q = res.json;
+					state.page = q.page;
+					tabsHost.textContent = '';
+					tabsHost.appendChild(self.tsTabs(q.counts, q.tab, function (pick) {
+						state.tab = pick;
+						s.tsTab = pick;
+						state.page = 1;
+						load(true);
+					}));
+					host.textContent = '';
+					host.removeAttribute('aria-busy');
+					host.appendChild(self.tsTable(q.rows));
+					pager.textContent = '';
+					if (q.pages > 1) {
+						pager.appendChild(el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: w.prev, disabled: q.page <= 1, onclick: function () {
+							state.page = q.page - 1;
+							load(false);
+						} }));
+						pager.appendChild(el('span', { className: 'tq-rev__page', text: fmt(w.pageOf, q.page, q.pages) }));
+						pager.appendChild(el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: w.next, disabled: q.page >= q.pages, onclick: function () {
+							state.page = q.page + 1;
+							load(false);
+						} }));
+					}
+					if (focusTab) {
+						var b = tabsHost.querySelector('[data-tq-ts-tab="' + q.tab + '"]');
+						if (b) {
+							b.focus();
+						}
+					}
+				}).catch(function (err) {
+					if (self.revLive(token)) {
+						self.revFailed(err, token);
+					}
+				});
+			};
+			load(false);
+			return inner;
+		};
+
+		/* One card's steps: state, question and replies, last comment, decision box. */
+		App.prototype.tsSteps = function (card, base, node, ctx) {
+			var self = this;
+			var w = this.tsW();
+			var s = this.rev();
+			var steps = card.steps || {};
+			var order = Object.keys(steps);
+			if (s.written) {
+				order = order.filter(function (k) {
+					return k === 'check';
+				});
+			}
+			var box = el('section', { className: 'tq-steps', 'aria-label': w.stepsTitle });
+			box.appendChild(el('h5', { className: 'tq-rev__h5', text: w.stepsTitle }));
+			order.forEach(function (step) {
+				box.appendChild(self.tsStep(card, step, steps[step], base, node, ctx));
+			});
+			return box;
+		};
+
+		App.prototype.tsStep = function (card, step, info, base, node, ctx) {
+			var self = this;
+			var w = this.tsW();
+			var s = this.rev();
+			var name = (w.names || {})[step] || step;
+			var id = cardId(card) + ':' + step;
+			var sbase = base + '-' + step;
+			var wrap = el('div', { className: 'tq-step tq-step--' + info.state, 'data-tq-step': step, 'data-tq-step-state': info.state });
+			wrap.appendChild(el('div', { className: 'tq-step__head' }, [
+				el('b', { className: 'tq-step__name', text: name }),
+				el('span', { className: 'tq-rev__pill tq-step__pill tq-step__pill--' + info.state, text: (w.states || {})[info.state] || info.state }),
+				info.at ? this.tsWhen(info.at) : null
+			]));
+			if (info.legacy && info.decision) {
+				wrap.appendChild(el('p', { className: 'tq-rev__muted tq-step__legacy', text: w.legacy }));
+			}
+			if (info.question) {
+				var talk = el('div', { className: 'tq-step__talk' }, [
+					el('small', { text: w.yourQuestion }),
+					el('p', { className: 'tq-step__text', text: info.question })
+				]);
+				(info.replies || []).forEach(function (reply) {
+					talk.appendChild(el('div', { className: 'tq-step__reply' }, [
+						el('small', null, [w.learnerReply + ' ', self.tsWhen(reply.at)]),
+						el('p', { className: 'tq-step__text', text: reply.body })
+					]));
+				});
+				wrap.appendChild(talk);
+			} else if (info.comment) {
+				wrap.appendChild(el('div', { className: 'tq-step__talk' }, [
+					el('small', { text: w.lastComment }),
+					el('p', { className: 'tq-step__text', text: info.comment })
+				]));
+			}
+			var flash = s.flash[id];
+			var flashNode = el('p', { className: 'tq-rev__flash' + (flash ? ' tq-rev__flash--' + flash.kind : ''), role: 'status', tabindex: '-1', text: flash ? flash.text : '' });
+			var decisions = Pure.stepDecisions(info.state);
+			if (!decisions.length) {
+				wrap.appendChild(el('p', { className: 'tq-rev__note', text: info.state === 'revise' || info.state === 'clarify' ? w.waitLearner : w.notSent }));
+			} else if (decisions[0] === 'reopen') {
+				var holder = el('div', { className: 'tq-step__reopen' });
+				var paint = function (open, focus) {
+					holder.textContent = '';
+					if (!open) {
+						var b = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-rev__reopen-btn', text: w.reopenOpen, 'aria-expanded': 'false', onclick: function () {
+							s.reopen[id] = true;
+							paint(true, true);
+						} });
+						holder.appendChild(b);
+						if (focus) {
+							b.focus();
+						}
+						return;
+					}
+					holder.appendChild(self.tsBox(card, step, name, ['reopen'], sbase, node, ctx, flashNode, function () {
+						delete s.reopen[id];
+						delete s.drafts[id];
+						paint(false, true);
+					}));
+					if (focus) {
+						holder.querySelector('textarea').focus();
+					}
+				};
+				paint(!!s.reopen[id], false);
+				wrap.appendChild(holder);
+			} else {
+				wrap.appendChild(this.tsBox(card, step, name, decisions, sbase, node, ctx, flashNode, null));
+			}
+			wrap.appendChild(flashNode);
+			return wrap;
+		};
+
+		App.prototype.tsBox = function (card, step, name, decisions, sbase, node, ctx, flashNode, onCancel) {
+			var self = this;
+			var w = this.tsW();
+			var r = this.t.review || {};
+			var s = this.rev();
+			var id = cardId(card) + ':' + step;
+			var max = (this.cfg.review && this.cfg.review.maxComment) || 2000;
+			var area = el('textarea', { id: sbase + '-comment', className: 'tq-work__text tq-rev__comment', rows: '2', maxlength: String(max), 'aria-describedby': sbase + '-note' });
+			area.value = s.drafts[id] || '';
+			area.addEventListener('input', function () {
+				s.drafts[id] = area.value;
+			});
+			var buttons = decisions.map(function (decision) {
+				return el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-step__btn tq-step__btn--' + decision + (decision === 'verify' ? ' tq-work__btn--cyan' : ''), 'data-tq-step-decision': decision, text: w[decision] });
+			});
+			if (onCancel) {
+				buttons.push(el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm', text: r.cancel, onclick: onCancel }));
+			}
+			buttons.forEach(function (button) {
+				var decision = button.getAttribute('data-tq-step-decision');
+				if (decision) {
+					button.addEventListener('click', function () {
+						self.tsSend(card, step, name, decision, area, buttons, flashNode, node, ctx);
+					});
+				}
+			});
+			return el('div', { className: 'tq-rev__box tq-step__box' }, [
+				el('label', { className: 'tq-rev__label', 'for': sbase + '-comment', text: fmt(w.commentFor, name) }),
+				area,
+				el('p', { className: 'tq-rev__note', id: sbase + '-note', text: w.verbatim }),
+				el('div', { className: 'tq-rev__actions' }, buttons)
+			]);
+		};
+
+		App.prototype.tsSend = function (card, step, name, decision, area, buttons, flashNode, node, ctx) {
+			var self = this;
+			var w = this.tsW();
+			var r = this.t.review || {};
+			var s = this.rev();
+			var id = cardId(card) + ':' + step;
+			var comment = area.value;
+			flashNode.className = 'tq-rev__flash';
+			if (Pure.stepNeedsComment(decision) && isBlank(comment)) {
+				flashNode.textContent = w.needComment;
+				flashNode.className = 'tq-rev__flash tq-rev__flash--error';
+				area.setAttribute('aria-invalid', 'true');
+				area.focus();
+				return;
+			}
+			area.removeAttribute('aria-invalid');
+			buttons.forEach(function (button) {
+				button.disabled = true;
+			});
+			area.readOnly = true;
+			flashNode.textContent = r.saving;
+			function restore() {
+				buttons.forEach(function (button) {
+					button.disabled = false;
+				});
+				area.readOnly = false;
+			}
+			var body = { step: step, decision: decision, comment: decision === 'verify' && isBlank(comment) ? '' : comment, lock_version: card.lock_version, submission_id: card.submission_id };
+			this.api('POST', 'items/' + card.item_id + '/review', body).then(function (res) {
+				var data = res.json && res.json.data;
+				if (res.status === 200 && res.json && res.json.card) {
+					delete s.drafts[id];
+					delete s.reopen[id];
+					self.revCounts(card.key, res.json.counts);
+					s.flash[id] = { text: fmt(w.savedStep, name, card.name), kind: 'ok' };
+					ctx.onReviewed(res.json.card, node, '', 'ok');
+					return;
+				}
+				if (res.status === 409 && res.json && res.json.code === 'tq_reload') {
+					restore();
+					flashNode.textContent = w.reload;
+					flashNode.className = 'tq-rev__flash tq-rev__flash--error';
+					return;
+				}
+				if (res.status === 409 && data && data.card) {
+					self.revCounts(card.key, data.counts);
+					delete s.drafts[id];
+					delete s.reopen[id];
+					s.flash[id] = { text: res.json.code === 'tq_not_reviewable' ? r.notReviewable : r.conflict, kind: 'error' };
+					ctx.onReviewed(data.card, node, '', 'error');
+					return;
+				}
+				restore();
+				var text = r.failed;
+				if (res.status === 422) {
+					var fields = (data && data.fields) || [];
+					text = fields.indexOf('comment') >= 0 ? (isBlank(comment) ? w.needComment : r.tooLong) : r.failed;
+					area.focus();
+				} else if (res.status === 401 || res.status === 403) {
+					text = r.signIn;
+				} else if (res.status === 404) {
+					text = r.gone;
+				}
+				flashNode.textContent = text;
+				flashNode.className = 'tq-rev__flash tq-rev__flash--error';
+			}, function () {
+				restore();
+				flashNode.textContent = r.failed;
+				flashNode.className = 'tq-rev__flash tq-rev__flash--error';
+			});
+		};
+
+		/** Step mode: a reviewed card is drawn again in place (several steps per card). */
+		App.prototype.tsReplaced = function (fresh, node, ctx) {
+			var s = this.rev();
+			if (fresh && s.list) {
+				var i = indexOfCard(s.list.cards, cardId(fresh));
+				if (i >= 0) {
+					s.list.cards[i] = fresh;
+				}
+			}
+			var card = fresh;
+			if (!card) {
+				return;
+			}
+			var replacement = this.revCard(card, ctx);
+			var focus = null;
+			Object.keys(s.flash).forEach(function (key) {
+				if (key.indexOf(cardId(card) + ':') === 0) {
+					var step = key.slice(cardId(card).length + 1);
+					focus = replacement.querySelector('[data-tq-step="' + step + '"] .tq-rev__flash');
+					delete s.flash[key];
+				}
+			});
+			if (node && node.parentNode) {
+				node.parentNode.replaceChild(replacement, node);
+			}
+			if (focus) {
+				focus.focus();
+			}
 		};
 	}
 

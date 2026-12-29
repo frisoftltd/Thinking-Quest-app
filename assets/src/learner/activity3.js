@@ -506,8 +506,12 @@
 			if (e.notice === 'lockedElsewhere') {
 				parts.push(el('p', { className: 'tq-a3__notice', role: 'status', text: t.lockedElsewhere }));
 			}
-			if (item && (item.status === 'verified' || item.status === 'revision')) {
+			if (item && (item.status === 'verified' || item.status === 'revision') && !this.stepDecided(item)) {
 				parts.push(this.feedbackBox(item, 'tq-a3__feedback tq-a3__feedback--' + item.status, 'tq-a3__feedback-title'));
+			}
+			var stepBox = this.stepPanel(item); // 0.9.0
+			if (stepBox) {
+				parts.push(stepBox);
 			}
 			var earlier = this.earlierComments(item);
 			if (earlier) {
@@ -747,6 +751,12 @@
 				card.appendChild(this.act3SentBox(key));
 			}
 			var read = this.act3ReadOnly(key);
+			// 0.9.0: while sent back, a step the teacher accepted stays as it is.
+			var closed = !read && this.stepClosed(item, ['predict', 'test', 'check'][ui.step]);
+			if (closed) {
+				read = true;
+				card.appendChild(el('p', { className: 'tq-lsteps__kept', role: 'note', text: (this.t.steps || {}).stepKept }));
+			}
 			var fieldset = el('fieldset', { className: 'tq-a3__fieldset', disabled: read });
 			var body;
 			if (d.flow === 'turns') {
@@ -1294,7 +1304,7 @@
 			var heading = el('strong', { tabindex: '-1', text: item.status === 'verified' ? t.verifiedTitle : txt(t, 'sentWait', 'Your activity is submitted. Waiting for teacher review.') });
 			this.refs.banner = heading;
 			var kids = [heading];
-			if (item.status === 'submitted' && !this.preview) {
+			if (item.status === 'submitted' && !this.preview && !this.stepDecided(item)) {
 				var edit = el('button', { type: 'button', className: 'tq-a3__btn', text: txt(t, 'editAnswers', 'Edit my answers') });
 				edit.addEventListener('click', function () {
 					self.confirmEdit(key, edit);

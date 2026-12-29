@@ -32,6 +32,7 @@ use Tangnest\ThinkingQuest\Frontend\LessonLayout;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\CompletionGuard;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+use Tangnest\ThinkingQuest\Integration\TeacherNav;
 use Tangnest\ThinkingQuest\Integration\TutorDashboard;
 use Tangnest\ThinkingQuest\Rest\FileController;
 use Tangnest\ThinkingQuest\Rest\HomeController;
@@ -101,6 +102,7 @@ final class Plugin {
 		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
 		( new PositionController( $chapters, $progress, $access, $work, $places ) )->register(); // 0.7.0, places 0.8.0
 		$dashboard->register(); // 0.8.0
+		( new TeacherNav( $adapter, $chapters, $access ) )->register(); // 0.9.0
 		( new HomeController( $adapter, $home ) )->register(); // 0.8.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.

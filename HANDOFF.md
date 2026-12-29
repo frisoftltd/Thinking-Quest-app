@@ -2,9 +2,11 @@
 
 ## Version
 
-- Released: 0.8.4 (staff preview of a chapter shows the learner view: the 0.8.3 app shell and the
-  learner Home, read-only).
-- Previous: 0.8.3 (Home learners: one app shell on the lesson page, the same navy menu and slim bar as
+- Released: 0.9.0 (teacher workspace: Class overview, review queue and step-by-step reviews with
+  questions and learner replies; Tutor instructor menu item).
+- Previous: 0.8.4 (staff preview of a chapter shows the learner view: the 0.8.3 app shell and the
+  learner Home, read-only),
+  0.8.3 (Home learners: one app shell on the lesson page, the same navy menu and slim bar as
   the dashboard),
   0.8.2 (Home learners: slim top bar instead of Tutor's header, menu in the pilot's order),
   0.8.1 (Home look closer to the pilot: navy menu on every learner dashboard page),
@@ -25,7 +27,9 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 13 with 0.8.0 to 0.8.4 (0.8.1 to 0.8.4 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
+- Database schema: 14 with 0.9.0 (migration 14: column `tq_reviews.step`, table `tq_replies`, index
+  `tq_items.chapter_status`; it runs on the first page load after Update Now; step reviews are used only
+  while the setting "New Home dashboard" is on); 13 with 0.8.0 to 0.8.4 (0.8.1 to 0.8.4 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
   changes for anyone until an administrator turns it on); 12 with 0.7.0 and 0.7.1 (0.7.1 has no migration; migration 12: resume position columns, chapter status, placeholder chapters 2-6, `tq_private_content`); 11 with 0.6.0 (migration 11: activity versions, Chapter 1 content version 3); 10 with 0.5.0 and 0.5.1 (0.5.1 has no migration; migration 10: review history `tq_reviews`); 9 with 0.4.0 (migration 9: Final Project content version 2, experiment file links); 8 with 0.3.6 and 0.3.7 (migration 8: evidence files); 7 with 0.3.1 to 0.3.5 (migration 7); 6 with 0.3.0 (migrations 4-6); 3 with 0.2.4
   (option `tq_db_version`).
@@ -47,6 +51,8 @@
 - Phase 6: new Home dashboard for Tutor's learner dashboard and saved places — released (0.8.0),
   look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), one app shell
   on the lesson page released (0.8.3), staff preview as the learner view released (0.8.4), setting off by default, not tested on staging.
+- Phase 7: teacher workspace and step reviews — released (0.9.0); class roster (My learners) planned
+  for 0.9.1; used only with the setting on; not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
 ## Decisions
@@ -871,6 +877,59 @@
   1171px window (column 936; also 1171 without a scrollbar); Tool Vault 3 cards in a row from 1024px
   to 1242px and 4 from 1243px (1228 without a scrollbar); no sideways scrolling.
 
+### Teacher workspace and step reviews (0.9.0)
+
+- Migration 14 (schema 14): `tq_reviews.step varchar(12) NOT NULL DEFAULT ''` with index
+  `item_step (item_id,step,id)`; new table `tq_replies` (id, item_id, review_id, step, user_id, body,
+  request_id, created_at; unique `item_request (item_id,request_id)`); index
+  `tq_items.chapter_status (chapter_id,status,updated_at)`. Indexes are added by hand when missing.
+  It runs on every load through `Migrator::maybe_migrate` (Update Now needs no activation). No row is
+  moved or deleted; reviews written before 0.9.0 keep step ''.
+- Active only when `tq_db_version` >= 14 AND the setting "New Home dashboard" is on
+  (`StepService::active()`). Setting off = exactly 0.7.1 (item-level review, 20 rendered pages
+  identical). No Tutor file edited; all Tutor calls go through `TutorAdapter`.
+- Steps: activities have Predict, Test and Check (the evidence file belongs to Test); each project stage
+  is one step. Decisions per step: Verify, Ask a question (clarify), Ask to improve (revise), Reopen
+  (only a verified step). A comment is required for question, improve and reopen; the learner reads it
+  exactly as typed (the box starts empty; a note asks the teacher to type it).
+- Step state (StepRules::states): a draft is in progress (saved) or not started. Otherwise the latest
+  review row that applies to the step (step row or legacy '' row): verified = verified; clarify with a
+  reply for that review = replied, without = clarify; revision or reopen on an older submission =
+  ready, on the current submission = revise. No row: revise if the item is in revision and has no step
+  rows (legacy), otherwise ready.
+- Stored item status (same transaction as the review row): any step revise = revision; all verified =
+  verified; otherwise submitted. 0.8.4 code therefore always sees a valid status.
+- Learner chips: Sent to teacher, Your teacher asked a question, Waiting for your teacher, Please
+  improve this step, Verified. While an item is sent back only the steps to improve can change; the
+  other steps are kept by the server on draft and resubmit. Withdraw is refused after any step
+  decision. Stage drafts are refused (423) while the project is locked. The evidence file cannot
+  change while Test is accepted and the item is sent back for other steps.
+- Replies: plain text, HTML stripped, at most 2000 characters, shown as text with line breaks; several
+  replies allowed; only the item's owner may reply, only while a question is open; a request id makes
+  a repeated send harmless. Reply text is kept in memory only in the browser (shared computers).
+- Progress (decision F): 16 items exist (9 activity steps + 7 stages); the 18-item list keeps the two
+  exam items with exists=false ("Coming soon"). Home shows "N of 16 verified".
+- Teacher workspace (lesson page with `?tq_view=teacher`, for whoever may review the chapter): navy
+  menu Classroom (Overview, My learners Soon), Assessment (Activities, My projects, Examinations Soon,
+  Thinking badges Soon), Communication (Messages Soon, Progress reports Soon, Discussions = Tutor Q&A);
+  slim bar "Chapter workspace" + course, Learner/Teacher switch, chapter picker. Class overview: four
+  cards with icons, "Needs my attention" tabs Ready (items) / Clarify / Revise / Replies (steps),
+  oldest first, relative time with the full date on hover; Chapter progress ring and bars; Review by
+  task. Activities / My projects = the queue (20 per page); a row opens the item's step review.
+- REST: GET `chapters/{id}/teacher/overview` and `.../teacher/queue?tab&kind&page`
+  (chapter_permission; 404 unless active); POST `items/{id}/review` with `step` (no step = 409
+  tq_reload "Please reload"; 422 invalid; 409 tq_not_reviewable / tq_conflict with the card); POST
+  `items/{id}/reply` (owner only; 409 tq_no_question; 422). Audit rows `step_reviewed` and
+  `step_reply` hold ids only, never text.
+- Tutor 4.2.5 instructor menu: "Thinking Quest" added through `tutor_dashboard/instructor_nav_items`
+  with its own url (first published mapped chapter the user may review), only when active and the user
+  may review at least one mapped chapter.
+- Rollback to 0.8.4 (checked on a schema-14 database): 0.8.4 runs normally (its migrations stop at 13).
+  It shows a question decision as the raw word "clarify" (teacher history) with an empty learner
+  label; 0.9.0 maps it to "Question". 0.8.4 allows withdraw after step decisions and stage drafts while
+  the project is locked. Its item-level verify writes step ''; back on 0.9.0 that item reads as all
+  steps verified, and a whole-item resubmit keeps verified steps. Replies stay stored.
+
 ### Staff preview = learner view (0.8.4)
 
 - No migration (schema 13), nothing new stored, no Tutor file edited; all Tutor calls go through
@@ -900,6 +959,21 @@
   Recommendation: do not enrol staff in learner courses; use the preview instead.
 
 ## Tests run
+
+- 0.9.0, outside the repo unless named: `php -l` on all 118 PHP files, `node --check` on all 16 JS
+  files, unit tests 28 suites 1902 checks (new `StepRulesTest` 101: states, item status, decisions,
+  replies, queue, overview; new `TeacherShellTest` 33: menu groups, Soon items, links;
+  `MigratorReadyTest` 85; `review.test.js` 124). 0.8.0 flow 640 of 640 on a local MariaDB with made-up
+  data (124 new: migration twice, legacy mapping, write-through, conflicts, replies, withdraw and
+  resubmit rules, locked project and evidence, queue order, security for learner, other-course
+  instructor and administrator without private access, schema 13 and setting off, audit without text,
+  payload scan 0 hits, instructor menu, teacher page). Rollback: 0.8.4 code on the schema-14 database
+  16 of 16, forward to 0.9.0 6 of 6. Headless Edge: new teacher and learner step suite 18 jobs 246 of
+  246 (1440, 1024, 390). On the 0.9.0 code with the setting on at schema 13 (steps inactive): staff
+  preview 1278 of 1278, lesson shell 1040 of 1040, dashboard menu 2542 of 2542, Home 618 of 618,
+  lesson 231 of 231; 0.7.1 suite with the setting off 60 jobs 1804 of 1808 (the 4 known INFO lines).
+  Setting-off markup vs 0.7.1 20 of 20 identical; schema-13 markup vs 0.8.4 17 of 17 identical (changed
+  script and style files normalised); leak check: clean.
 
 - 0.8.4, outside the repo unless named: `php -l` on all 108 PHP files, `node --check` on all 16 JS
   files, unit tests 26 suites 1706 checks (new `ShellRulesTest` 33: who gets the shell or the preview,
@@ -1221,6 +1295,20 @@
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Teacher workspace and step reviews (0.9.0) — NOT RUN: WordPress staging with Tutor 4.2.5, real
+devices, real keyboard and screen readers. Before: database backup. Update Now; plugin 0.9.0;
+Settings shows schema 14; setting on. With made-up learner accounts only: (1) learner fills Activity 1
+(one small file on Test) and submits: Home "0 of 16 verified", chips "Sent to teacher"; (2) teacher
+(administrator with private access): Tutor dashboard shows "Thinking Quest", it opens the Class
+overview; (3) Ready shows ONE row "Activity 1 · 3 steps ready"; (4) Verify Predict, ask a question on
+Test, ask to improve Check; (5) learner sees Verified / question with reply box / "Please improve this
+step" with only Check editable, replies and resubmits; (6) teacher: Replies 1 row (Test), Ready 1 row
+(Check), verifies both, item Verified, tabs empty; (7) learner Home "3 of 16 verified", Activity 2 open,
+project locked, typing in a stage shows the lock and saves nothing; (8) withdraw on Activity 1 refused;
+(9) administrator without private access or another course's teacher: no menu item, teacher page
+refused; (10) setting off: 0.7.1 teacher view and learner pages, Activity 1 still Verified, then on
+again; (11) phone width 390: cards stack, queue is a list, bottom bar works.
+
 Staff preview = learner view (0.8.4) — NOT RUN: WordPress staging with Tutor 4.2.5 and Tutor Pro,
 real devices, real keyboard and screen readers. On staging, with the setting on, as an instructor
 and as an administrator (with and without private access, one on a Modern account), not enrolled in
@@ -1502,6 +1590,18 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Teacher workspace and step reviews (0.9.0):
+
+- Differences from the pilot: Activities is the review queue (the pilot lists activity cards); the step
+  review is one card per learner with three step boxes (the pilot uses a learner x step table); tab
+  order Ready, Clarify, Revise, Replies; no mail icon and no Live class button; My learners,
+  Examinations, Thinking badges, Messages and Progress reports are Soon; Examinations card shows "–".
+- Discussions opens Tutor's Q&A page without a course filter. In the teacher workspace the menu links
+  leave without the unsent-comment check.
+- "Learners started" counts learners with at least one sent item or saved work.
+- Rollback to 0.8.4: see Decisions (questions show as "clarify"; withdraw and locked stage drafts are
+  allowed there). No data is lost.
+
 Staff preview = learner view (0.8.4):
 
 - Differences from the real learner page: the activity list shows no lock or status text (activities
@@ -1742,6 +1842,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.9.0 release: on staging, take a database backup, update, check `tq_db_version` = 14, run
+the 0.9.0 NOT RUN list (made-up learner accounts only); then the 0.8.4 list.
 
 After the 0.8.4 release: on staging, update, check `tq_db_version` = 13, run the 0.8.4 NOT RUN list
 (setting off first, then on) with staff test accounts not enrolled in the course and made-up data

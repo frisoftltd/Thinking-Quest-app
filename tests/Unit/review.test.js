@@ -121,5 +121,61 @@ check('not started', 4, R.filterCount(counts, 'not_started'));
 check('all = sum', 10, R.filterCount(counts, 'all'));
 check('missing counts', 0, R.filterCount(null, 'all'));
 
+console.log('--- 0.9.0 step reviews');
+var W = {
+	justNow: 'just now', minAgo: '%s min ago', hoursAgo: '%s h ago', dayAgo: '1 day ago', daysAgo: '%s days ago',
+	tabs: { ready: 'Ready', clarify: 'Clarify', revise: 'Revise', replies: 'Replies' },
+	tabItems: '%1$s · %2$s items', tabSteps: '%1$s · %2$s steps', tabItemsOne: '%s · 1 item', tabStepsOne: '%s · 1 step',
+	stepsReady: '%1$s · %2$s steps ready', stepReady: '%s · 1 step ready', itemStep: '%1$s · %2$s',
+	names: { predict: 'Predict', test: 'Test', check: 'Check', stage: 'Stage' }
+};
+var now = Date.parse('2026-12-20T12:00:00Z');
+check('rel: bad', '', R.relTime('', now, W));
+check('rel: just now', 'just now', R.relTime('2026-12-20T11:59:40Z', now, W));
+check('rel: minutes', '5 min ago', R.relTime('2026-12-20T11:55:00Z', now, W));
+check('rel: hours', '3 h ago', R.relTime('2026-12-20T09:00:00Z', now, W));
+check('rel: 1 day', '1 day ago', R.relTime('2026-12-19T09:00:00Z', now, W));
+check('rel: days', '4 days ago', R.relTime('2026-12-16T09:00:00Z', now, W));
+check('rel: future = just now', 'just now', R.relTime('2026-12-21T09:00:00Z', now, W));
+check('tab ready counts items', 'Ready · 3 items', R.tabLabel('ready', 3, W));
+check('tab clarify counts steps', 'Clarify · 2 steps', R.tabLabel('clarify', 2, W));
+check('tab replies counts steps', 'Replies · 0 steps', R.tabLabel('replies', 0, W));
+check('tab ready, one item: singular', 'Ready · 1 item', R.tabLabel('ready', 1, W));
+check('tab clarify, one step: singular', 'Clarify · 1 step', R.tabLabel('clarify', 1, W));
+check('row ready 3', 'Activity 1 · 3 steps ready', R.rowLabel({ tab: 'ready', count: 3, steps: ['predict', 'test', 'check'] }, 'Activity 1', W));
+check('row ready 1', 'Activity 2 · 1 step ready', R.rowLabel({ tab: 'ready', count: 1, steps: ['test'] }, 'Activity 2', W));
+check('row clarify step', 'Activity 1 · Test', R.rowLabel({ tab: 'clarify', count: 1, steps: ['test'] }, 'Activity 1', W));
+check('row stage', 'Stage 3', R.rowLabel({ tab: 'revise', count: 1, steps: ['stage'] }, 'Stage 3', W));
+check('tab filter ready', 'waiting', R.tabFilter('ready'));
+check('tab filter replies', 'waiting', R.tabFilter('replies'));
+check('tab filter clarify', 'clarify', R.tabFilter('clarify'));
+check('tab filter revise', 'revision', R.tabFilter('revise'));
+check('tab filter unknown', 'waiting', R.tabFilter('x'));
+check('decisions ready', ['verify', 'clarify', 'revise'], R.stepDecisions('ready'));
+check('decisions clarify', ['verify', 'clarify', 'revise'], R.stepDecisions('clarify'));
+check('decisions replied', ['verify', 'clarify', 'revise'], R.stepDecisions('replied'));
+check('decisions verified', ['reopen'], R.stepDecisions('verified'));
+check('decisions revise', [], R.stepDecisions('revise'));
+check('decisions in progress', [], R.stepDecisions('in_progress'));
+check('decisions not started', [], R.stepDecisions('not_started'));
+check('comment: verify no', false, R.stepNeedsComment('verify'));
+check('comment: clarify yes', true, R.stepNeedsComment('clarify'));
+check('comment: revise yes', true, R.stepNeedsComment('revise'));
+check('comment: reopen yes', true, R.stepNeedsComment('reopen'));
+check('chip ready', 'ready', R.chipFor('ready'));
+check('chip replied', 'replied', R.chipFor('replied'));
+check('chip in progress none', '', R.chipFor('in_progress'));
+check('chip not started none', '', R.chipFor('not_started'));
+check('key t-activities', true, R.isWorkspaceKey('t-activities'));
+check('key t-projects', true, R.isWorkspaceKey('t-projects'));
+check('key t-written', true, R.isWorkspaceKey('t-written'));
+check('key t-item-activity-2', true, R.isWorkspaceKey('t-item-activity-2'));
+check('key t-item-stage-7', true, R.isWorkspaceKey('t-item-stage-7'));
+check('key t-item-exam-1 no', false, R.isWorkspaceKey('t-item-exam-1'));
+check('key teacher no', false, R.isWorkspaceKey('teacher'));
+check('percent', 50, R.percent(2, 4));
+check('percent zero total', 0, R.percent(2, 0));
+check('percent capped', 100, R.percent(5, 4));
+
 console.log('\n' + (checks - failures) + ' of ' + checks + ' checks passed.');
 process.exit(failures > 0 ? 1 : 0);

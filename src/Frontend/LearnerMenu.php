@@ -117,6 +117,10 @@ final class LearnerMenu {
 	 * }
 	 */
 	public function render( $m ) {
+		if ( ! empty( $m['tshell'] ) && is_array( $m['tshell'] ) ) {
+			( new Teacher\TeacherShell() )->render( $m['tshell'] ); // 0.9.0
+			return;
+		}
 		if ( ! empty( $m['chrome'] ) && is_array( $m['chrome'] ) ) {
 			$this->render_shell( $m );
 			return;
@@ -232,6 +236,10 @@ final class LearnerMenu {
 		$nav_id    = 'tq-nav-' . $t['id'];
 		$select_id = 'tq-chapter-pick-' . $t['id'];
 		$dash      = isset( $t['dash'] ) ? (string) $t['dash'] : '';
+		if ( ! empty( $t['tshell'] ) && is_array( $t['tshell'] ) ) {
+			( new Teacher\TeacherShell() )->topbar( $t ); // 0.9.0
+			return;
+		}
 		if ( ! empty( $t['shell'] ) && is_array( $t['shell'] ) ) {
 			$this->topbar_shell( $t, $select_id );
 			return;

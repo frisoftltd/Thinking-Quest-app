@@ -382,7 +382,7 @@
 	App.prototype.canSave = function (key) {
 		var item = this.items[key];
 		// 0.6.0: an activity waiting for the previous one is not saved (the server refuses too).
-		return !this.preview && !!item && this.isEditable(item) && !(this.act3LockedBy && this.act3LockedBy(key));
+		return !this.preview && !!item && this.isEditable(item) && !(this.act3LockedBy && this.act3LockedBy(key)) && !this.stageStepLocked(key);
 	};
 
 	App.prototype.hasUnsaved = function () {
@@ -502,6 +502,12 @@
 			}
 			e.needMsg = (this.t.act3 || {}).lockedSave || '';
 			this.setState(key, 'needAnswers');
+			return false;
+		}
+		if (r.status === 423 && code === 'tq_project_locked') {
+			// 0.9.0: no stage drafts while the project is locked.
+			e.stageMsg = (this.t.steps || {}).projectLocked || (this.t.project || {}).stageLock;
+			this.setState(key, 'stageNeed');
 			return false;
 		}
 		if (r.status === 409 && code === 'tq_project_locked') {
@@ -824,7 +830,8 @@
 	App.prototype.hashKey = function () {
 		// 0.7.0: home (My chapter) and activities (My activities) are workspace routes.
 		// 0.8.0: vault-<tool> (#tq-vault-start, -drive, -turn) opens the Tool Vault at that tool.
-		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities)$/.exec(window.location.hash || '');
+		// 0.9.0: t-activities, t-projects, t-written and t-item-<key> are teacher workspace screens.
+		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+)$/.exec(window.location.hash || '');
 		if (match && /^vault-/.test(match[1]) && !(this.wsDashOn && this.wsDashOn())) {
 			return null; // Only Home links to a tool; otherwise as 0.7.1.
 		}
@@ -853,6 +860,10 @@
 			this.vaultFocus = key.slice(6);
 			key = 'vault';
 		}
+		if (!key && this.cfg.workspace && this.cfg.workspace.tshell && this.teacherOn && this.teacherOn()) {
+			window.location.replace('#tq-teacher'); // 0.9.0: the teacher workspace starts on its Overview.
+			return;
+		}
 		if (!key) {
 			if (this.current) {
 				this.close(true);
@@ -874,7 +885,7 @@
 			this.open(key);
 			return;
 		}
-		if (/^(teacher|learner-\d+)$/.test(key)) {
+		if (/^(teacher|learner-\d+|t-.+)$/.test(key)) {
 			this.clearHash();
 			return;
 		}
@@ -1362,6 +1373,176 @@
 	};
 
 	/** buttonClass (optional, 0.3.5): show the link as a V1.5 button with a "↗" mark. */
+	/* ---------------- 0.9.0: step reviews (learner side) ---------------- */
+
+	App.prototype.stepsOn = function () {
+		return !!(this.cfg.review && this.cfg.review.steps);
+	};
+
+	/** The teacher took a decision on at least one step of this item. */
+	App.prototype.stepDecided = function (item) {
+		var st = item && item.steps;
+		return !!st && Object.keys(st).some(function (k) {
+			return !!st[k].decision;
+		});
+	};
+
+	/** While the item is sent back, only the steps to improve can change. */
+	App.prototype.stepClosed = function (item, step) {
+		if (!item || !item.steps || item.status !== 'revision' || !step || !item.steps[step]) {
+			return false;
+		}
+		return ['revise', 'in_progress', 'not_started'].indexOf(item.steps[step].state) < 0;
+	};
+
+	/** 0.9.0: no stage drafts while the project is locked (the server answers 423 too). */
+	App.prototype.stageStepLocked = function (key) {
+		return this.stepsOn() && !!(this.isStageKey && this.isStageKey(key)) && !!this.projectUnlocked && !this.projectUnlocked();
+	};
+
+	/** The step chips with the teacher's words; a reply box while the teacher waits for an answer. */
+	App.prototype.stepPanel = function (item) {
+		var self = this;
+		var w = this.t.steps || {};
+		if (!this.stepsOn() || !item || !item.steps || item.status === 'draft' || this.preview) {
+			return null;
+		}
+		var keys = Object.keys(item.steps).filter(function (k) {
+			return !!(w.chips || {})[item.steps[k].state];
+		});
+		if (!keys.length) {
+			return null;
+		}
+		var box = el('section', { className: 'tq-lsteps', 'aria-label': w.learnerHead });
+		box.appendChild(el('h3', { className: 'tq-lsteps__title', text: w.learnerHead }));
+		var list = el('ul', { className: 'tq-lsteps__list' });
+		keys.forEach(function (step) {
+			var info = item.steps[step];
+			var name = step === 'stage' ? '' : ((w.names || {})[step] || step);
+			var li = el('li', { className: 'tq-lsteps__step tq-lsteps__step--' + info.state, 'data-tq-lstep': step });
+			li.appendChild(el('div', { className: 'tq-lsteps__head' }, [
+				name ? el('b', { className: 'tq-lsteps__name', text: name }) : null,
+				el('span', { className: 'tq-lsteps__chip tq-lsteps__chip--' + info.state, text: w.chips[info.state] })
+			]));
+			if (info.question) {
+				li.appendChild(el('div', { className: 'tq-lsteps__talk' }, [
+					el('small', { text: w.teacherAsked }),
+					el('p', { className: 'tq-lsteps__text', text: info.question })
+				]));
+				(info.replies || []).forEach(function (reply) {
+					li.appendChild(el('div', { className: 'tq-lsteps__talk tq-lsteps__talk--me' }, [
+						el('small', { text: w.youReplied + (reply.at ? ' · ' + localDate(reply.at) : '') }),
+						el('p', { className: 'tq-lsteps__text', text: reply.body })
+					]));
+				});
+				if (info.state === 'clarify' || info.state === 'replied') {
+					li.appendChild(self.stepReplyBox(item, step, info));
+				}
+			} else if (info.comment) {
+				li.appendChild(el('div', { className: 'tq-lsteps__talk' }, [
+					el('small', { text: w.teacherWrote }),
+					el('p', { className: 'tq-lsteps__text', text: info.comment })
+				]));
+			}
+			list.appendChild(li);
+		});
+		box.appendChild(list);
+		return box;
+	};
+
+	/** A random request id (the server ignores a repeated one). */
+	function requestId() {
+		var out = '';
+		var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+		var bytes = (window.crypto && window.crypto.getRandomValues) ? window.crypto.getRandomValues(new Uint8Array(24)) : null;
+		for (var i = 0; i < 24; i++) {
+			out += chars.charAt((bytes ? bytes[i] : Math.floor(Math.random() * 256)) % chars.length);
+		}
+		return 'r-' + out;
+	}
+
+	/** Reply box: plain text, kept in memory only (shared computers). */
+	App.prototype.stepReplyBox = function (item, step, info) {
+		var self = this;
+		var w = this.t.steps || {};
+		var max = (this.cfg.review && this.cfg.review.maxReply) || 2000;
+		var e = this.editFor(item.key);
+		e.replies = e.replies || {};
+		var id = 'tq-reply-' + item.key + '-' + step;
+		var area = el('textarea', { id: id, className: 'tq-work__text tq-lsteps__reply', rows: '3', maxlength: String(max) });
+		area.value = e.replies[step] || '';
+		area.addEventListener('input', function () {
+			e.replies[step] = area.value;
+		});
+		var msg = el('p', { className: 'tq-lsteps__msg', role: 'status', tabindex: '-1' });
+		var send = el('button', { type: 'button', className: 'tq-work__btn tq-work__btn--sm tq-work__btn--cyan tq-lsteps__send', text: w.replySend });
+		var rid = null;
+		send.addEventListener('click', function () {
+			var body = area.value.replace(/\r\n?/g, '\n').trim();
+			msg.className = 'tq-lsteps__msg';
+			if (!body) {
+				msg.textContent = w.replyEmpty;
+				msg.className = 'tq-lsteps__msg tq-lsteps__msg--error';
+				area.focus();
+				return;
+			}
+			if (body.length > max) {
+				msg.textContent = fmt(w.replyTooLong, max);
+				msg.className = 'tq-lsteps__msg tq-lsteps__msg--error';
+				area.focus();
+				return;
+			}
+			rid = rid || requestId();
+			send.disabled = true;
+			area.readOnly = true;
+			msg.textContent = w.replySending;
+			self.api('POST', 'items/' + item.id + '/reply', { step: step, body: body, request_id: rid }).then(function (r) {
+				send.disabled = false;
+				area.readOnly = false;
+				if (r.status === 200 && r.json && r.json.item) {
+					delete e.replies[step];
+					self.setItem(r.json.item, false);
+					self.stepRepaint(item.key, step, w.replySent);
+					return;
+				}
+				if (r.status === 409) {
+					if (r.json && r.json.data && r.json.data.item) {
+						self.setItem(r.json.data.item, false);
+					}
+					msg.textContent = w.replyClosed;
+				} else {
+					msg.textContent = r.status === 422 ? fmt(w.replyTooLong, max) : w.replyFailed;
+				}
+				msg.className = 'tq-lsteps__msg tq-lsteps__msg--error';
+				msg.focus();
+			}, function () {
+				send.disabled = false;
+				area.readOnly = false;
+				msg.textContent = w.replyFailed;
+				msg.className = 'tq-lsteps__msg tq-lsteps__msg--error';
+			});
+		});
+		return el('div', { className: 'tq-lsteps__form' }, [
+			el('label', { className: 'tq-lsteps__label', 'for': id, text: (info.replies || []).length ? w.replyMore : w.replyLabel }),
+			area,
+			el('div', { className: 'tq-lsteps__actions' }, [send]),
+			msg
+		]);
+	};
+
+	/** Draws the step panel again after a reply, and says it was sent. */
+	App.prototype.stepRepaint = function (key, step, text) {
+		var old = this.screen ? this.screen.querySelector('.tq-lsteps') : null;
+		var fresh = this.stepPanel(this.items[key]);
+		if (old && fresh) {
+			old.parentNode.replaceChild(fresh, old);
+			var li = fresh.querySelector('[data-tq-lstep="' + step + '"]');
+			var note = el('p', { className: 'tq-lsteps__msg tq-lsteps__msg--ok', role: 'status', tabindex: '-1', text: text });
+			(li || fresh).appendChild(note);
+			note.focus();
+		}
+	};
+
 	App.prototype.externalLink = function (url, label, buttonClass) {
 		if (!/^https:\/\//.test(String(url || ''))) {
 			return null;
@@ -1380,22 +1561,29 @@
 		if (e.notice === 'lockedElsewhere') {
 			parts.push(el('p', { className: 'tq-work__notice', role: 'status', text: t.lockedElsewhere }));
 		}
+		var decided = this.stepDecided(item); // 0.9.0: step reviews replace the item-level box.
 		if (item && item.status === 'submitted') {
 			var heading = el('h3', { className: 'tq-work__banner-title', tabindex: '-1', text: t.submittedTitle });
 			this.refs.banner = heading;
-			var edit = el('button', { type: 'button', className: 'tq-work__btn', text: t.edit });
-			edit.addEventListener('click', function () {
-				self.confirmEdit(key, edit);
-			});
+			var edit = decided ? null : el('button', { type: 'button', className: 'tq-work__btn', text: t.edit });
+			if (edit) {
+				edit.addEventListener('click', function () {
+					self.confirmEdit(key, edit);
+				});
+			}
 			parts.push(el('div', { className: 'tq-work__banner tq-work__banner--submitted', role: 'status' }, [
 				el('span', { className: 'tq-work__banner-icon', 'aria-hidden': 'true', text: '✅' }),
 				heading,
 				el('p', { text: t.submittedText }),
 				edit
 			]));
-		} else if (item && (item.status === 'verified' || item.status === 'revision')) {
+		} else if (item && (item.status === 'verified' || item.status === 'revision') && !decided) {
 			// 0.5.0: the V1.5 feedback box with the teacher's latest comment.
 			parts.push(this.feedbackBox(item, 'tq-work__banner tq-work__banner--' + item.status, 'tq-work__banner-title'));
+		}
+		var stepBox = this.stepPanel(item);
+		if (stepBox) {
+			parts.push(stepBox);
 		}
 		var earlier = this.earlierComments(item);
 		if (earlier) {
@@ -1444,7 +1632,12 @@
 	App.prototype.earlierComments = function (item) {
 		var t = this.t;
 		var list = (item && Array.isArray(item.reviews)) ? item.reviews.slice() : [];
-		if (item && (item.status === 'verified' || item.status === 'revision')) {
+		if (this.stepDecided(item)) {
+			// 0.9.0: step comments are in the step panel; here only the item-level ones.
+			list = list.filter(function (r) {
+				return !r.step;
+			});
+		} else if (item && (item.status === 'verified' || item.status === 'revision')) {
 			list.pop(); // The latest is in the box.
 		}
 		list = list.filter(function (r) {

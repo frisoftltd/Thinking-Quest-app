@@ -214,8 +214,9 @@
 			var spec = this.stageSpec(key);
 			var item = this.items[key];
 			var e = this.editFor(key);
-			var locked = !this.preview && !!item && !this.isEditable(item);
 			var unlocked = this.projectUnlocked();
+			// 0.9.0: with step reviews a stage cannot change while the project is locked.
+			var locked = !this.preview && !!item && (!this.isEditable(item) || this.stageStepLocked(key));
 			var inner = el('div', { className: 'tq-work__inner tq-proj tq-proj--stage' });
 
 			var rail = el('nav', { className: 'tq-work__nav tq-proj__rail' }, [
@@ -242,9 +243,13 @@
 					el('p', { text: p.waiting }),
 					el('p', { className: 'tq-proj__success-small', text: p.reviewNow })
 				]));
-			} else if (item && (item.status === 'verified' || item.status === 'revision')) {
+			} else if (item && (item.status === 'verified' || item.status === 'revision') && !this.stepDecided(item)) {
 				// 0.5.0: work.js's V1.5 feedback box, with the teacher's latest comment.
 				inner.appendChild(this.feedbackBox(item, 'tq-proj__success', 'tq-proj__success-title'));
+			}
+			var stepBox = item && this.stepPanel ? this.stepPanel(item) : null; // 0.9.0
+			if (stepBox) {
+				inner.appendChild(stepBox);
 			}
 			var earlier = item && this.earlierComments ? this.earlierComments(item) : null;
 			if (earlier) {
@@ -346,7 +351,7 @@
 				} })
 			]);
 			if (locked) {
-				if (item.status === 'submitted') {
+				if (item.status === 'submitted' && !this.stepDecided(item)) {
 					var edit = el('button', { type: 'button', className: 'tq-work__btn', text: p.editResponse });
 					edit.addEventListener('click', function () {
 						self.confirmEdit(key, edit);

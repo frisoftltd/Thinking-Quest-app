@@ -220,6 +220,11 @@ final class WorkService {
 			$out['files'] = (object) $slots; // 0.4.0: experiment files, slot => file (a JSON object).
 		}
 		$out['reviews'] = self::public_reviews( (int) $item['id'] );
+		if ( StepService::active() && StepRules::steps_for( $item['item_key'] ) ) {
+			// 0.9.0: each step's state, the teacher's latest comment and an open question.
+			$item['has_saved'] = $saved;
+			$out['steps']      = (object) StepService::learner_steps( $item, StepService::load( array( (int) $item['id'] ) ) );
+		}
 		return $out;
 	}
 
@@ -241,6 +246,9 @@ final class WorkService {
 				'comment'    => $review['comment'],
 				'created_at' => self::iso( $review['created_at'] ),
 			);
+			if ( '' !== $review['step'] ) {
+				$out[ count( $out ) - 1 ]['step'] = $review['step']; // 0.9.0
+			}
 		}
 		return $out;
 	}

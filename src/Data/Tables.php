@@ -85,6 +85,12 @@ final class Tables {
 		return $wpdb->prefix . 'tq_private_content';
 	}
 
+	/** @return string Learner replies to a teacher's question on one step (0.9.0, schema 14). */
+	public static function replies() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_replies';
+	}
+
 	/** @return string Saved places per activity and stage (0.8.0, schema 13). */
 	public static function places() {
 		global $wpdb;

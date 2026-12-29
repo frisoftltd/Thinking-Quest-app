@@ -77,8 +77,10 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 13 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 13', 13, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 14 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 14', 14, Migrator::target_version() );
+tq_check( 'migration 14 is the step reviews (0.9.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration014StepReviews', Migrator::migrations()[14] );
+tq_check( 'step reviews need schema 14', 14, Migrator::STEPS_SCHEMA );
 tq_check( 'migration 13 is the saved places (0.8.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration013Places', Migrator::migrations()[13] );
 tq_check( 'saved places need schema 13', 13, Migrator::PLACES_SCHEMA );
 tq_check( 'migration 12 is the learner workspace', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration012Workspace', Migrator::migrations()[12] );
@@ -159,6 +161,14 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 12 (0.7.1)' =
 }
 $tq_options = array( Migrator::OPTION => 13 );
 tq_check( 'schema 13: workspace_ready too', true, Migrator::workspace_ready() );
+
+echo '--- Step reviews guard (0.9.0)' . PHP_EOL;
+foreach ( array( 'option missing' => array( null, false ), 'schema 13 (0.8.4)' => array( 13, false ), 'schema 14' => array( 14, true ), 'string "14"' => array( '14', true ), 'junk value' => array( 'abc', false ), 'schema 15 (later)' => array( 15, true ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': steps_ready', $case[1], Migrator::steps_ready() );
+}
+$tq_options = array( Migrator::OPTION => 14 );
+tq_check( 'schema 14: places_ready too', true, Migrator::places_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

@@ -29,6 +29,10 @@ use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
+use Tangnest\ThinkingQuest\Domain\StepRules;
+use Tangnest\ThinkingQuest\Domain\StepService;
+use Tangnest\ThinkingQuest\Domain\TeacherQueue;
+use Tangnest\ThinkingQuest\Data\ReplyRepository;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -120,6 +124,27 @@ final class ReviewController {
 					'id'      => $id_arg,
 					'user_id' => $id_arg,
 				),
+			)
+		);
+		// 0.9.0: the teacher workspace (setting on, schema 14). Same checks as the review routes.
+		register_rest_route(
+			$ns,
+			'/chapters/(?P<id>\d+)/teacher/overview',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_teacher_overview' ),
+				'permission_callback' => array( $this, 'chapter_permission' ),
+				'args'                => array( 'id' => $id_arg ),
+			)
+		);
+		register_rest_route(
+			$ns,
+			'/chapters/(?P<id>\d+)/teacher/queue',
+			array(
+				'methods'             => 'GET',
+				'callback'            => array( $this, 'get_teacher_queue' ),
+				'permission_callback' => array( $this, 'chapter_permission' ),
+				'args'                => array( 'id' => $id_arg ),
 			)
 		);
 		register_rest_route(
@@ -240,8 +265,17 @@ final class ReviewController {
 
 		$rows   = $this->reviews->chapter_rows( (int) $chapter['tutor_course_id'], (int) $chapter['id'], $key );
 		$all    = ReviewRules::rows( $learners, isset( $rows[ $key ] ) ? $rows[ $key ] : array() );
-		$paged  = ReviewRules::page( $all, $filter, $search, $page );
-		$filter = in_array( $filter, ReviewRules::filters(), true ) ? $filter : ReviewRules::FILTER_WAITING;
+		$step_counts = null;
+		if ( StepService::active() ) {
+			// 0.9.0: Waiting = a step to decide (ready or replied); Clarify; Revise; Verified;
+			// Not started and All stay as secondary filters.
+			list( $all, $step_counts ) = $this->step_filtered( $all, $only > 0 ? 'all' : $filter );
+			$filter = $only > 0 ? 'all' : ( in_array( $filter, array( 'waiting', 'clarify', 'revision', 'verified', 'all', 'not_started' ), true ) ? $filter : 'waiting' );
+			$paged  = ReviewRules::page( $all, ReviewRules::FILTER_ALL, $search, $page );
+		} else {
+			$paged  = ReviewRules::page( $all, $filter, $search, $page );
+			$filter = in_array( $filter, ReviewRules::filters(), true ) ? $filter : ReviewRules::FILTER_WAITING;
+		}
 
 		return new \WP_REST_Response(
 			array(
@@ -252,7 +286,7 @@ final class ReviewController {
 				'pages'    => $paged['pages'],
 				'total'    => $paged['total'],
 				'per_page' => $paged['per_page'],
-				'counts'   => ReviewRules::counts( $all ),
+				'counts'   => null !== $step_counts ? $step_counts : ReviewRules::counts( $all ),
 				'cards'    => $this->cards( $key, $paged['rows'], $chapter ),
 			),
 			200
@@ -325,6 +359,9 @@ final class ReviewController {
 		list( $item, $chapter ) = $this->checked_items[ $id ];
 		$body                   = $request->get_json_params();
 		$body                   = is_array( $body ) ? $body : array();
+		if ( StepService::active() ) {
+			return $this->post_step_review( $item, $chapter, $body );
+		}
 		$check                  = ReviewRules::validate( isset( $body['decision'] ) ? $body['decision'] : null, array_key_exists( 'comment', $body ) ? $body['comment'] : null );
 		$fields                 = $check['fields'];
 		$lock                   = $this->int_field( $body, 'lock_version', $fields );
@@ -368,6 +405,251 @@ final class ReviewController {
 			)
 		);
 
+		$fresh = $this->items->find( $item['id'] );
+		return new \WP_REST_Response(
+			array(
+				'card'   => $this->card_for( $fresh ? $fresh : $item, $chapter ),
+				'counts' => $this->item_counts( $chapter, $item['item_key'] ),
+			),
+			200
+		);
+	}
+
+	/**
+	 * 0.9.0: the rows of one item filtered by step state, and the counts of each filter.
+	 *
+	 * @param array[] $all    ReviewRules rows.
+	 * @param string  $filter Filter.
+	 * @return array array( rows, counts )
+	 */
+	private function step_filtered( $all, $filter ) {
+		$ids = array();
+		foreach ( $all as $row ) {
+			if ( $row['item'] ) {
+				$ids[] = (int) $row['item']['id'];
+			}
+		}
+		$data   = StepService::load( $ids );
+		$counts = array_fill_keys( array( 'waiting', 'clarify', 'revision', 'verified', 'not_started', 'all' ), 0 );
+		$keep   = array();
+		foreach ( $all as $row ) {
+			$tags = array( 'all' );
+			if ( ! $row['item'] || ReviewRules::STATE_NOT_STARTED === $row['state'] ) {
+				$tags[] = 'not_started';
+			} else {
+				$item             = $row['item'];
+				$item['item_key'] = isset( $item['item_key'] ) ? $item['item_key'] : '';
+				$states           = StepService::states( $item, $data );
+				if ( array_intersect( $states, array( StepRules::S_READY, StepRules::S_REPLIED ) ) ) {
+					$tags[] = 'waiting';
+				}
+				if ( in_array( StepRules::S_CLARIFY, $states, true ) ) {
+					$tags[] = 'clarify';
+				}
+				if ( in_array( StepRules::S_REVISE, $states, true ) ) {
+					$tags[] = 'revision';
+				}
+				if ( ReviewRules::STATE_VERIFIED === $row['state'] ) {
+					$tags[] = 'verified';
+				}
+			}
+			foreach ( $tags as $tag ) {
+				$counts[ $tag ]++;
+			}
+			if ( in_array( $filter, $tags, true ) || ( ! in_array( $filter, array_keys( $counts ), true ) && in_array( 'waiting', $tags, true ) ) ) {
+				$keep[] = $row;
+			}
+		}
+		return array( $keep, $counts );
+	}
+
+	/**
+	 * 0.9.0: the step states of every learner item in the chapter.
+	 *
+	 * @param array $chapter Chapter.
+	 * @return array{learners: array, items: array[]}
+	 */
+	private function step_items( $chapter ) {
+		$learners = $this->learners( $chapter );
+		$rows     = $this->reviews->chapter_rows( (int) $chapter['tutor_course_id'], (int) $chapter['id'] );
+		$keys     = $this->keys( $chapter );
+		$rows     = array_intersect_key( $rows, array_flip( $keys ) );
+		$ids      = array();
+		foreach ( $rows as $by_user ) {
+			foreach ( $by_user as $uid => $row ) {
+				if ( isset( $learners[ (int) $uid ] ) ) {
+					$ids[] = (int) $row['id'];
+				}
+			}
+		}
+		$data = StepService::load( $ids );
+		return array(
+			'learners' => $learners,
+			'keys'     => $keys,
+			'items'    => TeacherQueue::items( $learners, $rows, $data['reviews'], $data['replies'] ),
+		);
+	}
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_teacher_overview( $request ) {
+		$chapter = $this->checked_chapter( $request );
+		if ( ! $chapter || ! StepService::active() ) {
+			return $this->not_found();
+		}
+		$all  = $this->step_items( $chapter );
+		$acts = array_values( array_filter( $all['keys'], array( ItemRules::class, 'is_activity_key' ) ) );
+		$stgs = array_values( array_filter( $all['keys'], array( ItemRules::class, 'is_stage_key' ) ) );
+		$out  = TeacherQueue::overview( $all['learners'], $all['items'], $acts, $stgs );
+		$q    = TeacherQueue::queue( $all['items'] );
+		$out['chapter_id'] = (int) $chapter['id'];
+		$out['keys']       = $all['keys'];
+		$out['preview']    = array();
+		foreach ( StepRules::tabs() as $tab ) {
+			$out['preview'][ $tab ] = array_map( array( $this, 'queue_row' ), array_slice( $q[ $tab ], 0, 5 ) );
+		}
+		return new \WP_REST_Response( $out, 200 );
+	}
+
+	/**
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function get_teacher_queue( $request ) {
+		$chapter = $this->checked_chapter( $request );
+		if ( ! $chapter || ! StepService::active() ) {
+			return $this->not_found();
+		}
+		$tab = (string) $request->get_param( 'tab' );
+		$tab = in_array( $tab, StepRules::tabs(), true ) ? $tab : StepRules::TAB_READY;
+		$all = $this->step_items( $chapter );
+		$q   = TeacherQueue::queue( $all['items'] );
+		// Activities and My projects: one kind of item each ('' = every item).
+		$kind = (string) $request->get_param( 'kind' );
+		if ( 'activity' === $kind || 'stage' === $kind ) {
+			$test = 'activity' === $kind ? array( ItemRules::class, 'is_activity_key' ) : array( ItemRules::class, 'is_stage_key' );
+			foreach ( $q as $name => $list ) {
+				$q[ $name ] = array_values(
+					array_filter(
+						$list,
+						static function ( $row ) use ( $test ) {
+							return call_user_func( $test, $row['key'] );
+						}
+					)
+				);
+			}
+		} else {
+			$kind = '';
+		}
+		$per   = TeacherQueue::PER_PAGE;
+		$total = count( $q[ $tab ] );
+		$pages = max( 1, (int) ceil( $total / $per ) );
+		$page  = min( $pages, max( 1, (int) $request->get_param( 'page' ) ) );
+		$counts = array();
+		foreach ( $q as $name => $list ) {
+			$n = 0;
+			foreach ( $list as $row ) {
+				$n += StepRules::TAB_READY === $name ? 1 : $row['count'];
+			}
+			$counts[ $name ] = $n;
+		}
+		return new \WP_REST_Response(
+			array(
+				'tab'    => $tab,
+				'kind'   => $kind,
+				'page'   => $page,
+				'pages'  => $pages,
+				'total'  => $total,
+				'counts' => $counts,
+				'rows'   => array_map( array( $this, 'queue_row' ), array_slice( $q[ $tab ], ( $page - 1 ) * $per, $per ) ),
+			),
+			200
+		);
+	}
+
+	/**
+	 * A queue row as sent: no learner text, only names, item, steps and the time.
+	 *
+	 * @param array $row TeacherQueue row.
+	 * @return array
+	 */
+	public function queue_row( $row ) {
+		$row['since'] = WorkService::iso( $row['since'] );
+		return $row;
+	}
+
+	/**
+	 * 0.9.0: a decision on ONE step (setting on, schema 14). A request without a step comes from a
+	 * page opened before the update: "Please reload" (H), nothing is saved.
+	 *
+	 * @param array $item    Item.
+	 * @param array $chapter Chapter.
+	 * @param array $body    JSON body.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	private function post_step_review( $item, $chapter, $body ) {
+		if ( ! array_key_exists( 'step', $body ) ) {
+			return new \WP_Error( 'tq_reload', __( 'Please reload this page.', 'tangnest-thinking-quest' ), array( 'status' => 409 ) );
+		}
+		$step     = $body['step'];
+		$decision = isset( $body['decision'] ) && is_string( $body['decision'] ) ? $body['decision'] : '';
+		// Comment rules as for item reviews; a question (clarify) needs text like a revision.
+		$as     = array(
+			StepRules::DECISION_VERIFY  => ReviewRules::DECISION_VERIFY,
+			StepRules::DECISION_CLARIFY => ReviewRules::DECISION_REVISE,
+			StepRules::DECISION_REVISE  => ReviewRules::DECISION_REVISE,
+			StepRules::DECISION_REOPEN  => ReviewRules::DECISION_REOPEN,
+		);
+		$check  = ReviewRules::validate( isset( $as[ $decision ] ) ? $as[ $decision ] : '', array_key_exists( 'comment', $body ) ? $body['comment'] : null );
+		$fields = $check['fields'];
+		if ( ! in_array( $decision, StepRules::decisions(), true ) ) {
+			$fields[] = 'decision';
+		}
+		if ( ! StepRules::is_step( $item['item_key'], $step ) ) {
+			$fields[] = 'step';
+		}
+		$lock          = $this->int_field( $body, 'lock_version', $fields );
+		$submission_id = $this->int_field( $body, 'submission_id', $fields );
+		if ( $fields ) {
+			return new \WP_Error(
+				'tq_invalid',
+				__( 'Some fields are missing or not valid.', 'tangnest-thinking-quest' ),
+				array(
+					'status' => 422,
+					'fields' => array_values( array_unique( $fields ) ),
+				)
+			);
+		}
+		$replies = ( new ReplyRepository() )->for_items( array( $item['id'] ) );
+		$result  = $this->reviews->apply_step( $item['id'], $step, (int) get_current_user_id(), $decision, $check['comment'], $lock, $submission_id, isset( $replies[ $item['id'] ] ) ? $replies[ $item['id'] ] : array() );
+		if ( ReviewRepository::REFUSED === $result['result'] ) {
+			return $this->refusal( 'tq_not_reviewable', __( 'This step cannot be reviewed in its current state.', 'tangnest-thinking-quest' ), $item, $chapter );
+		}
+		if ( ReviewRepository::CONFLICT === $result['result'] ) {
+			$fresh = $this->items->find( $item['id'] );
+			return $this->refusal( 'tq_conflict', __( 'This work was changed by someone else. Its latest version is shown.', 'tangnest-thinking-quest' ), $fresh ? $fresh : $item, $chapter );
+		}
+		if ( ReviewRepository::OK !== $result['result'] ) {
+			return new \WP_Error( 'tq_not_saved', __( 'The review could not be saved. Please try again.', 'tangnest-thinking-quest' ), array( 'status' => 500 ) );
+		}
+		// User, time (audit row), item, step, decision and ids: never the comment or learner text.
+		$this->audit->log(
+			(int) get_current_user_id(),
+			'step_reviewed',
+			'item',
+			$item['id'],
+			$result['from'],
+			array(
+				'step'          => (string) $step,
+				'decision'      => $decision,
+				'status'        => $result['status'],
+				'review_id'     => $result['review_id'],
+				'submission_id' => $submission_id,
+				'learner_id'    => (int) $item['user_id'],
+			)
+		);
 		$fresh = $this->items->find( $item['id'] );
 		return new \WP_REST_Response(
 			array(
@@ -483,6 +765,8 @@ final class ReviewController {
 		}
 		$subs      = $this->reviews->submissions( $sub_ids );
 		$history   = $this->reviews->history( $item_ids );
+		$steps_on  = StepService::active(); // 0.9.0
+		$replies   = $steps_on ? ( new ReplyRepository() )->for_items( $item_ids ) : array();
 		$reviewers = array();
 		foreach ( $history as $list ) {
 			foreach ( $list as $review ) {
@@ -541,10 +825,63 @@ final class ReviewController {
 						'created_at'    => WorkService::iso( $review['created_at'] ),
 						'submission_id' => $review['submission_id'],
 						'reviewer'      => isset( $reviewer_names[ $review['reviewer_id'] ] ) ? $reviewer_names[ $review['reviewer_id'] ] : '',
+						'step'          => $review['step'],
 					);
 				}
 			}
+			if ( $steps_on && $item ) {
+				$card['steps'] = (object) self::card_steps( $item, isset( $history[ $item['id'] ] ) ? $history[ $item['id'] ] : array(), isset( $replies[ $item['id'] ] ) ? $replies[ $item['id'] ] : array(), $reviewer_names );
+			}
 			$out[] = $card;
+		}
+		return $out;
+	}
+
+	/**
+	 * 0.9.0: each step of a card for the teacher: state, the latest decision on it, the open
+	 * question with the learner's replies (question and replies together), and since when it waits.
+	 *
+	 * @param array   $item     Item row (chapter_rows shape).
+	 * @param array[] $reviews  The item's review rows.
+	 * @param array[] $replies  The item's replies.
+	 * @param array   $names    Reviewer id => name.
+	 * @return array<string, array>
+	 */
+	public static function card_steps( $item, $reviews, $replies, $names = array() ) {
+		$item['item_key'] = isset( $item['item_key'] ) ? $item['item_key'] : '';
+		$states           = StepRules::states( $item, $reviews, $replies );
+		$out              = array();
+		foreach ( $states as $step => $state ) {
+			$latest = null;
+			foreach ( $reviews as $row ) {
+				if ( $step === $row['step'] || '' === $row['step'] ) {
+					$latest = $row;
+				}
+			}
+			$entry = array(
+				'state'    => $state,
+				'decision' => $latest ? $latest['decision'] : '',
+				'comment'  => $latest ? $latest['comment'] : '',
+				'legacy'   => $latest ? '' === $latest['step'] : false,
+				'reviewer' => $latest && isset( $names[ $latest['reviewer_id'] ] ) ? $names[ $latest['reviewer_id'] ] : '',
+				'at'       => $latest ? WorkService::iso( $latest['created_at'] ) : null,
+				'question' => '',
+				'replies'  => array(),
+				'since'    => $latest ? WorkService::iso( $latest['created_at'] ) : null,
+			);
+			if ( $latest && StepRules::STORED_CLARIFY === $latest['decision'] ) {
+				$entry['question'] = $latest['comment'];
+				foreach ( $replies as $reply ) {
+					if ( (int) $reply['review_id'] === (int) $latest['id'] && $step === $reply['step'] ) {
+						$entry['replies'][] = array(
+							'body' => $reply['body'],
+							'at'   => WorkService::iso( $reply['created_at'] ),
+						);
+						$entry['since'] = WorkService::iso( $reply['created_at'] );
+					}
+				}
+			}
+			$out[ $step ] = $entry;
 		}
 		return $out;
 	}

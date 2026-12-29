@@ -1026,6 +1026,39 @@ final class TutorAdapter {
 	}
 
 	/**
+	 * 0.9.0: Tutor's Question & Answer page of the dashboard (the teacher's "Discussions"), or ''.
+	 *
+	 * @return string
+	 */
+	public function discussions_url() {
+		return $this->dashboard_url( 'question-answer' );
+	}
+
+	/**
+	 * 0.9.0: a course's title, or '' when it is not a course.
+	 *
+	 * @param int $course_id Course id.
+	 * @return string
+	 */
+	public function course_title( $course_id ) {
+		if ( ! $this->is_course( $course_id ) ) {
+			return '';
+		}
+		return wp_strip_all_tags( (string) get_the_title( (int) $course_id ) );
+	}
+
+	/**
+	 * 0.9.0: adds a callback to the filter Tutor 4.2.5 runs on the instructor items of its
+	 * dashboard menu (instructor_menus(), merged into the learner list afterwards).
+	 *
+	 * @param callable $callback Receives and returns the item array.
+	 * @param int      $priority Priority.
+	 */
+	public function on_instructor_nav( $callback, $priority = 99 ) {
+		add_filter( 'tutor_dashboard/instructor_nav_items', $callback, (int) $priority );
+	}
+
+	/**
 	 * @param string $message Message.
 	 */
 	private function log( $message ) {

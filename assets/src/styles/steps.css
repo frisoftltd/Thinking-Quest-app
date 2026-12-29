@@ -1,0 +1,758 @@
+/*
+ * Tangnest Thinking Quest 0.9.0: step reviews.
+ *
+ * Loaded only while step reviews are on ("New Home dashboard" setting on, schema 14).
+ * - The teacher workspace shell (body.tq-ws-teacher): the navy menu of lesson-shell.css with the
+ *   teacher's group headings and footer, and the slim bar.
+ * - The teacher screens (.tq-work--teacher .tq-ts): Overview, the Activities / My projects queue,
+ *   and the step boxes on every review card.
+ * - The learner's step chips and reply box (.tq-lsteps).
+ * Everything is scoped; nothing here applies with the setting off.
+ */
+
+/* ---------------- Teacher shell ---------------- */
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-side::after {
+	display: none;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-logo {
+	gap: 10px;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-logo .tq-dash-brand {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-logo svg {
+	flex: none;
+	width: 34px;
+	height: 34px;
+}
+
+/* As in the pilot: "Teacher workspace" under the name, in normal case. */
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-logo .tq-dash-brand__sub {
+	margin-top: 2px;
+	font-size: 0.75rem;
+	font-weight: 500;
+	letter-spacing: 0;
+	text-transform: none;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-cap {
+	margin: 18px 12px 6px;
+	color: #9fb3d6;
+	font-size: 0.6875rem;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-cap:first-child {
+	margin-top: 0;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-foot {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin: auto -15px 0;
+	padding: 16px 22px 20px;
+	border-top: 1px solid rgba(231, 239, 255, 0.14);
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-disc {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 38px;
+	height: 38px;
+	border-radius: 50%;
+	background: #06d5d9;
+	color: #132241;
+	font-size: 0.875rem;
+	font-weight: 800;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-who {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	line-height: 1.25;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-who b {
+	overflow: hidden;
+	color: #ffffff;
+	font-size: 0.9375rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+body.tq-ws-shell.tq-ws-teacher .tq-ls .tq-ts-who small {
+	color: #9fb3d6;
+	font-size: 0.75rem;
+}
+
+body.tq-ws-teacher .tq-tb--teacher .tq-tb__title {
+	display: flex;
+	flex-direction: column;
+	line-height: 1.2;
+}
+
+body.tq-ws-teacher .tq-tb--teacher .tq-tb__kicker {
+	color: #132241;
+	font-size: 1rem;
+	font-weight: 800;
+}
+
+body.tq-ws-teacher .tq-tb--teacher .tq-tb__course {
+	color: #5b6f86;
+	font-size: 0.8125rem;
+	font-weight: 600;
+}
+
+body.tq-ws-teacher .tq-tb--teacher .tq-tb__switch {
+	display: inline-flex;
+}
+
+/* ---------------- Teacher screens ---------------- */
+.tq-work.tq-work--teacher .tq-ts-head {
+	margin-bottom: 18px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-back {
+	margin-bottom: 10px;
+}
+
+.tq-work.tq-work--teacher .tq-work__title.tq-ts-title {
+	margin: 4px 0 6px;
+	color: #132241;
+	font-size: 28px;
+	font-weight: 800;
+	line-height: 1.2;
+}
+
+/* Wide screens: "Needs my attention" with "Chapter progress" beside it, as in the pilot. */
+@media (min-width: 1100px) {
+	.tq-work.tq-work--teacher .tq-ts--overview .tq-ts-body {
+		display: grid;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		column-gap: 18px;
+	}
+
+	.tq-work.tq-work--teacher .tq-ts--overview .tq-ts-cards,
+	.tq-work.tq-work--teacher .tq-ts--overview .tq-ts-panel--tasks,
+	.tq-work.tq-work--teacher .tq-ts--overview .tq-ts-body > .tq-rev__muted {
+		grid-column: 1 / -1;
+	}
+
+	.tq-work.tq-work--teacher .tq-ts--overview .tq-ts-panel--progress .tq-ts-bars {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.tq-work.tq-work--teacher .tq-ts-cards {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 14px;
+	margin: 0 0 18px;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 18px 20px;
+	border: 1px solid #e0e9f0;
+	border-radius: 20px;
+	background: #ffffff;
+	box-shadow: 0 5px 22px rgba(30, 57, 85, 0.045);
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__label {
+	color: #4a5f74;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__value {
+	color: #132241;
+	font-size: 30px;
+	font-weight: 800;
+	line-height: 1.1;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__sub,
+.tq-work.tq-work--teacher .tq-ts-card__link {
+	color: #5b6f86;
+	font-size: 13px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__top {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 6px;
+}
+
+/* Line icon (currentColor) on a tinted disc. */
+.tq-work.tq-work--teacher .tq-ts-card__icon {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 12px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__icon--learners {
+	background: #ddf6f3;
+	color: #0b7a72;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__icon--acts {
+	background: #e3edfc;
+	color: #2559a8;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__icon--projects {
+	background: #eee6fb;
+	color: #6a3fb5;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__icon--exams {
+	background: #fdf1d8;
+	color: #94620a;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__nums {
+	display: flex;
+	align-items: baseline;
+	gap: 6px;
+	margin: 0;
+}
+
+.tq-work.tq-work--teacher .tq-ts-card__of {
+	color: #5b6f86;
+	font-size: 14px;
+	font-weight: 600;
+}
+
+/* Chapter progress ring: n / learners, "Eligible" under it. */
+.tq-work.tq-work--teacher .tq-ts-ring {
+	position: relative;
+	width: 128px;
+	height: 128px;
+	margin: 4px auto 18px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-ring__svg {
+	display: block;
+}
+
+.tq-work.tq-work--teacher .tq-ts-ring__track {
+	stroke: #e9f0f5;
+}
+
+.tq-work.tq-work--teacher .tq-ts-ring__fill {
+	stroke: #00c2cc;
+}
+
+.tq-work.tq-work--teacher .tq-ts-ring__text {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	text-align: center;
+}
+
+.tq-work.tq-work--teacher .tq-ts-ring__num {
+	color: #132241;
+	font-size: 22px;
+	font-weight: 800;
+	line-height: 1.1;
+}
+
+.tq-work.tq-work--teacher .tq-ts-ring__label {
+	margin-top: 2px;
+	color: #5b6f86;
+	font-size: 12px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-soon {
+	display: inline-block;
+	padding: 2px 8px;
+	border-radius: 99px;
+	background: #f1f5f8;
+	color: #4a5f74;
+	font-size: 11px;
+	font-weight: 800;
+	vertical-align: middle;
+}
+
+.tq-work.tq-work--teacher .tq-ts-panel {
+	margin-bottom: 18px;
+	padding: 20px 24px;
+	border: 1px solid #e0e9f0;
+	border-radius: 22px;
+	background: #ffffff;
+	box-shadow: 0 5px 22px rgba(30, 57, 85, 0.045);
+}
+
+.tq-work.tq-work--teacher .tq-ts-panel__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px;
+	margin-bottom: 12px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-h3 {
+	margin: 0 0 12px;
+	color: #132241;
+	font-size: 18px;
+	font-weight: 800;
+}
+
+.tq-work.tq-work--teacher .tq-ts-panel__head .tq-ts-h3 {
+	margin: 0;
+}
+
+.tq-work.tq-work--teacher .tq-ts-tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-bottom: 14px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-tab {
+	min-height: 40px;
+	padding: 8px 14px;
+	border: 1px solid #d5e3ec;
+	border-radius: 99px;
+	background: #ffffff;
+	color: #20364f;
+	font: inherit;
+	font-size: 14px;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--teacher .tq-ts-tab--on {
+	border-color: #132241;
+	background: #132241;
+	color: #ffffff;
+}
+
+.tq-work.tq-work--teacher .tq-ts-tab:focus-visible,
+.tq-work.tq-work--teacher .tq-ts-rowbtn:focus-visible,
+.tq-work.tq-work--teacher .tq-ts-task:focus-visible {
+	outline: 3px solid #00a9ac;
+	outline-offset: 2px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 14px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-table th {
+	padding: 8px 10px;
+	border-bottom: 1px solid #e0e9f0;
+	color: #4a5f74;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	text-align: left;
+	text-transform: uppercase;
+}
+
+.tq-work.tq-work--teacher .tq-ts-cell {
+	padding: 10px;
+	border-bottom: 1px solid #eef3f7;
+	color: #20364f;
+	vertical-align: middle;
+}
+
+.tq-work.tq-work--teacher .tq-ts-cell--when {
+	color: #5b6f86;
+	white-space: nowrap;
+}
+
+.tq-work.tq-work--teacher .tq-ts-rowbtn {
+	min-height: 40px;
+	padding: 6px 0;
+	border: 0;
+	background: none;
+	color: #0b6e86;
+	font: inherit;
+	font-weight: 800;
+	text-align: left;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}
+
+.tq-work.tq-work--teacher .tq-ts-empty {
+	margin: 0;
+	padding: 14px;
+	border-radius: 14px;
+	background: #f4fafc;
+	color: #4a5f74;
+}
+
+.tq-work.tq-work--teacher .tq-ts-meeting {
+	margin: 0 0 12px;
+	color: #5b6f86;
+	font-size: 13px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-bars {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 12px 24px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-work.tq-work--teacher .tq-ts-bar {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	gap: 6px 10px;
+}
+
+.tq-work.tq-work--teacher .tq-ts-bar__label {
+	color: #20364f;
+	font-size: 14px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work--teacher .tq-ts-bar__num {
+	color: #4a5f74;
+	font-size: 13px;
+	font-weight: 700;
+}
+
+.tq-work.tq-work--teacher .tq-ts-bar__track {
+	grid-column: 1 / -1;
+	display: block;
+	height: 10px;
+	overflow: hidden;
+	border-radius: 99px;
+	background: #eef3f7;
+}
+
+.tq-work.tq-work--teacher .tq-ts-bar__fill {
+	display: block;
+	height: 100%;
+	border-radius: 99px;
+	background: #00a9ac;
+}
+
+.tq-work.tq-work--teacher .tq-ts-tasks {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-work.tq-work--teacher .tq-ts-task {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-height: 44px;
+	padding: 14px 16px;
+	border: 1px solid #d5e3ec;
+	border-radius: 16px;
+	background: #f8fbfd;
+	color: #132241;
+	text-decoration: none;
+}
+
+.tq-work.tq-work--teacher .tq-ts-task:hover {
+	border-color: #00a9ac;
+}
+
+.tq-work.tq-work--teacher .tq-ts-task span {
+	color: #5b6f86;
+	font-size: 13px;
+}
+
+/* Step boxes on a review card. */
+.tq-work.tq-work--teacher .tq-steps {
+	margin-top: 16px;
+}
+
+.tq-work.tq-work--teacher .tq-step {
+	margin-top: 10px;
+	padding: 14px 16px;
+	border: 1px solid #e0e9f0;
+	border-left: 5px solid #c7d6e2;
+	border-radius: 14px;
+	background: #fbfdfe;
+}
+
+.tq-work.tq-work--teacher .tq-step--ready,
+.tq-work.tq-work--teacher .tq-step--replied { border-left-color: #f2b705; }
+.tq-work.tq-work--teacher .tq-step--clarify { border-left-color: #3a8fd8; }
+.tq-work.tq-work--teacher .tq-step--revise { border-left-color: #8a6bd1; }
+.tq-work.tq-work--teacher .tq-step--verified { border-left-color: #2a9d63; }
+
+.tq-work.tq-work--teacher .tq-step__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 10px;
+	margin-bottom: 8px;
+}
+
+.tq-work.tq-work--teacher .tq-step__name {
+	color: #132241;
+	font-size: 16px;
+}
+
+.tq-work.tq-work--teacher .tq-step__pill--ready,
+.tq-work.tq-work--teacher .tq-step__pill--replied { background: #fff0c8; color: #825e05; }
+.tq-work.tq-work--teacher .tq-step__pill--clarify { background: #e6f1fb; color: #1d5f99; }
+.tq-work.tq-work--teacher .tq-step__pill--revise { background: #f0eafa; color: #6145ab; }
+.tq-work.tq-work--teacher .tq-step__pill--verified { background: #e2f8e8; color: #14764e; }
+.tq-work.tq-work--teacher .tq-step__pill--in_progress,
+.tq-work.tq-work--teacher .tq-step__pill--not_started { background: #f1f5f8; color: #4a5f74; }
+
+.tq-work.tq-work--teacher .tq-ts-when {
+	color: #5b6f86;
+	font-size: 13px;
+}
+
+.tq-work.tq-work--teacher .tq-step__talk {
+	margin: 6px 0 10px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	background: #f1f6fa;
+}
+
+.tq-work.tq-work--teacher .tq-step__talk small {
+	color: #4a5f74;
+	font-weight: 700;
+}
+
+.tq-work.tq-work--teacher .tq-step__reply {
+	margin-top: 8px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: #ffffff;
+}
+
+.tq-work.tq-work--teacher .tq-step__text {
+	margin: 2px 0 0;
+	color: #20364f;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tq-work.tq-work--teacher .tq-step__history {
+	margin-top: 14px;
+}
+
+.tq-work.tq-work--teacher .tq-step__history > summary {
+	min-height: 44px;
+	padding: 10px 0;
+	color: #0b6e86;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+	.tq-work.tq-work--teacher .tq-ts-cards {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+/* Phones (390): cards stack; the queue table becomes a list (correction 9). */
+@media (max-width: 700px) {
+	.tq-work.tq-work--teacher .tq-ts-cards,
+	.tq-work.tq-work--teacher .tq-ts-bars {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.tq-work.tq-work--teacher .tq-ts-panel {
+		padding: 16px;
+	}
+
+	.tq-work.tq-work--teacher .tq-ts-table,
+	.tq-work.tq-work--teacher .tq-ts-table tbody,
+	.tq-work.tq-work--teacher .tq-ts-table tr,
+	.tq-work.tq-work--teacher .tq-ts-table td {
+		display: block;
+		width: 100%;
+	}
+
+	.tq-work.tq-work--teacher .tq-ts-table thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+
+	.tq-work.tq-work--teacher .tq-ts-row {
+		margin-bottom: 10px;
+		padding: 10px 12px;
+		border: 1px solid #e0e9f0;
+		border-radius: 14px;
+	}
+
+	.tq-work.tq-work--teacher .tq-ts-cell {
+		padding: 2px 0;
+		border: 0;
+	}
+
+	.tq-work.tq-work--teacher .tq-ts-tab {
+		flex: 1 1 auto;
+	}
+}
+
+/* ---------------- Learner: step chips and replies ---------------- */
+.tq-lsteps {
+	margin: 14px 0;
+	padding: 16px 18px;
+	border: 1px solid #d9e7f1;
+	border-radius: 18px;
+	background: #ffffff;
+	color: #20364f;
+}
+
+.tq-lsteps__title {
+	margin: 0 0 10px;
+	color: #132241;
+	font-size: 17px;
+	font-weight: 800;
+}
+
+.tq-lsteps__list {
+	display: grid;
+	gap: 10px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tq-lsteps__step {
+	padding: 10px 12px;
+	border-radius: 14px;
+	background: #f6fafc;
+}
+
+.tq-lsteps__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.tq-lsteps__name {
+	color: #132241;
+}
+
+.tq-lsteps__chip {
+	display: inline-block;
+	padding: 5px 12px;
+	border-radius: 99px;
+	background: #e9f7fb;
+	color: #186779;
+	font-size: 13px;
+	font-weight: 800;
+}
+
+.tq-lsteps__chip--ready,
+.tq-lsteps__chip--replied { background: #fff0c8; color: #6f5004; }
+.tq-lsteps__chip--clarify { background: #e6f1fb; color: #1d5f99; }
+.tq-lsteps__chip--revise { background: #f0eafa; color: #5a3fa3; }
+.tq-lsteps__chip--verified { background: #e2f8e8; color: #12704a; }
+
+.tq-lsteps__talk {
+	margin-top: 8px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: #ffffff;
+}
+
+.tq-lsteps__talk--me {
+	background: #eef8f8;
+}
+
+.tq-lsteps__talk small {
+	color: #4a5f74;
+	font-weight: 700;
+}
+
+.tq-lsteps__text {
+	margin: 2px 0 0;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tq-lsteps__form {
+	margin-top: 10px;
+}
+
+.tq-lsteps__label {
+	display: block;
+	margin-bottom: 4px;
+	color: #132241;
+	font-weight: 700;
+}
+
+.tq-lsteps__reply {
+	box-sizing: border-box;
+	width: 100%;
+}
+
+.tq-lsteps__actions {
+	margin-top: 8px;
+}
+
+.tq-lsteps__msg {
+	margin: 6px 0 0;
+	font-size: 14px;
+}
+
+.tq-lsteps__msg:empty {
+	display: none;
+}
+
+.tq-lsteps__msg--error {
+	color: #a12a1f;
+	font-weight: 700;
+}
+
+.tq-lsteps__msg--ok {
+	color: #12704a;
+	font-weight: 700;
+}
+
+.tq-lsteps__kept {
+	margin: 0 0 12px;
+	padding: 10px 12px;
+	border-radius: 12px;
+	background: #e2f8e8;
+	color: #12704a;
+	font-weight: 700;
+}

@@ -157,5 +157,10 @@ check('drive', 'drive', W.vaultAnchor('drive'));
 check('turn', 'turn', W.vaultAnchor('turn'));
 check('none', '', W.vaultAnchor(null));
 
+console.log('--- menuFor (0.9.0 teacher workspace)');
+[['t-activities', 't-activities'], ['t-written', 't-activities'], ['t-item-activity-3', 't-activities'], ['t-projects', 't-projects'], ['t-item-stage-2', 't-projects'], ['teacher', 'teacher'], ['learner-12', 'teacher']].forEach(function (c) {
+	check('menuFor(' + JSON.stringify(c[0]) + ')', c[1], W.menuFor(c[0]));
+});
+
 console.log('\n' + (checks - failures) + ' of ' + checks + ' checks passed.');
 process.exit(failures ? 1 : 0);
