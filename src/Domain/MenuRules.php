@@ -106,7 +106,11 @@ final class MenuRules {
 		if ( '' !== $notes ) {
 			$used[] = $notes; // 0.9.3: not listed; the page still opens by its address.
 		}
-		$main[] = self::soon( 'my-badges', self::label( $labels, 'badges' ), 'badge' );
+		if ( ! empty( $urls['badges'] ) ) {
+			$main[] = self::entry( 'my-badges', self::label( $labels, 'badges' ), (string) $urls['badges'], 'ours', 'badge' ); // 0.12.0
+		} else {
+			$main[] = self::soon( 'my-badges', self::label( $labels, 'badges' ), 'badge' );
+		}
 		if ( ! empty( $urls['messages'] ) ) {
 			// 0.11.0: our Messages page, with the unread count.
 			$entry          = self::entry( 'messages', self::label( $labels, 'messages' ), (string) $urls['messages'], 'ours', 'message' );
@@ -244,7 +248,7 @@ final class MenuRules {
 
 		$classroom = array(
 			$ours( 'overview', 'overview', $url( 'overview' ), 'overview' ),
-			$ours( 'learners', 'learners', '', 'learners' ),
+			$ours( 'learners', 'learners', $url( 'learners' ), 'learners' ), // 0.12.0: '' = soon
 		);
 		// 0.10.0: our Live classes screen under Classroom (live classes on, a chapter to teach).
 		$ours_live = ! $locked && '' !== $url( 'live' );
@@ -255,7 +259,7 @@ final class MenuRules {
 			$ours( 'activities', 'activities', $url( 'activities' ), 'activity' ),
 			$ours( 'projects', 'projects', $url( 'projects' ), 'project' ),
 			$ours( 'exams', 'exams', '', 'exam' ),
-			$ours( 'badges', 'badges', '', 'badge' ),
+			$ours( 'badges', 'badges', $url( 'badges' ), 'badge' ), // 0.12.0: '' = soon
 		);
 		$messages = $ours( 'messages', 'messages', $url( 'messages' ), 'message' );
 		if ( 'ours' === $messages['kind'] ) {

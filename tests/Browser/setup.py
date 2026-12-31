@@ -69,7 +69,7 @@ def main():
                 t = t.replace(k, v)
             io.open(dst, 'w', encoding='utf-8', errors='surrogateescape', newline='').write(t)
             n += 1
-    for d in ('harness', 'v0100/results', 'v0100/off', 'v0100/leak', 'v0110/results', 'v0110/off'):
+    for d in ('harness', 'v0100/results', 'v0100/off', 'v0100/leak', 'v0110/results', 'v0110/off', 'v0120/results', 'v0120/off'):
         os.makedirs(os.path.join(ww, d), exist_ok=True)
     print('copied', n, 'files to', ww)
 

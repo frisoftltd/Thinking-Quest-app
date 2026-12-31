@@ -20,6 +20,8 @@ use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
+use Tangnest\ThinkingQuest\Domain\BadgeRules;
+use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\CommsRules;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
@@ -91,6 +93,11 @@ final class ChapterShortcode {
 	const COMMS_HANDLE = 'tq-comms';
 	const COMMS_JS     = 'assets/src/learner/comms.js';
 	const COMMS_CSS    = 'assets/src/styles/comms.css';
+
+	/** 0.12.0: thinking badges and My learners (loaded only while they are on). */
+	const BADGES_HANDLE = 'tq-badges';
+	const BADGES_JS     = 'assets/src/learner/badges.js';
+	const BADGES_CSS    = 'assets/src/styles/badges.css';
 
 	const DASH_CSS    = 'assets/src/styles/dashboard.css';
 	const DASH_HANDLE = 'tq-dashboard';
@@ -311,6 +318,13 @@ final class ChapterShortcode {
 			wp_enqueue_style( self::COMMS_HANDLE, TQ_PLUGIN_URL . self::COMMS_CSS, array( self::WS_HANDLE ), TQ_VERSION );
 			wp_enqueue_script( self::COMMS_HANDLE, TQ_PLUGIN_URL . self::COMMS_JS, array(), TQ_VERSION, true );
 			$work_deps[] = self::COMMS_HANDLE;
+			NotificationBell::enqueue();
+		}
+		if ( BadgeState::active() ) {
+			// 0.12.0: only while badges are on (setting on, schema 17).
+			wp_enqueue_style( self::BADGES_HANDLE, TQ_PLUGIN_URL . self::BADGES_CSS, array( self::WS_HANDLE ), TQ_VERSION );
+			wp_enqueue_script( self::BADGES_HANDLE, TQ_PLUGIN_URL . self::BADGES_JS, array(), TQ_VERSION, true );
+			$work_deps[] = self::BADGES_HANDLE;
 			NotificationBell::enqueue();
 		}
 		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, $work_deps, TQ_VERSION, true );
@@ -942,7 +956,58 @@ final class ChapterShortcode {
 				$config['i18n']['comms'] = CommsStrings::all();
 			}
 		}
+		// 0.12.0: thinking badges and My learners (absent with the setting off or below schema 17).
+		if ( $ws && BadgeState::active() && ChapterRepository::is_mapped( $chapter ) ) {
+			$badges = $this->badges_config( $chapter, (bool) $preview );
+			if ( $badges ) {
+				$config['badges']         = $badges;
+				$config['i18n']['badges'] = BadgeStrings::learner();
+				if ( $badges['teacher'] ) {
+					// Teacher help texts ("Look for", evidence): only for those who may review.
+					$config['i18n']['badgesTeacher'] = BadgeStrings::teacher();
+				}
+			}
+		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
+	}
+
+	/**
+	 * 0.12.0: what the chapter page needs for My badges and the teacher screens, or null when the
+	 * user is neither an enrolled learner nor a teacher of the chapter (nor in preview).
+	 *
+	 * @param array $chapter Chapter (mapped).
+	 * @param bool  $preview Staff preview / Student demo (read-only sample with two badges).
+	 * @return array|null
+	 */
+	private function badges_config( $chapter, $preview ) {
+		$service = BadgeState::service();
+		$learner = ! $preview && $service->is_learner( $chapter );
+		// Staff always open the chapter page in preview mode (as for messages in 0.11.0): the teacher
+		// screens follow the review rule, not the work mode.
+		$teacher = $service->can_teach( $chapter );
+		if ( ! $learner && ! $teacher && ! $preview ) {
+			return null;
+		}
+		$unseen = array();
+		if ( $learner ) {
+			foreach ( $service->earned_in( (int) $chapter['id'] ) as $e ) {
+				if ( ! $e['seen'] ) {
+					$unseen[] = array(
+						'id'    => (int) $e['id'],
+						'badge' => (string) $e['badge'],
+					);
+				}
+			}
+		}
+		return array(
+			'chapter'  => (int) $chapter['id'],
+			'position' => (int) $chapter['position'],
+			'learner'  => $learner,
+			'teacher'  => $teacher,
+			'preview'  => $preview,
+			'keys'     => BadgeRules::KEYS,
+			'unseen'   => $unseen,
+		);
 	}
 
 	/**

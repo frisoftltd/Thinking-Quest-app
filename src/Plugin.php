@@ -13,6 +13,7 @@ use Tangnest\ThinkingQuest\Admin\LessonEditorButton;
 use Tangnest\ThinkingQuest\Admin\PrivateContentPage;
 use Tangnest\ThinkingQuest\Admin\SettingsPage;
 use Tangnest\ThinkingQuest\Data\AuditLog;
+use Tangnest\ThinkingQuest\Data\AwardRepository;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
@@ -26,6 +27,8 @@ use Tangnest\ThinkingQuest\Data\PlaceRepository;
 use Tangnest\ThinkingQuest\Data\PrivateContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
+use Tangnest\ThinkingQuest\Domain\BadgeService;
+use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\DiscussionService;
 use Tangnest\ThinkingQuest\Domain\LiveService;
@@ -47,6 +50,7 @@ use Tangnest\ThinkingQuest\Integration\TeacherNav;
 use Tangnest\ThinkingQuest\Integration\TutorDashboard;
 use Tangnest\ThinkingQuest\Rest\FileController;
 use Tangnest\ThinkingQuest\Rest\HomeController;
+use Tangnest\ThinkingQuest\Rest\BadgeController;
 use Tangnest\ThinkingQuest\Rest\CommsController;
 use Tangnest\ThinkingQuest\Rest\LiveController;
 use Tangnest\ThinkingQuest\Rest\PositionController;
@@ -110,6 +114,10 @@ final class Plugin {
 		$msgs    = new MessageService( $adapter, $chapters, $items, new ThreadRepository(), $notes, $access );
 		$discuss = new DiscussionService( $adapter, new PostRepository(), $msgs, $notes, $access );
 		CommsState::init( $msgs, $discuss );
+		// 0.12.0: thinking badges and My learners (setting on + schema 17; see BadgeService::active()).
+		$reviews = new ReviewRepository();
+		$badges  = new BadgeService( $adapter, $chapters, $content, $items, $reviews, new AwardRepository(), $notes, $access );
+		BadgeState::init( $badges );
 
 		$staff     = new StaffLanding( $adapter, new TeacherNav( $adapter, $chapters, $access ) ); // 0.9.1
 		$dashboard = new TutorDashboard( $adapter, $home, $staff ); // 0.8.0; staff shell 0.9.1
@@ -123,7 +131,7 @@ final class Plugin {
 		( new RestController( $adapter, $chapters, $progress, $access, $mapping ) )->register();
 		( new WorkController( $chapters, $content, $items, $access, $work ) )->register();
 		( new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit, $work ) )->register();
-		( new ReviewController( $adapter, $chapters, $content, $items, new ReviewRepository(), $access, $audit ) )->register(); // 0.5.0
+		( new ReviewController( $adapter, $chapters, $content, $items, $reviews, $access, $audit ) )->register(); // 0.5.0
 		( new PositionController( $chapters, $progress, $access, $work, $places ) )->register(); // 0.7.0, places 0.8.0
 		$dashboard->register(); // 0.8.0
 		$staff->register(); // 0.9.1: staff land on the Class overview (the 0.9.0 menu item is gone).
@@ -131,6 +139,7 @@ final class Plugin {
 		$live->register(); // 0.10.0: reminder cron + course builder filter.
 		( new LiveController( $live, $notes, $audit ) )->register(); // 0.10.0
 		( new CommsController( $msgs, $discuss, $audit ) )->register(); // 0.11.0
+		( new BadgeController( $badges, $audit ) )->register(); // 0.12.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();

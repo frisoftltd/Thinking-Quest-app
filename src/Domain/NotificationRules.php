@@ -27,9 +27,13 @@ final class NotificationRules {
 	const POST_APPROVED = 'post_approved';
 	const POST_REPLY    = 'post_reply';
 
+	/** 0.12.0: a thinking badge was awarded (to the learner). */
+	const BADGE = 'badge_awarded';
+
 	const REF_SESSION = 'session';
 	const REF_THREAD  = 'thread';
 	const REF_POST    = 'post';
+	const REF_AWARD   = 'award';
 
 	const PAGE = 20;
 
@@ -41,7 +45,7 @@ final class NotificationRules {
 	 * @return string[]
 	 */
 	public static function types() {
-		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY, self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY );
+		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY, self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY, self::BADGE );
 	}
 
 	/**

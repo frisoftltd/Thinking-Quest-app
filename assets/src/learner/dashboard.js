@@ -150,6 +150,7 @@
 					return;
 				}
 				panel.innerHTML = r.json.html;
+				celebrate(panel);
 				if (focusChapter) {
 					var pick = panel.querySelector('[data-tq-dash-chapter]');
 					if (pick) {
@@ -168,6 +169,33 @@
 				load(courseSel.value, 0, false);
 			});
 		}
+		// 0.12.0: "Great!" on the badge celebration marks the new badges seen and closes the card.
+		root.addEventListener('click', function (event) {
+			var btn = event.target && event.target.closest ? event.target.closest('[data-tq-badge-dismiss]') : null;
+			var card = btn ? btn.closest('[data-tq-badge-cele]') : null;
+			if (!card) {
+				return;
+			}
+			var ids = String(card.getAttribute('data-tq-badge-cele') || '').split(',').map(Number).filter(function (n) {
+				return n > 0;
+			});
+			var hero = root.querySelector('.tq-dash-hero__badges a, [data-tq-dash-hero]');
+			if (card.parentNode) {
+				card.parentNode.removeChild(card);
+			}
+			if (hero) {
+				hero.focus();
+			}
+			if (ids.length && cfg.restUrl && window.fetch) {
+				fetch(cfg.restUrl + 'me/badges/seen', {
+					method: 'POST',
+					credentials: 'same-origin',
+					headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-WP-Nonce': cfg.nonce || '' },
+					body: JSON.stringify({ ids: ids })
+				}).catch(function () {});
+			}
+		});
+		celebrate(root);
 		root.addEventListener('change', function (event) {
 			var target = event.target;
 			if (target && target.hasAttribute && target.hasAttribute('data-tq-dash-chapter')) {
@@ -184,6 +212,19 @@
 			var chapter = form.querySelector('[data-tq-dash-chapter]');
 			load(courseSel ? courseSel.value : 0, chapter ? chapter.value : 0, !!chapter);
 		});
+	}
+
+	/** 0.12.0: a short pop of the new badge (none under prefers-reduced-motion). */
+	function celebrate(scope) {
+		var card = scope && scope.querySelector ? scope.querySelector('[data-tq-badge-cele]') : null;
+		if (!card || !card.animate || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+			return;
+		}
+		card.animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 500, easing: 'ease-out' });
+		var gem = card.querySelector('.tq-dash-cele__gem');
+		if (gem) {
+			gem.animate([{ transform: 'scale(0.3) rotate(-30deg)' }, { transform: 'scale(1.15) rotate(8deg)', offset: 0.6 }, { transform: 'none' }], { duration: 900, delay: 150, easing: 'ease-out', fill: 'backwards' });
+		}
 	}
 
 	/** 0.9.3: Tutor's view switch before following "Back to teacher view". */

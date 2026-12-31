@@ -12,6 +12,7 @@ namespace Tangnest\ThinkingQuest\Frontend\Home;
 
 use Tangnest\ThinkingQuest\Access\Capabilities;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
@@ -110,6 +111,55 @@ final class HomeService {
 				'url'   => $url,
 			);
 		}
+		return $p;
+	}
+
+	/**
+	 * 0.12.0: the learner's earned badges in the panel's chapter, for the small diamonds after the
+	 * progress bar and the celebration of a new award. Staff preview and the Student demo show two
+	 * sample diamonds and no celebration. Earned badges only; no criteria.
+	 *
+	 * @param array $p       Panel.
+	 * @param bool  $preview Staff preview or Student demo.
+	 * @return array
+	 */
+	private function with_badges( $p, $preview ) {
+		if ( ! BadgeState::active() || ! isset( $p['state'], $p['kind'] ) || 'ok' !== $p['state'] || 'quest' !== $p['kind'] || empty( $p['chapter'] ) ) {
+			return $p;
+		}
+		$chapter = $this->chapters->find( (int) $p['chapter'] );
+		if ( ! $chapter || ! ChapterRepository::is_mapped( $chapter ) ) {
+			return $p;
+		}
+		$lesson = (string) $this->adapter->lesson_url( (int) $chapter['tutor_lesson_id'] );
+		$url    = '' !== $lesson ? $lesson . '#tq-badges' : '';
+		if ( $preview ) {
+			$earned = array(
+				array( 'id' => 0, 'badge' => 'planner', 'awarded_at' => '', 'seen' => true ),
+				array( 'id' => 0, 'badge' => 'detective', 'awarded_at' => '', 'seen' => true ),
+			);
+		} else {
+			try {
+				$earned = BadgeState::service()->earned_in( (int) $chapter['id'] );
+			} catch ( \Throwable $e ) {
+				$earned = array();
+			}
+		}
+		if ( ! $earned ) {
+			return $p;
+		}
+		$new = array();
+		foreach ( $earned as $e ) {
+			if ( ! $preview && ! $e['seen'] ) {
+				$new[] = $e;
+			}
+		}
+		$p['badges'] = array(
+			'url'     => $url,
+			'earned'  => $earned,
+			'new'     => $new,
+			'preview' => (bool) $preview,
+		);
 		return $p;
 	}
 
@@ -238,7 +288,7 @@ final class HomeService {
 		try {
 			foreach ( $this->providers as $provider ) {
 				if ( $provider->supports( (int) $course_id ) ) {
-					return $this->with_comms( $this->with_live( $provider->panel( $course, $this->cache['user'], (int) $chapter_id ), (int) $course_id, false ) );
+					return $this->with_badges( $this->with_comms( $this->with_live( $provider->panel( $course, $this->cache['user'], (int) $chapter_id ), (int) $course_id, false ) ), false );
 				}
 			}
 		} catch ( \Throwable $e ) {
@@ -269,7 +319,7 @@ final class HomeService {
 		try {
 			foreach ( $this->providers as $provider ) {
 				if ( $provider->supports( (int) $course_id ) ) {
-					return $this->with_live( $provider->panel( $course, 0, (int) $chapter_id ), (int) $course_id, true );
+					return $this->with_badges( $this->with_live( $provider->panel( $course, 0, (int) $chapter_id ), (int) $course_id, true ), true );
 				}
 			}
 		} catch ( \Throwable $e ) {
@@ -330,6 +380,19 @@ final class HomeService {
 		}
 		$base = $this->default_lesson_url();
 		return '' !== $base ? $base . $hash : '';
+	}
+
+	/**
+	 * 0.12.0: the learner's My badges page on the default chapter ('' = off or none).
+	 *
+	 * @return string
+	 */
+	public function badges_url() {
+		if ( ! BadgeState::active() ) {
+			return '';
+		}
+		$base = $this->default_lesson_url();
+		return '' !== $base ? $base . '#tq-badges' : '';
 	}
 
 	/**

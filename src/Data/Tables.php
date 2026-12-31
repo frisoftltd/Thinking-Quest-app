@@ -139,6 +139,12 @@ final class Tables {
 		return $wpdb->prefix . 'tq_post_replies';
 	}
 
+	/** @return string Thinking badges awarded by teachers (0.12.0, schema 17). */
+	public static function awards() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_awards';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

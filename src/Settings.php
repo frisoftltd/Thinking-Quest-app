@@ -95,7 +95,7 @@ final class Settings {
 	}
 
 	/** Notification types that may get an e-mail copy (0.10.0; 0.11.0 adds messages and discussions). */
-	const EMAIL_TYPES = array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today', 'message_new', 'post_waiting', 'post_approved', 'post_reply' );
+	const EMAIL_TYPES = array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today', 'message_new', 'post_waiting', 'post_approved', 'post_reply', 'badge_awarded' );
 
 	/**
 	 * 0.10.0: notification types that are also sent to the learner by e-mail (none by default).

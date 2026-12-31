@@ -75,6 +75,10 @@
 		if (key === 'discussions' || key === 't-discussions') {
 			return key;
 		}
+		// 0.12.0: My badges, Thinking badges, My learners.
+		if (key === 'badges' || key === 't-badges' || key === 't-learners') {
+			return key;
+		}
 		return key === 'vault' ? 'vault' : 'home';
 	}
 

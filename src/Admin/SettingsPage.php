@@ -351,6 +351,13 @@ final class SettingsPage {
 						<?php endforeach; ?>
 					</fieldset>
 				<?php endif; ?>
+				<?php if ( Migrator::badges_ready() ) : ?>
+					<fieldset class="tq-notify-email">
+						<legend><strong><?php esc_html_e( 'Thinking badges: e-mail copies', 'tangnest-thinking-quest' ); ?></strong></legend>
+						<p class="description"><?php esc_html_e( 'These notifications always appear under the bell. Tick to also send them by e-mail (off by default).', 'tangnest-thinking-quest' ); ?></p>
+						<label style="display:block;margin:4px 0"><input type="checkbox" name="notify_email[]" value="badge_awarded" <?php checked( in_array( 'badge_awarded', $mailed, true ) ); ?>> <?php esc_html_e( 'A teacher awarded a thinking badge (to the learner)', 'tangnest-thinking-quest' ); ?></label>
+					</fieldset>
+				<?php endif; ?>
 			<?php endif; ?>
 			<?php submit_button( __( 'Save Home settings', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
 		</form>

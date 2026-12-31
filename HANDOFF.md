@@ -2,10 +2,14 @@
 
 ## Version
 
-- Released: 0.11.0 (private messages and class discussions: "Ask your teacher" on every activity step
+- Released: 0.12.0 (thinking badges and My learners: five badges per chapter that a teacher awards on
+  verified project work with an explanation, a learner My badges screen with history, diamonds on Home and a
+  celebration card; a teacher grid of learners x badges with an award panel, revoke with a reason, "Award a
+  badge" on the learner view; a My learners roster with progress, waiting steps, messages and badges).
+- Previous: 0.11.0 (private messages and class discussions: "Ask your teacher" on every activity step
   and project stage, a learner Messages screen, a teacher Messages inbox with the learner's work beside the
-  chat, a Message button on step reviews; class Discussions with teacher approval; bell items and menu counts).
-- Previous: 0.10.0 (live classes and notifications: teachers plan classes with a pasted Google Meet
+  chat, a Message button on step reviews; class Discussions with teacher approval; bell items and menu counts),
+  0.10.0 (live classes and notifications: teachers plan classes with a pasted Google Meet
   link, learners get a bell, a Live classes screen and a Next class card on Home; Join opens 10 minutes
   before the start; mirrored to Tutor Pro's Calendar when the Google Meet add-on is on),
   0.9.3 (owner comments: "Student demo" button for staff, notice page for an instructor
@@ -41,7 +45,9 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 16 with 0.11.0 (migration 16: tables `tq_threads`, `tq_messages`, `tq_thread_reads`, `tq_posts`,
+- Database schema: 17 with 0.12.0 (migration 17: table `tq_awards`, dbDelta only, no existing row touched, no
+  notification sent; runs on the first page load after Update Now; used only while "New Home dashboard" is on);
+  16 with 0.11.0 (migration 16: tables `tq_threads`, `tq_messages`, `tq_thread_reads`, `tq_posts`,
   `tq_post_replies`, dbDelta only, no existing row touched, no notification sent; runs on the first page load after
   Update Now; used only while "New Home dashboard" is on);
   15 with 0.10.0 (migration 15: tables `tq_sessions` and `tq_notifications`, dbDelta only, no
@@ -72,13 +78,15 @@
   on the lesson page released (0.8.3), staff preview as the learner view released (0.8.4), setting off by default, not tested on staging.
 - Phase 7: teacher workspace and step reviews — released (0.9.0); staff dashboard (landing, grouped
   menu on Tutor's instructor pages) released (0.9.1), completed with the escape hatch (0.9.2), owner
-  comments (Student demo, notice page, course cards, widths) released (0.9.3); class roster (My learners) not built yet; used
+  comments (Student demo, notice page, course cards, widths) released (0.9.3); class roster (My learners) built in 0.12.0; used
   only with the setting on; not tested on staging.
 - Phase 8: live classes and in-app notifications — released (0.10.0); used only with the setting on;
   not tested on staging.
 - Phase 9: private messages and class discussions — released (0.11.0); used only with the setting on;
   not tested on staging.
-- Not started (do not build yet): other file uploads, exam, badges.
+- Phase 10: thinking badges and My learners (class roster) — released (0.12.0); used only with the setting
+  on; not tested on staging.
+- Not started (do not build yet): other file uploads, exam.
 
 ## Decisions
 
@@ -1069,6 +1077,62 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Thinking badges and My learners (0.12.0)
+
+Brief (local, not in the repo): `briefs/0.12.0-badges-my-learners.txt`. Built in one step; where a choice was
+open, the simplest option that keeps the rules was taken:
+
+- On only when "New Home dashboard" is on AND schema 17 (`BadgeService::active()`, `BadgeState`); setting off =
+  exactly 0.11.0 (REST 404; schema below 17: 503; guest 401). Progress, gates and locks are not touched: a
+  badge never opens or closes a step, project or exam.
+- Five badges per chapter (`BadgeRules::KEYS`): Strategic Planner, Algorithm Architect, Evidence Detective,
+  Problem Solver, Reflective Thinker. Simple SVG diamonds (`BadgeArt`, one colour each); 48 px in lists (grid,
+  award panel, badge picker, Home hero), 96 px on My badges, 72 px on the celebration card; every diamond that
+  stands alone has an accessible name ("Strategic Planner badge, earned 2 January 2027", "... not yet");
+  decorative copies (grid column heads, history row) are hidden from screen readers.
+- Table `tq_awards` (migration 17): learner, course, chapter, badge, independence, evidence (type, item id,
+  stage key), explanation (<= 500), awarded_by/at, `request_id` (UNIQUE), `seen_at`, revoked_at/by/reason.
+  One ACTIVE award per learner, chapter and badge, enforced in code (`AwardRepository::award()` under a MySQL
+  named lock per learner/chapter/badge; a revoked award does not count). The same request id returns the first
+  award once; an id reused by another teacher, learner or chapter is refused.
+- Evidence: a VERIFIED project stage of that learner from the badge's list (planner stage 1/2/3, architect
+  3/4/6, detective 5, solver 5/6, reflective 7); the award panel lists only those, and shows the stage
+  read-only on the right (the review-by-task card). Independence: Independent / After guiding questions;
+  "Direct assistance: needs more evidence" is a note, not an option. Explanation 20..500 characters, plain
+  text, checked in the browser and on the server (over 500 refused with 400).
+- Who: award, grid and My learners follow the review rule (course instructor, administrator with private
+  access; an administrator's opening is logged); a learner or another course's instructor gets 403. Revoke
+  needs a reason (<= 300) and is allowed to the awarding teacher or an administrator with private access
+  (others 403; someone who cannot review the learner 404; already revoked 409).
+- Teacher-only texts ("Look for", evidence list) live in `BadgeStrings::teacher()` and reach the page only
+  for users who may review the chapter; learner payloads (`GET /me/badges`) carry id, badge, chapter,
+  position, date, explanation and seen only.
+- Teacher screens: ASSESSMENT > Thinking badges (#tq-t-badges): grid learners x badges (sticky learner
+  column, the table scrolls in its own box on phones); an empty slot opens the award panel, an earned slot
+  the details (who, when, independence, evidence, explanation) with Revoke when allowed. "Award a badge" on
+  the learner view (#tq-learner-N) opens a badge picker. CLASSROOM > My learners (#tq-t-learners) replaces the
+  dead "View class roster" link; the Class overview "Learners" card links there. Columns: name with initial,
+  N of 16 steps verified, activities /3, stages /7, waiting steps (ready + replied), unread messages (only
+  when messages are on), badges /5, last activity (latest saved place or submission). Search by name, sort by
+  name (default) or waiting; a row opens the learner view. No marks, no e-mails.
+- Learner: My badges (#tq-badges, menu item no longer "Soon"): the chapter's 5 slots ("You earned" + date +
+  "Your teacher wrote", or "Not yet"), then "My history" for chapters 1..6 of the programme by position
+  ("N of 5 earned" or "Not started"; started = any saved item in that chapter). Home hero: earned diamonds of
+  the current chapter after the progress bar, linking to My badges. Celebration card ("You earned the X
+  badge!", Great!, See my badges) for unseen awards, on Home (server-rendered) and on any chapter screen;
+  the button marks them seen (`POST /me/badges/seen`); animation only without prefers-reduced-motion. No
+  points, ranking or leaderboard anywhere.
+- Notifications: `badge_awarded` to the learner on a new award only (title "You earned the X badge!", body the
+  chapter title, link to My badges), not coalesced; e-mail copy checkbox off by default; revoke sends nothing;
+  the migration sends nothing. Audit `badge_awarded` / `badge_revoked`, ids only.
+- Staff preview and Student demo: My badges shows a read-only sample with 2 earned badges and sends no
+  request; the preview Home shows 2 sample diamonds and no celebration.
+- REST (namespace v1): GET `/chapters/{id}/badges`, GET `/chapters/{id}/learners`, POST
+  `/learners/{id}/awards` (request_id idempotent; 201 new, 200 existing), POST `/awards/{id}/revoke`, GET
+  `/me/badges`, POST `/me/badges/seen`.
+- Learners in the grid and My learners: enrolled users of the course without its instructors, administrators
+  and the current user (the 0.10.0 live-class rule).
+
 ### Messages and class discussions (0.11.0)
 
 Brief (local, not in the repo): `briefs/0.11.0-messages-discussions.txt`. Built in one step; the simplest
@@ -1216,6 +1280,22 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.12.0, outside the repo unless named: `php -l` on all 127 plugin PHP files, `node --check` on all 15 asset JS
+  files; unit tests 36 suites 2610 checks (PHP 26 suites 2077, new `BadgeRulesTest` 65; JS 10 suites 533, new
+  `badges.test.js` 30). DB flow (`tests/Browser/t080/flow0120.php`, throwaway MariaDB) 1235 of 1235 incl.
+  migration 17 run twice with no notification, awards, idempotent request id, revoke, seen, My learners, and
+  the security checks: learner A cannot read B's badges (403), a learner cannot award (403), another course's
+  instructor cannot award (403), a duplicate award returns the first one with one notification, an explanation
+  over 500 characters is refused, no teacher text in the learner payload; progress, items and reviews
+  unchanged. Rollback: 0.11.0 code (source and the extracted 0.11.0 release zip) on that schema-17 database 18
+  of 18 each (no fatal, no error logged, bell lists the badge item, awards untouched); forward again with
+  0.12.0 code 8 of 8. Setting off compared with 0.11.0: 20 of 20 pages identical. Headless Edge: 0.12.0 page
+  jobs 24 jobs 418 of 418 (learner My badges and the bell badge item, celebration, preview sample, teacher grid
+  with award panel and revoke, My learners, "Award a badge" on the learner view, Class overview link, Home
+  diamonds and celebration; 1440/1024/390); real-keyboard check 102 of 102 (bell, celebration with and without
+  reduced motion, grid and award dialog by keyboard with focus trap and Esc, My learners, Home; focus rings,
+  contrast, no console errors). Leak check: 0 new overlaps (chapter JSON and pilot); the zip has no HTML, JSON
+  or tests.
 - 0.11.0, outside the repo unless named: `php -l` on all 119 plugin PHP files, `node --check` on all 14 asset JS
   files; unit tests 34 suites 2507 checks (PHP 25 suites 2004, new `CommsRulesTest` 68; JS 9 suites 503, new
   `comms.test.js` 29). DB flow (`tests/Browser/t080/flow0110.php`, throwaway MariaDB) 1141 of 1141, both
@@ -1623,6 +1703,31 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Thinking badges and My learners (0.12.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 +
+Pro 4.2.5; made-up accounts only; report PASSED / FAILED per line, with the 0.11.0 list if still open):
+1. Update Now; plugin 0.12.0; `tq_db_version` = 17; table `tq_awards` exists; no notification appeared from
+   the update.
+2. Setting "New Home dashboard" OFF: learner and teacher pages exactly as 0.11.0 (My badges "Soon", no
+   Thinking badges or My learners menu items).
+3. Setting ON, as the course instructor: ASSESSMENT > Thinking badges shows every enrolled test learner x 5
+   badges; CLASSROOM > My learners lists them with progress, waiting, messages, badges and last activity;
+   search and sort work; a row opens the learner view.
+4. Verify a test learner's project Stage 1, then in Thinking badges press the learner's Strategic Planner
+   slot: "Look for" shows; Stage 1 is listed and shown read-only on the right.
+5. Pick Independent, write a 19-character explanation: refused; write 20+ characters, Award: the slot shows
+   the diamond; press Award twice quickly on another badge: one award only.
+6. As the learner: the bell shows "You earned the Strategic Planner badge!"; Home shows the diamond after
+   the progress bar and the celebration card; Great! removes it and it does not come back after a reload.
+7. Learner My badges: 1 of 5, "Your teacher wrote" with the explanation, "Not yet" for the others, My
+   history chapters 1-6; no "Look for" text anywhere in the learner's page source.
+8. Instructor: open the earned slot, Revoke without a reason: refused; with a reason: the slot is empty; the
+   learner gets no new notification; a second instructor (not the awarder, not an admin) sees no Revoke.
+9. Security: a second learner, a guest and an instructor of another course cannot open the grid or award
+   (403/401); the learner view "Award a badge" button opens the picker; Class overview "Learners" card opens
+   My learners.
+10. Student demo and staff preview: My badges shows the read-only sample with 2 badges and nothing is sent;
+    with the operating system's "reduce motion" on, the celebration card does not move.
+
 Messages and discussions (0.11.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
 made-up accounts only; report PASSED / FAILED per line, with the 0.10.0 list if still open):
 1. Update Now; plugin 0.11.0; `tq_db_version` = 16; the five `tq_threads` ... `tq_post_replies` tables exist;
@@ -2004,6 +2109,16 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Thinking badges and My learners (0.12.0):
+
+- Evidence is limited to verified project stages (as in the brief's Evidence column); activity steps cannot
+  be picked as evidence.
+- My history counts badges per chapter position of the same programme; chapters 2-6 are placeholders, so they
+  show "Not started" until they get content.
+- "Last activity" is the latest saved place or submission in the open chapter; reading a page is not counted.
+- After a rollback to 0.11.0, badge bell items stay and open the chapter page without My badges; awards stay
+  in `tq_awards` untouched.
+
 Messages and discussions (0.11.0):
 
 - New messages arrive by polling (every 30 s while a conversation is open, the menu counts on page load);
@@ -2309,6 +2424,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.12.0 release: on staging, take a database backup, update, check `tq_db_version` = 17
+(migration 17), run the 0.12.0 NOT RUN list (made-up accounts only), then the 0.11.0 list if still open.
 
 After the 0.11.0 release: on staging, take a database backup, update, check `tq_db_version` = 16
 (migration 16), run the 0.11.0 NOT RUN list (made-up accounts only), then the 0.10.0 list if still open.

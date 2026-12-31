@@ -13,6 +13,8 @@ namespace Tangnest\ThinkingQuest\Frontend\Home;
 
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
+use Tangnest\ThinkingQuest\Frontend\BadgeArt;
+use Tangnest\ThinkingQuest\Frontend\BadgeStrings;
 use Tangnest\ThinkingQuest\Frontend\LearnerMenu;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -259,6 +261,7 @@ final class HomeView {
 						</p>
 					<?php endif; ?>
 				</div>
+				<?php $this->badge_row( $p ); // 0.12.0: earned diamonds only. ?>
 				<?php if ( ! empty( $p['messages']['count'] ) ) : ?>
 					<p class="tq-dash-hero__msgs"><a href="<?php echo esc_url( $p['messages']['url'] ); ?>" data-tq-hero-msgs><?php echo self::icon( 'mail', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span>
 					<?php
@@ -279,6 +282,75 @@ final class HomeView {
 				<source media="(min-width: 801px)" srcset="<?php echo esc_url( TQ_PLUGIN_URL . self::IMG ); ?>" width="1650" height="550">
 				<img src="<?php echo esc_url( TQ_PLUGIN_URL . self::IMG_SMALL ); ?>" width="800" height="267" alt="" fetchpriority="high">
 			</picture>
+		</section>
+		<?php
+		$this->celebration( $p ); // 0.12.0
+	}
+
+	/**
+	 * 0.12.0: the earned badges of the chapter as small diamonds, each a link to My badges.
+	 *
+	 * @param array $p Panel.
+	 */
+	private function badge_row( $p ) {
+		if ( empty( $p['badges']['earned'] ) ) {
+			return;
+		}
+		$names = BadgeStrings::names();
+		$url   = (string) $p['badges']['url'];
+		echo '<ul class="tq-dash-hero__badges" aria-label="' . esc_attr__( 'My badges in this chapter', 'tangnest-thinking-quest' ) . '">';
+		foreach ( $p['badges']['earned'] as $e ) {
+			$name  = isset( $names[ $e['badge'] ] ) ? $names[ $e['badge'] ] : '';
+			$label = '' !== (string) $e['awarded_at']
+				/* translators: 1: badge name, 2: date. */
+				? sprintf( __( '%1$s badge, earned %2$s', 'tangnest-thinking-quest' ), $name, wp_date( 'j F Y', (int) strtotime( (string) $e['awarded_at'] ) ) )
+				/* translators: %s: badge name. */
+				: sprintf( __( '%s badge (sample)', 'tangnest-thinking-quest' ), $name );
+			echo '<li>';
+			if ( '' !== $url ) {
+				echo '<a class="tq-dash-hero__badge" href="' . esc_url( $url ) . '" aria-label="' . esc_attr( $label ) . '" title="' . esc_attr( $label ) . '">' . BadgeArt::svg( (string) $e['badge'], 48 ) . '</a>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped SVG.
+			} else {
+				echo '<span class="tq-dash-hero__badge">' . BadgeArt::svg( (string) $e['badge'], 48, $label ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped SVG.
+			}
+			echo '</li>';
+		}
+		echo '</ul>';
+	}
+
+	/**
+	 * 0.12.0: "You earned the ... badge!" for the first badge the learner has not seen yet. The
+	 * button marks every new badge seen (dashboard.js). No animation under reduced motion (CSS).
+	 *
+	 * @param array $p Panel.
+	 */
+	private function celebration( $p ) {
+		if ( empty( $p['badges']['new'] ) ) {
+			return;
+		}
+		$names = BadgeStrings::names();
+		$first = $p['badges']['new'][0];
+		$ids   = array();
+		foreach ( $p['badges']['new'] as $e ) {
+			$ids[] = (int) $e['id'];
+		}
+		$name = isset( $names[ $first['badge'] ] ) ? $names[ $first['badge'] ] : '';
+		?>
+		<section class="tq-dash-cele" data-tq-badge-cele="<?php echo esc_attr( implode( ',', $ids ) ); ?>" aria-labelledby="tq-dash-cele-title">
+			<span class="tq-dash-cele__gem"><?php echo BadgeArt::svg( (string) $first['badge'], 72 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped SVG. ?></span>
+			<div class="tq-dash-cele__text">
+				<h2 class="tq-dash-cele__title" id="tq-dash-cele-title" tabindex="-1">
+					<?php
+					/* translators: %s: badge name. */
+					echo esc_html( sprintf( __( 'You earned the %s badge!', 'tangnest-thinking-quest' ), $name ) );
+					?>
+				</h2>
+				<p class="tq-dash-cele__actions">
+					<button type="button" class="tq-dash-cele__btn" data-tq-badge-dismiss><?php esc_html_e( 'Great!', 'tangnest-thinking-quest' ); ?></button>
+					<?php if ( '' !== (string) $p['badges']['url'] ) : ?>
+						<a class="tq-dash-cele__link" href="<?php echo esc_url( $p['badges']['url'] ); ?>"><?php esc_html_e( 'See my badges', 'tangnest-thinking-quest' ); ?></a>
+					<?php endif; ?>
+				</p>
+			</div>
 		</section>
 		<?php
 	}

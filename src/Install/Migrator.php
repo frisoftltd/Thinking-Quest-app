@@ -27,6 +27,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration013Places;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration014StepReviews;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration015LiveClasses;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration016Messages;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration017Awards;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -68,6 +69,9 @@ final class Migrator {
 	/** Schema with private messages and class discussions (0.11.0). */
 	const COMMS_SCHEMA = 16;
 
+	/** Schema with thinking badges (0.12.0). */
+	const BADGES_SCHEMA = 17;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -91,6 +95,7 @@ final class Migrator {
 			14 => Migration014StepReviews::class,
 			15 => Migration015LiveClasses::class,
 			16 => Migration016Messages::class,
+			17 => Migration017Awards::class,
 		);
 	}
 
@@ -197,6 +202,15 @@ final class Migrator {
 	 */
 	public static function comms_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::COMMS_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has thinking badges (0.12.0).
+	 *
+	 * @return bool
+	 */
+	public static function badges_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::BADGES_SCHEMA;
 	}
 
 	/**

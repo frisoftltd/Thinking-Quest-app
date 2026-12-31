@@ -833,7 +833,8 @@
 		// 0.9.0: t-activities, t-projects, t-written and t-item-<key> are teacher workspace screens.
 		// 0.10.0: live (learner Live classes) and t-live (teacher), only while live classes are on.
 		// 0.11.0: messages, msg-N, discussions, t-messages, t-msg-N, t-discussions (while they are on).
-		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live|messages|msg-\d+|discussions|t-messages|t-msg-\d+|t-discussions)$/.exec(window.location.hash || '');
+		// 0.12.0: badges (learner My badges), t-badges and t-learners (while badges are on).
+		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live|messages|msg-\d+|discussions|t-messages|t-msg-\d+|t-discussions|badges|t-badges|t-learners)$/.exec(window.location.hash || '');
 		if (match && /^vault-/.test(match[1]) && !(this.wsDashOn && this.wsDashOn())) {
 			return null; // Only Home links to a tool; otherwise as 0.7.1.
 		}
@@ -845,6 +846,9 @@
 		}
 		if (match && !this.isCommsKey && /^(t-)?(messages|msg-\d+|discussions)$/.test(match[1])) {
 			return null;
+		}
+		if (match && /^(badges|t-badges|t-learners)$/.test(match[1]) && !(this.isBadgeKey && this.badgesOn(match[1]))) {
+			return null; // Badges off: as 0.11.0.
 		}
 		return match ? match[1] : null;
 	};
@@ -893,6 +897,10 @@
 		}
 		if (this.isCommsKey && this.isCommsKey(key)) {
 			this.open(key); // 0.11.0: hashKey() already checked commsOn().
+			return;
+		}
+		if (this.isBadgeKey && this.isBadgeKey(key)) {
+			this.open(key); // 0.12.0: hashKey() already checked badgesOn().
 			return;
 		}
 		var isProject = this.isProjectKey && this.isProjectKey(key);
@@ -1067,9 +1075,12 @@
 		this.refs = {};
 		this.watchSaveBar(null);
 		var inner;
-		var isComms = !!(this.isCommsKey && this.isCommsKey(key));
+		var isBadges = !!(this.isBadgeKey && this.isBadgeKey(key));
+		var isComms = !!(this.isCommsKey && this.isCommsKey(key)) || isBadges;
 		var isLive = !!(this.isLiveKey && this.isLiveKey(key)) || isComms;
-		if (isComms) {
+		if (isBadges) {
+			inner = this.renderBadges(key); // 0.12.0: needs no chapter content.
+		} else if (isComms) {
 			inner = this.renderComms(key); // 0.11.0: needs no chapter content.
 		} else if (isLive) {
 			inner = this.renderLive(key); // 0.10.0: needs no chapter content.
@@ -2477,6 +2488,18 @@
 
 	if (window.TQComms && typeof window.TQComms.install === 'function') {
 		window.TQComms.install(App, {
+			el: el,
+			fmt: fmt,
+			visible: visible,
+			localDate: localDate,
+			focusable: FOCUSABLE
+		});
+	}
+
+	/* ---------------- Thinking badges and My learners (0.12.0, learner/badges.js) ---------------- */
+
+	if (window.TQBadges && typeof window.TQBadges.install === 'function') {
+		window.TQBadges.install(App, {
 			el: el,
 			fmt: fmt,
 			visible: visible,
