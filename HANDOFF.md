@@ -1093,6 +1093,9 @@ the repo): `briefs/0.10.0-live-classes-step-a.txt`, `0.10.0-fast-track.txt`, `0.
   four meta keys, our `_tq_session_id`) only while Pro's Google Meet add-on is on
   (`TutorAdapter::meet_addon_enabled()`); edit updates it; cancel (or the add-on switched off) deletes it
   with `wp_delete_post( id, true )`. No Google event id, no attendees.
+  Checked by the owner's reviewer against Tutor Pro 4.2.5 source: the four meta keys, the JSON fields,
+  post_parent = course and post_status publish match EventsModel and Tutor_Calendar::get_calendar_materials.
+  0.11.0: the course builder filter touches only Pro's `google_meet_meetings` key.
 - REST (namespace v1): GET/POST `/courses/{id}/sessions`, PUT `/sessions/{id}`, POST
   `/sessions/{id}/cancel`, GET `/me/notifications`, POST `/me/notifications/read`; every route has a
   permission callback; guest 401; anything else not allowed or missing 404.
@@ -1909,8 +1912,6 @@ Phase 1 and earlier:
 
 Live classes (0.10.0):
 
-- Not verifiable without the Tutor Pro source: Pro's Google Meet meta keys and how Pro's Calendar lists
-  the mirrored post (keys as named in the brief; the Calendar picture is a mock).
 - After a rollback to 0.9.3, mirrored Google Meet posts stay in Tutor's Calendar until deleted there or
   cancelled after reinstalling 0.10.0.
 - On a lesson screen the slim bar exists twice (the screen carries a copy over the chapter, as since

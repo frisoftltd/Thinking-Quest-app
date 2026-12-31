@@ -28,6 +28,9 @@ final class MeetMirror {
 
 	const META_SESSION = '_tq_session_id';
 
+	/** Key Tutor Pro's Events::extend_course_details_response() adds the Meet posts under. */
+	const DETAILS_KEY = 'google_meet_meetings';
+
 	/** @var TutorAdapter */
 	private $adapter;
 
@@ -114,37 +117,34 @@ final class MeetMirror {
 	}
 
 	/**
-	 * Removes our mirror posts from any list in the course builder's details response.
+	 * Removes our mirror posts from the course builder's details response. Tutor Pro's
+	 * Events::extend_course_details_response() adds the course's Meet posts under one key,
+	 * 'google_meet_meetings'; only that list is filtered (the teacher's own Meet posts stay).
 	 *
 	 * @param mixed $data Response data.
 	 * @return mixed
 	 */
 	public function hide_in_course_details( $data ) {
-		if ( ! is_array( $data ) ) {
+		if ( ! is_array( $data ) || empty( $data[ self::DETAILS_KEY ] ) || ! is_array( $data[ self::DETAILS_KEY ] ) ) {
 			return $data;
 		}
-		foreach ( $data as $key => $value ) {
-			if ( ! is_array( $value ) || ! $value || array_keys( $value ) !== range( 0, count( $value ) - 1 ) ) {
+		$kept    = array();
+		$removed = false;
+		foreach ( $data[ self::DETAILS_KEY ] as $entry ) {
+			$id = 0;
+			if ( is_object( $entry ) && isset( $entry->ID ) ) {
+				$id = (int) $entry->ID;
+			} elseif ( is_array( $entry ) && isset( $entry['ID'] ) ) {
+				$id = (int) $entry['ID'];
+			}
+			if ( $id > 0 && get_post_meta( $id, self::META_SESSION, true ) ) {
+				$removed = true;
 				continue;
 			}
-			$kept    = array();
-			$removed = false;
-			foreach ( $value as $entry ) {
-				$id = 0;
-				if ( is_object( $entry ) && isset( $entry->ID ) ) {
-					$id = (int) $entry->ID;
-				} elseif ( is_array( $entry ) && isset( $entry['ID'] ) ) {
-					$id = (int) $entry['ID'];
-				}
-				if ( $id > 0 && TutorAdapter::MEET_POST_TYPE === get_post_type( $id ) && get_post_meta( $id, self::META_SESSION, true ) ) {
-					$removed = true;
-					continue;
-				}
-				$kept[] = $entry;
-			}
-			if ( $removed ) {
-				$data[ $key ] = $kept;
-			}
+			$kept[] = $entry;
+		}
+		if ( $removed ) {
+			$data[ self::DETAILS_KEY ] = $kept;
 		}
 		return $data;
 	}
