@@ -58,7 +58,8 @@ final class DashboardChrome {
 	/**
 	 * The slim top bar: page title, first name, initials disc.
 	 *
-	 * @param array $d 'title', 'name', 'initials', 'home' (bool).
+	 * @param array $d 'title', 'name', 'initials', 'home' (bool); 0.9.3: 'demo' (link HTML from
+	 *                 TeacherShell::demo_link()) and 'note' (bool: the Student demo note).
 	 * @return string
 	 */
 	public function header( array $d ) {
@@ -67,6 +68,9 @@ final class DashboardChrome {
 		$initials = isset( $d['initials'] ) ? (string) $d['initials'] : '';
 		$h        = '<div class="tq-topbar' . ( ! empty( $d['home'] ) ? ' tq-topbar--home' : '' ) . '"><div class="tq-topbar__inner">';
 		$h       .= '<p class="tq-topbar__title">' . esc_html( $title ) . '</p>';
+		if ( isset( $d['demo'] ) && '' !== (string) $d['demo'] ) {
+			$h .= (string) $d['demo']; // 0.9.3: TeacherShell::demo_link(), escaped there.
+		}
 		if ( '' !== $name || '' !== $initials ) {
 			$h .= '<div class="tq-topbar__user">';
 			if ( '' !== $name ) {
@@ -77,7 +81,13 @@ final class DashboardChrome {
 			}
 			$h .= '</div>';
 		}
-		return $h . '</div></div>';
+		$h .= '</div></div>';
+		if ( ! empty( $d['note'] ) ) {
+			// 0.9.3: the Student demo note, one line under the slim bar (as on the lesson preview).
+			// Tutor's pages save to the staff member's own account, so the note says so.
+			$h .= '<p class="tq-ls-note tq-topbar-note" role="note" data-tq-demo-note><b>' . esc_html__( 'Student demo:', 'tangnest-thinking-quest' ) . '</b> ' . esc_html__( 'this is what a learner sees. Tutor\'s own pages still use your account.', 'tangnest-thinking-quest' ) . '</p>';
+		}
+		return $h;
 	}
 
 	/**

@@ -175,7 +175,7 @@
 		var body = new window.URLSearchParams();
 		body.append('action', link.getAttribute('data-tq-action') || 'tutor_switch_profile');
 		body.append(field, link.getAttribute('data-tq-nonce') || '');
-		body.append('current_mode', 'instructor');
+		body.append('current_mode', link.getAttribute('data-tq-mode') === 'student' ? 'student' : 'instructor'); // 0.9.3
 		link.setAttribute('aria-busy', 'true');
 		var go = function () {
 			window.location.href = link.href;

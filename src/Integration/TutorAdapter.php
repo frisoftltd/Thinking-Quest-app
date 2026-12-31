@@ -1146,6 +1146,115 @@ final class TutorAdapter {
 		add_filter( 'login_redirect', $callback, 100, 3 );
 	}
 
+	/* ---------------- 0.9.3: every instructor, Courses page ---------------- */
+
+	/**
+	 * 0.9.3: Tutor's APPROVED instructor (status "approved"; pending applicants are not).
+	 *
+	 * @param int $user_id User id.
+	 * @return bool
+	 */
+	public function is_approved_instructor( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 || ! $this->is_available() || ! class_exists( '\TUTOR\User' ) || ! method_exists( '\TUTOR\User', 'is_instructor' ) ) {
+			return false;
+		}
+		try {
+			return (bool) \TUTOR\User::is_instructor( $user_id, true );
+		} catch ( \Throwable $e ) {
+			$this->log( 'is_instructor failed: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
+	 * 0.9.3: a site administrator (manage_options, or Tutor's administrator).
+	 *
+	 * @param int $user_id User id.
+	 * @return bool
+	 */
+	public function is_site_admin( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( $user_id <= 0 ) {
+			return false;
+		}
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			return true;
+		}
+		if ( ! $this->is_available() || ! class_exists( '\TUTOR\User' ) || ! method_exists( '\TUTOR\User', 'is_admin' ) ) {
+			return false;
+		}
+		try {
+			return (bool) \TUTOR\User::is_admin( $user_id );
+		} catch ( \Throwable $e ) {
+			$this->log( 'is_admin failed: ' . $e->getMessage() );
+			return false;
+		}
+	}
+
+	/**
+	 * 0.9.3: the course's own featured image address, or '' when it has none (Tutor's
+	 * placeholder picture is not used).
+	 *
+	 * @param int $course_id Course id.
+	 * @return string
+	 */
+	public function course_thumbnail_url( $course_id ) {
+		$course_id = (int) $course_id;
+		if ( $course_id <= 0 || ! has_post_thumbnail( $course_id ) ) {
+			return '';
+		}
+		$url = get_the_post_thumbnail_url( $course_id, 'large' );
+		return is_string( $url ) ? $url : '';
+	}
+
+	/**
+	 * 0.9.3: Tutor's next lesson for the current user (the address Tutor's own course card uses),
+	 * else the course page.
+	 *
+	 * @param int $course_id Course id.
+	 * @return string
+	 */
+	public function course_continue_url( $course_id ) {
+		$course_id = (int) $course_id;
+		if ( ! $this->is_course( $course_id ) ) {
+			return '';
+		}
+		try {
+			$url = tutor_utils()->get_course_first_lesson( $course_id );
+		} catch ( \Throwable $e ) {
+			$this->log( 'get_course_first_lesson failed: ' . $e->getMessage() );
+			$url = '';
+		}
+		if ( ! is_string( $url ) || '' === $url ) {
+			$url = get_permalink( $course_id );
+		}
+		return is_string( $url ) ? $url : '';
+	}
+
+	/**
+	 * 0.9.3: a query of published courses among the ids, in that order (the Student demo's
+	 * Courses list).
+	 *
+	 * @param int[] $ids Course ids.
+	 * @return \WP_Query|null
+	 */
+	public function courses_query( $ids ) {
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', (array) $ids ) ) ) );
+		if ( ! $ids || ! $this->is_available() || ! class_exists( '\WP_Query' ) ) {
+			return null;
+		}
+		return new \WP_Query(
+			array(
+				'post_type'      => tutor()->course_post_type,
+				'post__in'       => $ids,
+				'post_status'    => 'publish',
+				'posts_per_page' => count( $ids ),
+				'orderby'        => 'post__in',
+			)
+		);
+	}
+
 	/**
 	 * @param string $message Message.
 	 */

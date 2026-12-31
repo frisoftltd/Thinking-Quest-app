@@ -15,6 +15,10 @@
  * collapsible "Course tools" group with Tutor's instructor items, and Account. The phone bar
  * has its own markup (current entry marked on Tutor pages); "More" stays a plain button.
  *
+ * 0.9.3: the Learner / Teacher switch of the slim bar becomes one "Student demo" link (the 0.8.4
+ * preview). Entries of kind 'disabled' (an instructor without a chapter to review) are dimmed
+ * spans with aria-disabled="true", outside the Tab order.
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -45,6 +49,8 @@ final class TeacherShell {
 		'stats'     => 'M4 20h16 M7 17v-5 M12 17V7 M17 17v-8',
 		'chevron'   => 'M6 9l6 6 6-6',
 		'more'      => 'M5 12h.01 M12 12h.01 M19 12h.01',
+		'eye'       => 'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+		'back'      => 'M15 18l-6-6 6-6',
 	);
 
 	/**
@@ -84,6 +90,26 @@ final class TeacherShell {
 			'tutor_home' => __( 'Tutor statistics', 'tangnest-thinking-quest' ),
 			'logout'     => __( 'Log out', 'tangnest-thinking-quest' ),
 		);
+	}
+
+	/**
+	 * 0.9.3: the "Student demo" link of a slim bar (teacher side) or "Back to teacher view" (in
+	 * the demo). Optional data attributes carry Tutor's view switch (Tutor's learner view).
+	 *
+	 * @param string $url    Address.
+	 * @param bool   $back   "Back to teacher view" instead of "Student demo".
+	 * @param array  $switch Tutor's switch request (url, action, field, value) or empty.
+	 * @return string
+	 */
+	public static function demo_link( $url, $back = false, array $switch = array() ) {
+		$h = '<a class="tq-demo-btn' . ( $back ? ' tq-demo-btn--back' : '' ) . '" href="' . esc_url( (string) $url ) . '"' . ( $back ? ' data-tq-demo-back' : ' data-tq-demo' );
+		if ( $switch && ! empty( $switch['url'] ) ) {
+			$h .= ' data-tq-switch-view data-tq-mode="student" data-tq-ajax="' . esc_url( (string) $switch['url'] ) . '"'
+				. ' data-tq-action="' . esc_attr( isset( $switch['action'] ) ? (string) $switch['action'] : '' ) . '"'
+				. ' data-tq-field="' . esc_attr( isset( $switch['field'] ) ? (string) $switch['field'] : '' ) . '"'
+				. ' data-tq-nonce="' . esc_attr( isset( $switch['value'] ) ? (string) $switch['value'] : '' ) . '"';
+		}
+		return $h . '>' . self::icon( $back ? 'back' : 'eye', 18 ) . '<span>' . esc_html( $back ? __( 'Back to teacher view', 'tangnest-thinking-quest' ) : __( 'Student demo', 'tangnest-thinking-quest' ) ) . '</span></a>';
 	}
 
 	/**
@@ -264,6 +290,10 @@ final class TeacherShell {
 	private function side_item( array $e, $soon, $context, array $switch ) {
 		$key = sanitize_html_class( (string) $e['key'] );
 		$svg = self::entry_icon( $e, 24 );
+		if ( 'disabled' === $e['kind'] ) {
+			return '<li class="tq-ts-item-' . $key . ' tq-nav-off-item"><span class="tq-nav-off" aria-disabled="true">' . $svg
+				. '<span class="tq-nav-off__name">' . esc_html( (string) $e['title'] ) . '</span></span></li>';
+		}
 		if ( 'soon' === $e['kind'] ) {
 			return '<li class="tq-ts-item-' . $key . ' tq-nav-soon-item"><span class="tq-nav-soon" aria-disabled="true">' . $svg
 				. '<span class="tq-nav-soon__name">' . esc_html( (string) $e['title'] ) . '</span>'
@@ -282,6 +312,10 @@ final class TeacherShell {
 	 */
 	private function more_item( array $e, $soon, $context, array $switch ) {
 		$svg = self::entry_icon( $e, 20 );
+		if ( 'disabled' === $e['kind'] ) {
+			return '<li role="none" class="tq-nav-off-item"><span role="menuitem" aria-disabled="true" class="tq-nav-off">' . $svg
+				. '<span class="tutor-tiny tq-nav-off__name">' . esc_html( (string) $e['title'] ) . '</span></span></li>';
+		}
 		if ( 'soon' === $e['kind'] ) {
 			return '<li role="none" class="tq-nav-soon-item"><span role="menuitem" aria-disabled="true" class="tq-nav-soon">' . $svg
 				. '<span class="tutor-tiny tq-nav-soon__name">' . esc_html( (string) $e['title'] ) . '</span>'
@@ -292,8 +326,8 @@ final class TeacherShell {
 	}
 
 	/**
-	 * The slim bar: "Chapter workspace" and the course name; the switch (Teacher current;
-	 * Learner opens the staff preview of the lesson) and the chapter picker. workspace.js copies
+	 * The slim bar: "Chapter workspace" and the course name; "Student demo" (0.9.3; it opens the
+	 * staff preview of the lesson) and the chapter picker. workspace.js copies
 	 * it to the top of every screen.
 	 *
 	 * @param array $t LearnerMenu::topbar() data with 'tshell' => array( 'course', 'learner' ).
@@ -305,9 +339,7 @@ final class TeacherShell {
 		$h         = '<header class="tq-tb tq-tb--shell tq-tb--teacher" data-tq-topbar>';
 		$h        .= '<div class="tq-tb__who"><p class="tq-tb__title"><span class="tq-tb__kicker">' . esc_html__( 'Chapter workspace', 'tangnest-thinking-quest' ) . '</span>' . ( '' !== $course ? '<span class="tq-tb__course">' . esc_html( $course ) . '</span>' : '' ) . '</p></div>';
 		$h        .= '<div class="tq-tb__tools">';
-		$h        .= '<nav class="tq-tb__switch" aria-label="' . esc_attr__( 'View as', 'tangnest-thinking-quest' ) . '">';
-		$h        .= '<a href="' . esc_url( '' !== $learner ? $learner : '#tq-home' ) . '" data-tq-switch="learner">' . esc_html__( 'Learner', 'tangnest-thinking-quest' ) . '</a>';
-		$h        .= '<a href="#tq-teacher" data-tq-switch="teacher" aria-current="page">' . esc_html__( 'Teacher', 'tangnest-thinking-quest' ) . '</a></nav>';
+		$h        .= self::demo_link( '' !== $learner ? $learner : '#tq-home' ); // 0.9.3
 		$h        .= '<select class="tq-tb__pick" id="' . esc_attr( $select_id ) . '" data-tq-chapter-pick aria-label="' . esc_attr__( 'Chapter', 'tangnest-thinking-quest' ) . '">';
 		foreach ( (array) $t['chapters'] as $chapter ) {
 			$published = ChapterRepository::is_published( $chapter );

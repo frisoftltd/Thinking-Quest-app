@@ -14,6 +14,11 @@
  *   inside the staff shell ("Tutor statistics" at the end of Course tools links to it).
  * - wp_logout clears the user's loop guard.
  *
+ * 0.9.3: every approved Tutor instructor is staff (Domain\ShellRules::staff_kind()). One without
+ * a chapter to review ('instructor' kind) signs in to Tutor's dashboard and gets the teacher shell
+ * with a notice there (no redirect). Staff in Tutor's learner view, or with ?tq_demo=1, are in
+ * the Student demo (is_demo()): the learner chrome on Tutor's pages.
+ *
  * Nothing happens while the "New Home dashboard" setting is off, without schema 14, in Tutor's
  * learner view, or when no chapter can be found (Tutor's default stays).
  *
@@ -48,6 +53,12 @@ final class StaffLanding {
 	/** @var bool|null staff() for the current request. */
 	private $staff = null;
 
+	/** @var string|null 0.9.3: staff_kind() for the current user. */
+	private $kind = null;
+
+	/** @var bool|null 0.9.3: demo() for the current request. */
+	private $demo = null;
+
 	public function __construct( TutorAdapter $adapter, TeacherNav $nav ) {
 		$this->adapter = $adapter;
 		$this->nav     = $nav;
@@ -67,6 +78,16 @@ final class StaffLanding {
 	public static function tutor_home_requested() {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display flag.
 		return isset( $_GET[ self::ESCAPE ] ) && is_string( $_GET[ self::ESCAPE ] ) && '1' === sanitize_key( wp_unslash( $_GET[ self::ESCAPE ] ) );
+	}
+
+	/**
+	 * 0.9.3: was the Student demo asked for (?tq_demo=1)?
+	 *
+	 * @return bool
+	 */
+	public static function demo_requested() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only display flag.
+		return isset( $_GET[ ShellRules::DEMO_ARG ] ) && ShellRules::demo_flag( is_string( $_GET[ ShellRules::DEMO_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ ShellRules::DEMO_ARG ] ) ) : null );
 	}
 
 	/**
@@ -109,7 +130,48 @@ final class StaffLanding {
 	}
 
 	/**
+	 * 0.9.3: the staff flags of a user (ShellRules::staff_kind()): landing, site administrator,
+	 * approved instructor (looked up only when there is no landing).
+	 *
+	 * @param int $user_id User id.
+	 * @return array
+	 */
+	private function user_flags( $user_id ) {
+		$user_id = (int) $user_id;
+		$landing = $this->nav->url_for( $user_id );
+		$flags   = array(
+			'logged_in'           => $user_id > 0,
+			'landing'             => $landing,
+			'site_admin'          => false,
+			'approved_instructor' => false,
+		);
+		if ( '' === $landing && $user_id > 0 ) {
+			$flags['site_admin']          = $this->adapter->is_site_admin( $user_id );
+			$flags['approved_instructor'] = ! $flags['site_admin'] && $this->adapter->is_approved_instructor( $user_id );
+		}
+		return $flags;
+	}
+
+	/**
+	 * 0.9.3: the current user's staff kind ('reviewer', 'instructor' or '').
+	 *
+	 * @return string
+	 */
+	public function kind() {
+		if ( null !== $this->kind ) {
+			return $this->kind;
+		}
+		$this->kind = '';
+		if ( ! Settings::home_dashboard() || ! is_user_logged_in() || ! StepService::active() ) {
+			return '';
+		}
+		$this->kind = ShellRules::staff_kind( $this->user_flags( (int) get_current_user_id() ) + $this->context() );
+		return $this->kind;
+	}
+
+	/**
 	 * Does the current user get the staff shell on this Tutor dashboard page?
+	 * 0.9.3: any staff kind, in Tutor's instructor view, not in the Student demo.
 	 *
 	 * @return bool
 	 */
@@ -118,23 +180,46 @@ final class StaffLanding {
 			return $this->staff;
 		}
 		$this->staff = false;
-		if ( ! Settings::home_dashboard() || ! is_user_logged_in() || ! StepService::active() ) {
+		if ( '' === $this->kind() ) {
 			return false;
 		}
 		$tutor = $this->adapter->is_dashboard_page();
 		$view  = $tutor && $this->adapter->is_instructor_view();
-		if ( $tutor && ! $view ) {
-			return false; // Learner view: nothing to look up.
+		if ( $tutor && ( ! $view || self::demo_requested() ) ) {
+			return false; // Learner view or Student demo: the learner chrome (is_demo()).
 		}
 		$this->staff = ShellRules::staff(
 			array(
-				'logged_in'       => true,
-				'landing'         => $this->nav->url(),
 				'tutor_page'      => $tutor,
 				'instructor_view' => $view,
-			) + $this->context()
+				'demo'            => self::demo_requested(),
+			) + $this->user_flags( (int) get_current_user_id() ) + $this->context()
 		);
 		return $this->staff;
+	}
+
+	/**
+	 * 0.9.3: is the current user in the Student demo on this Tutor dashboard page (Tutor's
+	 * learner view, or ?tq_demo=1)?
+	 *
+	 * @return bool
+	 */
+	public function is_demo() {
+		if ( null !== $this->demo ) {
+			return $this->demo;
+		}
+		$this->demo = false;
+		if ( '' === $this->kind() || ! $this->adapter->is_dashboard_page() ) {
+			return false;
+		}
+		$this->demo = ShellRules::demo(
+			array(
+				'tutor_page'      => true,
+				'instructor_view' => $this->adapter->is_instructor_view(),
+				'demo'            => self::demo_requested(),
+			) + $this->user_flags( (int) get_current_user_id() ) + $this->context()
+		);
+		return $this->demo;
 	}
 
 	/**
@@ -168,16 +253,18 @@ final class StaffLanding {
 		if ( ! $error && ! $flags['ajax'] && ! $flags['rest'] && ! $interim && ! $reauth ) {
 			try {
 				$uid     = (int) $user->ID;
-				$landing = $this->nav->url_for( $uid );
+				$user_f  = $this->user_flags( $uid );
+				$landing = (string) $user_f['landing'];
+				if ( '' === $landing && ShellRules::INSTRUCTOR === ShellRules::staff_kind( $user_f + $this->context() ) ) {
+					$landing = (string) $this->adapter->dashboard_url(); // 0.9.3: the notice page.
+				}
 				if ( '' !== $landing ) {
 					$flags['landing']   = $landing;
 					$flags['staff']     = ShellRules::staff(
 						array(
-							'logged_in'       => true,
-							'landing'         => $landing,
 							'tutor_page'      => true, // Tutor's view mode decides, as on its pages.
 							'instructor_view' => $this->instructor_view_for( $uid ),
-						) + $this->context()
+						) + $user_f + $this->context()
 					);
 					$flags['dashboard'] = (string) $this->adapter->dashboard_url();
 					$flags['admin_url'] = admin_url();

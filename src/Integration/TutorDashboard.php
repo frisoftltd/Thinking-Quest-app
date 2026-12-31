@@ -25,6 +25,21 @@
  * and tq-staff-page-<page>; lesson-shell.css, steps.css and staff.css draw it (staff.css also
  * restyles an allow-list of Tutor pages with Tutor's own tokens). Learners are not affected.
  *
+ * 0.9.3:
+ * - every approved instructor is staff (StaffLanding::kind()); one without a chapter to review
+ *   gets our notice page (templates/tutor/dashboard/notice.php) in place of Tutor's instructor
+ *   Home, with our entries disabled in the teacher menu;
+ * - the Student demo (StaffLanding::is_demo(): Tutor's learner view or ?tq_demo=1) gets the
+ *   LEARNER chrome on every Tutor dashboard page, the demo note under the slim bar and "Back to
+ *   teacher view"; menu links keep ?tq_demo=1; the dashboard home shows the preview Home of the
+ *   landing chapter;
+ * - Courses page (Home learners and the demo), through Tutor's own filters: only the Enrolled
+ *   list (tutor_enrolled_courses_page_tabs), our big course card
+ *   (tutor_dashboard_course_card_template -> templates/tutor/dashboard/courses/course-card.php)
+ *   and, in the demo, the landing course (tutor_dashboard_courses_list);
+ * - body class tq-dash-restyle on the learner Calendar, Discussions, Profile, Settings and
+ *   Courses pages (dashboard.css maps Tutor's tokens there, light mode only).
+ *
  * With the setting off every filter returns its input unchanged (exactly 0.7.1).
  *
  * @package Tangnest\ThinkingQuest
@@ -34,6 +49,7 @@ namespace Tangnest\ThinkingQuest\Integration;
 
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\MenuRules;
+use Tangnest\ThinkingQuest\Domain\ShellRules;
 use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeView;
@@ -49,6 +65,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 final class TutorDashboard {
 
 	const TEMPLATE = 'templates/tutor/dashboard/student/dashboard.php';
+
+	/** 0.9.3: the notice page of an instructor without a chapter to review. */
+	const NOTICE = 'templates/tutor/dashboard/notice.php';
+
+	/** 0.9.3: our course card on Tutor's Courses page. */
+	const CARD = 'templates/tutor/dashboard/courses/course-card.php';
+
+	/** 0.9.3: learner pages with the token restyle (Home learners and the demo). */
+	const LEARNER_RESTYLE = array( 'calendar', 'discussions', 'question-answer', 'account', 'courses' );
+
+	/** 0.9.3: the castle picture (course covers of Thinking Quest courses without a picture). */
+	const CASTLE = 'assets/img/castle-explorer-800.webp';
 
 	/** 0.8.2: Tutor template name => our file, for a learner who gets Home on any dashboard page. */
 	const CHROME = array(
@@ -93,6 +121,12 @@ final class TutorDashboard {
 	/** @var bool|null 0.9.1: staff shell on this Tutor page. */
 	private $on_staff = null;
 
+	/** @var bool|null 0.9.3: Student demo (learner chrome) on this Tutor page. */
+	private $on_demo = null;
+
+	/** @var array|null 0.9.3: the demo menu of this request. */
+	private $demo_menu = null;
+
 	public function __construct( TutorAdapter $adapter, HomeService $home, ?StaffLanding $staff = null ) {
 		$this->adapter = $adapter;
 		$this->home    = $home;
@@ -110,6 +144,26 @@ final class TutorDashboard {
 		add_action( 'tangnest_quest_dashboard_header', array( $this, 'render_header' ) );
 		add_action( 'tangnest_quest_dashboard_sidebar', array( $this, 'render_sidebar' ) );
 		add_action( 'tangnest_quest_dashboard_nav_mobile', array( $this, 'render_nav_mobile' ) );
+		add_action( 'tangnest_quest_dashboard_notice', array( $this, 'render_notice' ) ); // 0.9.3
+		add_action( 'tangnest_quest_course_card', array( $this, 'render_course_card' ) ); // 0.9.3
+		add_filter( 'tutor_enrolled_courses_page_tabs', array( $this, 'course_tabs' ), 99 ); // 0.9.3
+		add_filter( 'tutor_dashboard_course_card_template', array( $this, 'course_card_template' ), 99, 2 ); // 0.9.3
+		add_filter( 'tutor_dashboard_courses_list', array( $this, 'courses_list' ), 99, 2 ); // 0.9.3
+		add_filter( 'language_attributes', array( $this, 'language_attributes' ), 20 ); // 0.9.3
+	}
+
+	/**
+	 * 0.9.3, filter language_attributes: in the Student demo the page is drawn as a child sees it
+	 * (Tutor's Kids attribute on <html>, which Tutor adds itself for Kids learners).
+	 *
+	 * @param mixed $output Attributes.
+	 * @return mixed
+	 */
+	public function language_attributes( $output ) {
+		if ( ! is_string( $output ) || ! $this->enabled() || false !== strpos( $output, 'data-tutor-ui' ) || ! $this->on_demo() ) {
+			return $output;
+		}
+		return $output . ' data-tutor-ui="kids"';
 	}
 
 	/**
@@ -132,14 +186,29 @@ final class TutorDashboard {
 		}
 		$name = str_replace( '\\', '/', (string) $template );
 		if ( isset( self::CHROME[ $name ] ) ) {
-			if ( ! $this->on_learner() && ! $this->on_staff() ) {
+			if ( ! $this->on_learner() && ! $this->on_staff() && ! $this->on_demo() ) {
 				return $location;
 			}
 			$file = TQ_PLUGIN_DIR . self::CHROME[ $name ];
 			return is_readable( $file ) ? $file : $location;
 		}
+		if ( 'dashboard/dashboard' === $name ) {
+			// 0.9.3: Tutor's instructor Home: the notice (no chapter to review) or the demo Home.
+			$file = '';
+			if ( $this->on_demo() ) {
+				$file = '' !== $this->staff->nav()->demo_url() ? self::TEMPLATE : self::NOTICE;
+			} elseif ( $this->on_staff() && ShellRules::INSTRUCTOR === $this->staff->kind() && ! StaffLanding::tutor_home_requested() ) {
+				$file = self::NOTICE;
+			}
+			return ( '' !== $file && is_readable( TQ_PLUGIN_DIR . $file ) ) ? TQ_PLUGIN_DIR . $file : $location;
+		}
 		if ( 'dashboard/student/dashboard' !== $name ) {
 			return $location;
+		}
+		if ( $this->on_demo() ) {
+			// 0.9.3: Tutor's learner view of staff: the demo Home when there is a chapter.
+			$file = TQ_PLUGIN_DIR . self::TEMPLATE;
+			return ( '' !== $this->staff->nav()->demo_url() && is_readable( $file ) ) ? $file : $location;
 		}
 		if ( ! $this->home->shows_home() ) {
 			return $location;
@@ -246,6 +315,28 @@ final class TutorDashboard {
 	}
 
 	/**
+	 * 0.9.3: a staff member in the Student demo (Tutor's learner view or ?tq_demo=1) on a Tutor
+	 * dashboard page (and not a Home learner).
+	 *
+	 * @return bool
+	 */
+	public function on_demo() {
+		if ( null === $this->on_demo ) {
+			$this->on_demo = $this->enabled() && null !== $this->staff && $this->adapter->is_dashboard_page() && ! $this->on_learner() && $this->staff->is_demo();
+		}
+		return $this->on_demo;
+	}
+
+	/**
+	 * 0.9.3: the demo Home (the dashboard home in the demo, with a chapter to show).
+	 *
+	 * @return bool
+	 */
+	private function on_demo_home() {
+		return $this->on_demo() && $this->adapter->is_dashboard_home() && '' !== $this->staff->nav()->demo_url();
+	}
+
+	/**
 	 * 0.9.1: the page name for body classes ('home' for the dashboard home).
 	 *
 	 * @return string
@@ -271,15 +362,26 @@ final class TutorDashboard {
 			}
 			return $classes;
 		}
-		if ( ! $this->on_learner() ) {
+		$demo = $this->on_demo();
+		if ( ! $demo && ! $this->on_learner() ) {
 			return $classes;
 		}
 		$classes[] = 'tq-dash-learner'; // Navy menu on every dashboard page.
 		if ( $this->adapter->has_dark_brand_logo() ) {
 			$classes[] = 'tq-dash-logo'; // Tutor's dark-mode logo is shown instead of the site name.
 		}
-		if ( $this->on_home() ) {
+		if ( $demo ? $this->on_demo_home() : $this->on_home() ) {
 			$classes[] = 'tq-dash-home'; // dashboard.css hides Tutor's header greeting: Home greets once.
+		}
+		if ( $demo ) {
+			$classes[] = 'tq-dash-demo'; // 0.9.3: the Student demo.
+		}
+		$slug = (string) $this->adapter->dashboard_slug();
+		if ( in_array( $slug, self::LEARNER_RESTYLE, true ) ) {
+			$classes[] = 'tq-dash-restyle'; // 0.9.3: Tutor's tokens in our colours (light mode).
+			if ( 'courses' === $slug ) {
+				$classes[] = 'tq-dash-courses'; // 0.9.3: our course cards.
+			}
 		}
 		return $classes;
 	}
@@ -295,10 +397,11 @@ final class TutorDashboard {
 			wp_enqueue_script( self::STAFF_HANDLE, TQ_PLUGIN_URL . self::STAFF_JS, array(), TQ_VERSION, true );
 			return;
 		}
-		if ( ! $this->on_learner() ) {
+		$demo = $this->on_demo();
+		if ( ! $demo && ! $this->on_learner() ) {
 			return;
 		}
-		if ( $this->on_home() ) {
+		if ( $demo || $this->on_home() ) {
 			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 				define( 'DONOTCACHEPAGE', true );
 			}
@@ -314,6 +417,10 @@ final class TutorDashboard {
 	public function render() {
 		$user_id = (int) get_current_user_id();
 		do_action( 'tutor_before_dashboard_content' );
+		if ( $this->on_demo() ) {
+			echo $this->demo_home(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in HomeView.
+			return;
+		}
 		if ( $this->adapter->has_pending_instructor_application( $user_id ) ) {
 			$this->adapter->load_template( 'dashboard.instructor.instructor-request-alert' );
 		}
@@ -337,16 +444,31 @@ final class TutorDashboard {
 			$this->render_staff_header();
 			return;
 		}
-		if ( ! $this->on_learner() ) {
+		$demo = $this->on_demo();
+		if ( ! $demo && ! $this->on_learner() ) {
 			return;
 		}
 		$user_id = (int) get_current_user_id();
 		$user    = get_userdata( $user_id );
 		$view    = new DashboardChrome();
+		$home    = $demo ? $this->on_demo_home() : $this->on_home();
+		$extra   = array();
+		if ( $demo ) {
+			// 0.9.3: "Back to teacher view" (Tutor's view switch too when Tutor is in learner view).
+			$back  = $this->staff->nav()->url();
+			$extra = array(
+				'demo' => TeacherShell::demo_link(
+					'' !== $back ? $back : (string) $this->adapter->dashboard_url(),
+					true,
+					$this->adapter->is_instructor_view() ? array() : (array) $this->adapter->switch_view_request()
+				),
+				'note' => true,
+			);
+		}
 		echo $view->header( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome.
-			array(
-				'home'     => $this->on_home(),
-				'title'    => $this->on_home() ? __( 'My learning', 'tangnest-thinking-quest' ) : $this->adapter->dashboard_page_title(),
+			$extra + array(
+				'home'     => $home,
+				'title'    => $home ? __( 'My learning', 'tangnest-thinking-quest' ) : $this->adapter->dashboard_page_title(),
 				'name'     => self::first_name( $user_id ),
 				'initials' => MenuRules::initials(
 					(string) get_user_meta( $user_id, 'first_name', true ),
@@ -365,10 +487,10 @@ final class TutorDashboard {
 			$this->render_staff_menu();
 			return;
 		}
-		if ( ! $this->on_learner() ) {
+		if ( ! $this->on_demo() && ! $this->on_learner() ) {
 			return;
 		}
-		$menu = $this->menu();
+		$menu = $this->on_demo() ? $this->demo_menu() : $this->menu();
 		$view = new DashboardChrome();
 		echo $view->sidebar( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome; the logo is Tutor's own template output.
 			array(
@@ -387,10 +509,10 @@ final class TutorDashboard {
 		if ( $this->on_staff() ) {
 			return; // 0.9.1: the staff phone bar is printed with the side menu.
 		}
-		if ( ! $this->on_learner() ) {
+		if ( ! $this->on_demo() && ! $this->on_learner() ) {
 			return;
 		}
-		$menu  = $this->menu();
+		$menu  = $this->on_demo() ? $this->demo_menu() : $this->menu();
 		$phone = MenuRules::phone( $menu['main'] );
 		$small = $this->kids_size( 20, 16 );
 		$view  = new DashboardChrome();
@@ -414,8 +536,10 @@ final class TutorDashboard {
 		$user_id = (int) get_current_user_id();
 		$user    = get_userdata( $user_id );
 		$view    = new DashboardChrome();
+		$demo    = $this->staff->nav()->demo_url(); // 0.9.3: '' for an instructor without a chapter.
 		echo $view->header( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome.
 			array(
+				'demo'     => '' !== $demo ? TeacherShell::demo_link( $demo ) : '',
 				'home'     => false,
 				'title'    => $this->adapter->dashboard_page_title(),
 				'name'     => self::first_name( $user_id ),
@@ -441,6 +565,7 @@ final class TutorDashboard {
 				'project'    => $nav->has_project(),
 				'slug'       => $this->adapter->dashboard_slug(),
 				'tutor_home' => StaffLanding::tutor_home_requested(),
+				'locked'     => ShellRules::INSTRUCTOR === $this->staff->kind(), // 0.9.3
 			)
 		);
 		( new TeacherShell() )->render( $menu );
@@ -518,13 +643,32 @@ final class TutorDashboard {
 	 * @return array
 	 */
 	private function preview_menu() {
+		return $this->demo_items( '#tq-vault' );
+	}
+
+	/**
+	 * 0.9.3: the learner menu of the Student demo: Tutor's learner items with ?tq_demo=1 (so the
+	 * next Tutor page keeps the learner chrome), Tool Vault after Courses when given, Profile and
+	 * Settings with the flag too.
+	 *
+	 * @param string $vault Tool Vault address ('' = left out).
+	 * @param string $home  Home address ('' = Tutor's, with the flag).
+	 * @return array MenuRules::menu() result.
+	 */
+	private function demo_items( $vault, $home = '' ) {
 		$items = array();
 		foreach ( $this->adapter->learner_nav_items() as $key => $item ) {
+			if ( is_array( $item ) && isset( $item['url'] ) && '' !== (string) $item['url'] ) {
+				$item['url'] = self::demo_arg( (string) $item['url'] );
+			}
+			if ( 'index' === $key && '' !== $home && is_array( $item ) ) {
+				$item['url'] = $home;
+			}
 			$items[ $key ] = $item;
-			if ( 'courses' === $key ) {
+			if ( 'courses' === $key && '' !== $vault ) {
 				$items['tq-tool-vault'] = array(
 					'title'       => __( 'Tool Vault', 'tangnest-thinking-quest' ),
-					'url'         => '#tq-vault',
+					'url'         => $vault,
 					'icon'        => 'bulb-line',
 					'active_icon' => 'bulb',
 				);
@@ -534,12 +678,180 @@ final class TutorDashboard {
 			$items,
 			array(
 				'explore'  => $this->adapter->course_archive_url(),
-				'profile'  => $this->adapter->account_url( 'profile' ),
-				'settings' => $this->adapter->account_url( 'settings' ),
+				'profile'  => self::demo_arg( (string) $this->adapter->account_url( 'profile' ) ),
+				'settings' => self::demo_arg( (string) $this->adapter->account_url( 'settings' ) ),
 				'logout'   => $this->adapter->logout_url(),
 			),
 			$this->menu_labels()
 		);
+	}
+
+	/**
+	 * 0.9.3: the Student demo menu on Tutor pages: Home and Tool Vault open the landing chapter's
+	 * preview (#tq-home, #tq-vault); without a chapter, Tutor's Home and no Tool Vault.
+	 *
+	 * @return array
+	 */
+	private function demo_menu() {
+		if ( null === $this->demo_menu ) {
+			$lesson          = $this->staff->nav()->demo_url();
+			$this->demo_menu = $this->demo_items( '' !== $lesson ? $lesson . '#tq-vault' : '', '' !== $lesson ? $lesson . '#tq-home' : '' );
+		}
+		return $this->demo_menu;
+	}
+
+	/**
+	 * 0.9.3: an address with ?tq_demo=1 ('' stays '').
+	 *
+	 * @param string $url Address.
+	 * @return string
+	 */
+	private static function demo_arg( $url ) {
+		return '' === (string) $url ? '' : (string) add_query_arg( ShellRules::DEMO_ARG, '1', (string) $url );
+	}
+
+	/**
+	 * 0.9.3: the demo Home: the preview Home of the landing chapter (read-only, as on the lesson
+	 * preview), or the notice when there is no chapter.
+	 *
+	 * @return string
+	 */
+	private function demo_home() {
+		$chapter = $this->staff->nav()->landing_chapter();
+		$lesson  = $this->staff->nav()->demo_url();
+		$panel   = ( $chapter && '' !== $lesson ) ? $this->home->preview_panel( (int) $chapter['tutor_course_id'], (int) $chapter['id'] ) : null;
+		if ( ! is_array( $panel ) ) {
+			return $this->notice_markup();
+		}
+		$view = new HomeView();
+		return '<div class="tq-dash tq-dash--preview tq-dash--demo"><div class="tq-dash__panel">'
+			. $view->panel( $panel, self::first_name( (int) get_current_user_id() ), $lesson, array( 'pick' => false ) )
+			. '</div></div>';
+	}
+
+	/**
+	 * 0.9.3: action tangnest_quest_dashboard_notice (our notice template).
+	 */
+	public function render_notice() {
+		do_action( 'tutor_before_dashboard_content' );
+		echo $this->notice_markup(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped below.
+	}
+
+	/**
+	 * 0.9.3: the notice of an instructor without a chapter to review.
+	 *
+	 * @return string
+	 */
+	public function notice_markup() {
+		return '<section class="tq-notice" aria-labelledby="tq-notice-title">'
+			. '<h2 class="tq-notice__title" id="tq-notice-title">' . esc_html__( 'Overview', 'tangnest-thinking-quest' ) . '</h2>'
+			. '<p class="tq-notice__text">' . esc_html__( 'You are not assigned to a course yet. Ask your administrator to make you an instructor of a course with a Thinking Quest chapter.', 'tangnest-thinking-quest' ) . '</p>'
+			. '<p class="tq-notice__next"><b>' . esc_html__( 'What happens next:', 'tangnest-thinking-quest' ) . '</b> ' . esc_html__( 'once you are assigned, reload this page and your Class overview opens here.', 'tangnest-thinking-quest' ) . '</p>'
+			. '</section>';
+	}
+
+	/* ---------------- 0.9.3: the Courses page ---------------- */
+
+	/**
+	 * Is the Courses page ours on this request (Home learners and the Student demo)?
+	 *
+	 * @return bool
+	 */
+	private function courses_ours() {
+		return $this->enabled() && ( $this->on_learner() || $this->on_demo() );
+	}
+
+	/**
+	 * Filter tutor_enrolled_courses_page_tabs: only the Enrolled list (other tab addresses fall
+	 * back to it in Tutor's template; Wishlist and Quiz Attempts keep their own pages).
+	 *
+	 * @param mixed $tabs Tutor's tabs.
+	 * @return mixed
+	 */
+	public function course_tabs( $tabs ) {
+		if ( ! is_array( $tabs ) || ! isset( $tabs['courses'] ) || ! $this->courses_ours() ) {
+			return $tabs;
+		}
+		return array( 'courses' => $tabs['courses'] );
+	}
+
+	/**
+	 * Filter tutor_dashboard_course_card_template: our card template.
+	 *
+	 * @param mixed $template  Tutor's card file.
+	 * @param int   $course_id Course id.
+	 * @return mixed
+	 */
+	public function course_card_template( $template, $course_id = 0 ) {
+		if ( ! $this->courses_ours() || ! is_readable( TQ_PLUGIN_DIR . self::CARD ) ) {
+			return $template;
+		}
+		return TQ_PLUGIN_DIR . self::CARD;
+	}
+
+	/**
+	 * Filter tutor_dashboard_courses_list: in the Student demo the Enrolled list shows the landing
+	 * chapter's course (staff are not enrolled).
+	 *
+	 * @param mixed  $list       Tutor's query.
+	 * @param string $active_tab Tab.
+	 * @return mixed
+	 */
+	public function courses_list( $list, $active_tab = 'courses' ) {
+		if ( 'courses' !== $active_tab || ! $this->enabled() || ! $this->on_demo() ) {
+			return $list;
+		}
+		$chapter = $this->staff->nav()->landing_chapter();
+		if ( ! $chapter ) {
+			return $list;
+		}
+		$query = $this->adapter->courses_query( array( (int) $chapter['tutor_course_id'] ) );
+		return $query ? $query : $list;
+	}
+
+	/**
+	 * Action tangnest_quest_course_card: one big course card (cover, title, progress, one button).
+	 *
+	 * @param int $course_id Course id.
+	 */
+	public function render_course_card( $course_id ) {
+		echo $this->course_card( (int) $course_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in course_card().
+	}
+
+	/**
+	 * @param int $course_id Course id.
+	 * @return string
+	 */
+	public function course_card( $course_id ) {
+		$course_id = (int) $course_id;
+		$title     = $this->adapter->course_title( $course_id );
+		if ( $course_id <= 0 || '' === $title ) {
+			return '';
+		}
+		$demo     = $this->on_demo();
+		$thumb    = $this->adapter->course_thumbnail_url( $course_id );
+		$quest    = array_key_exists( $course_id, $this->home->quest_courses() );
+		$progress = $demo ? 0 : $this->adapter->course_progress( $course_id, (int) get_current_user_id() );
+		$url      = $demo ? $this->staff->nav()->demo_url() : '';
+		$url      = '' !== $url ? $url : $this->adapter->course_continue_url( $course_id );
+		$cover    = '' !== $thumb ? 'img' : ( $quest ? 'castle' : 'plain' );
+		$h        = '<article class="tq-ccard tq-ccard--' . $cover . '">';
+		$h       .= '<div class="tq-ccard__cover" aria-hidden="true">';
+		if ( 'plain' === $cover ) {
+			$h .= '<span class="tq-ccard__initials">' . esc_html( MenuRules::initials( '', '', $title ) ) . '</span>';
+		} else {
+			$h .= '<img src="' . esc_url( 'img' === $cover ? $thumb : TQ_PLUGIN_URL . self::CASTLE ) . '" alt="" loading="lazy" decoding="async">';
+		}
+		$h .= '</div><div class="tq-ccard__body">';
+		$h .= '<h3 class="tq-ccard__title">' . esc_html( $title ) . '</h3>';
+		/* translators: %d: percent of the course completed. */
+		$done = sprintf( __( '%d%% complete', 'tangnest-thinking-quest' ), $progress );
+		$h   .= '<div class="tq-ccard__progress"><div class="tq-ccard__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . (int) $progress . '" aria-label="' . esc_attr__( 'Course progress', 'tangnest-thinking-quest' ) . '"><span style="width:' . (int) $progress . '%"></span></div>';
+		$h   .= '<span class="tq-ccard__pct">' . esc_html( $done ) . '</span></div>';
+		if ( '' !== $url ) {
+			$h .= '<a class="tq-ccard__btn" href="' . esc_url( $url ) . '">' . esc_html( $progress > 0 ? __( 'Continue', 'tangnest-thinking-quest' ) : __( 'Start', 'tangnest-thinking-quest' ) ) . '<span class="tq-dash-sr">: ' . esc_html( $title ) . '</span></a>';
+		}
+		return $h . '</div></article>';
 	}
 
 	/**
@@ -635,7 +947,7 @@ final class TutorDashboard {
 	 * @return int
 	 */
 	private function kids_size( $kids, $other ) {
-		return $this->adapter->is_kids_mode() ? $kids : $other;
+		return ( $this->adapter->is_kids_mode() || $this->on_demo() ) ? $kids : $other;
 	}
 
 	/**

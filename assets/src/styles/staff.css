@@ -186,3 +186,132 @@ html:not([data-tutor-theme="dark"]):not([data-tutor-contrast="high"]) body.tq-st
 html:not([data-tutor-theme="dark"]):not([data-tutor-contrast="high"]) body.tq-staff-restyle .tutor-account-page-wrapper {
 	font-family: var(--tutor-font-family-body);
 }
+
+/* ---------------- 0.9.3: full width next to the menu (no empty band) ---------------- */
+/* Tutor caps its page at 760 / 860 / 944px; here it fills the width with 32px padding
+   (24px below 1280px, 16px below 700px). Tutor's forms keep their own field widths. */
+body.tq-staff-shell .tutor-dashboard-layout .tutor-dashboard-page {
+	box-sizing: border-box;
+	max-width: none;
+	padding-inline: 32px;
+}
+
+body.tq-staff-shell .tq-topbar__inner {
+	padding-inline: 32px;
+}
+
+@media (max-width: 1279px) {
+	body.tq-staff-shell .tutor-dashboard-layout .tutor-dashboard-page,
+	body.tq-staff-shell .tq-topbar__inner {
+		padding-inline: 24px;
+	}
+}
+
+@media (max-width: 700px) {
+	body.tq-staff-shell .tutor-dashboard-layout .tutor-dashboard-page,
+	body.tq-staff-shell .tq-topbar__inner {
+		padding-inline: 16px;
+	}
+}
+
+/* ---------------- 0.9.3: disabled entries (an instructor without a chapter to review) ---------------- */
+body.tq-staff-shell .tq-ls .tq-nav-off {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 44px;
+	padding: 8px 12px;
+	border-radius: 10px;
+	color: #a9b8cf;
+	font-size: 14px;
+	font-weight: 600;
+	line-height: 1.25;
+	cursor: not-allowed;
+	opacity: 0.7;
+}
+
+body.tq-staff-shell .tq-ls .tq-nav-off .tq-nav-icon {
+	flex: none;
+}
+
+body.tq-staff-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover .tq-nav-off {
+	color: #5d6f8a;
+	opacity: 0.75;
+}
+
+/* ---------------- 0.9.3: "Student demo" in the slim bar ---------------- */
+body.tq-staff-shell .tq-topbar .tq-demo-btn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	margin-inline-start: auto;
+	padding: 8px 16px;
+	border-radius: 12px;
+	background: #132241;
+	color: #ffffff;
+	font-size: 0.875rem;
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+}
+
+body.tq-staff-shell .tq-topbar .tq-demo-btn:hover {
+	background: #263f67;
+	color: #ffffff;
+}
+
+body.tq-staff-shell .tq-topbar .tq-demo-btn:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: 2px;
+}
+
+@media (max-width: 575px) {
+	body.tq-staff-shell .tq-topbar .tq-demo-btn {
+		padding: 8px 12px;
+	}
+}
+
+/* ---------------- 0.9.3: the notice page ---------------- */
+body.tq-staff-shell .tq-notice {
+	box-sizing: border-box;
+	max-width: 760px;
+	margin: 8px 0 32px;
+	padding: 28px 32px;
+	border: 1px solid #d6dfeb;
+	border-radius: 16px;
+	background: #ffffff;
+	color: #132241;
+	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-size: 1rem;
+	line-height: 1.55;
+}
+
+body.tq-staff-shell .tq-notice .tq-notice__title {
+	margin: 0 0 12px;
+	color: inherit;
+	font-family: inherit;
+	font-size: 1.5rem;
+	font-weight: 800;
+	line-height: 1.25;
+}
+
+body.tq-staff-shell .tq-notice p {
+	margin: 0 0 10px;
+	color: inherit;
+}
+
+body.tq-staff-shell .tq-notice .tq-notice__next {
+	margin: 16px 0 0;
+	padding: 12px 16px;
+	border-radius: 12px;
+	background: #eefbf9;
+	color: #134a46;
+}
+
+@media (max-width: 700px) {
+	body.tq-staff-shell .tq-notice {
+		padding: 20px;
+	}
+}

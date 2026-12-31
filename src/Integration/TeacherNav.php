@@ -42,6 +42,9 @@ final class TeacherNav {
 	/** @var array<int, array|null> The landing chapter per user. */
 	private $found = array();
 
+	/** @var array<int, string> 0.9.3: the landing chapter's lesson address per user. */
+	private $lessons = array();
+
 	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, AccessService $access ) {
 		$this->adapter  = $adapter;
 		$this->chapters = $chapters;
@@ -89,6 +92,7 @@ final class TeacherNav {
 				if ( '' !== $lesson ) {
 					$url                     = add_query_arg( 'tq_view', ShellRules::TEACHER_VIEW, $lesson ) . '#tq-teacher';
 					$this->found[ $user_id ] = $chapter;
+					$this->lessons[ $user_id ] = $lesson;
 					break;
 				}
 			}
@@ -103,6 +107,32 @@ final class TeacherNav {
 			$this->found[ $user_id ] = null;
 		}
 		return $url;
+	}
+
+	/**
+	 * 0.9.3: the Student demo address: the landing chapter's lesson (the 0.8.4 preview), or ''.
+	 *
+	 * @return string
+	 */
+	public function demo_url() {
+		$uid = (int) get_current_user_id();
+		if ( '' === $this->url_for( $uid ) ) {
+			return '';
+		}
+		return isset( $this->lessons[ $uid ] ) ? (string) $this->lessons[ $uid ] : '';
+	}
+
+	/**
+	 * 0.9.3: the current user's landing chapter, or null.
+	 *
+	 * @return array|null
+	 */
+	public function landing_chapter() {
+		$uid = (int) get_current_user_id();
+		if ( '' === $this->url_for( $uid ) ) {
+			return null;
+		}
+		return empty( $this->found[ $uid ] ) ? null : $this->found[ $uid ];
 	}
 
 	/**

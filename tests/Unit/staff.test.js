@@ -75,6 +75,50 @@ var dc = fs.readFileSync(path.join(root, 'assets', 'src', 'styles', 'dashboard.c
 check('dashboard: menu scrolls', true, /tq-side > \.tutor-dashboard-sidebar-nav \{[^}]*overflow-y: auto/.test(dc));
 check('dashboard: learner picture keeps the 0.8.1 rule', false, /tq-side--tall/.test(dc));
 
+console.log('--- 0.9.3 width, Student demo, learner restyle');
+function sels(text) {
+	var out = [];
+	text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/([^{}]+)\{/g, function (m, sel) {
+		sel = sel.trim();
+		if (sel && sel.charAt(0) !== '@') {
+			sel.split(',').forEach(function (one) { out.push(one.trim()); });
+		}
+		return m;
+	});
+	return out;
+}
+function block(text, start) {
+	var i = text.indexOf(start);
+	if (i < 0) {
+		return '';
+	}
+	var c = text.lastIndexOf('/*', i);
+	return text.slice(c < 0 ? i : c);
+}
+var ls93 = block(ls, '0.9.3: no empty band');
+check('lesson shell: 0.9.3 width block found', true, ls93.length > 0);
+check('lesson shell: width rules only with the shell', [], sels(ls93).filter(function (s) { return !/^body\.tq-ws-shell\b/.test(s); }));
+check('lesson shell: caps are 1600px or none', [], (ls93.match(/^\s+max-width: [^;]+;/gm) || []).map(function (v) { return v.trim(); }).filter(function (v) { return v !== 'max-width: none;' && v !== 'max-width: 1600px;'; }));
+check('lesson shell: overview, vault, chapter home, preview Home uncapped', true, /tq-ts--overview \{\s*max-width: none;/.test(ls93) && /tq-vault__inner \{\s*max-width: none;/.test(ls93) && /\.tq-wh,[\s\S]*?max-width: none;/.test(ls93) && /\.tq-pvh \{\s*max-width: none;/.test(ls93));
+check('lesson shell: 32 / 24 / 16px padding', true, /--tq-pad: 32px/.test(ls93) && /max-width: 1279px\) \{\s*body\.tq-ws-shell \{\s*--tq-pad: 24px/.test(ls93) && /max-width: 700px\) \{\s*body\.tq-ws-shell \{\s*--tq-pad: 16px/.test(ls93));
+var st93 = block(fs.readFileSync(path.join(root, 'assets', 'src', 'styles', 'staff.css'), 'utf8'), '0.9.3: full width');
+check('staff: Tutor page uncapped with 32px padding', true, /\.tutor-dashboard-page \{[^}]*max-width: none;[^}]*padding-inline: 32px;/.test(st93));
+check('staff: disabled entries dimmed, not-allowed', true, /\.tq-nav-off \{[^}]*cursor: not-allowed;/.test(st93));
+check('staff: Student demo button 44px', true, /\.tq-demo-btn \{[^}]*min-height: 44px;/.test(st93));
+var dc93 = block(dc, '0.9.3 (owner comments 3-5)');
+check('dashboard: 0.9.3 block found', true, dc93.length > 0);
+check('dashboard: every 0.9.3 selector under the learner chrome', [], sels(dc93).filter(function (s) { return !/^\[data-tutor-ui="kids"\](:not\(\[data-tutor-theme="dark"\]\):not\(\[data-tutor-contrast="high"\]\))? (body\.tq-dash-(learner|home|demo)|\.tq-dash-hero)/.test(s); }));
+check('dashboard: learner restyle light mode only', true, /\[data-tutor-ui="kids"\]:not\(\[data-tutor-theme="dark"\]\):not\(\[data-tutor-contrast="high"\]\) body\.tq-dash-learner\.tq-dash-restyle \{[^}]*--tutor-button-primary: #0b7a72;/.test(dc93));
+check('dashboard: learner restyle = staff token map', (st93 ? fs.readFileSync(path.join(root, 'assets', 'src', 'styles', 'staff.css'), 'utf8') : '').match(/--tutor-[a-z0-9-]+: [^;]+;/g).sort(), (dc93.match(/body\.tq-dash-learner\.tq-dash-restyle \{([^}]*)\}/) || ['', ''])[1].match(/--tutor-[a-z0-9-]+: [^;]+;/g).sort());
+check('dashboard: no 1350px cap left after 0.9.3', true, /body\.tq-dash-home \.tutor-dashboard-layout \.tutor-dashboard-page \{\s*box-sizing: border-box;\s*max-width: none;/.test(dc93));
+check('dashboard: hero 3:1 box from 1600px', true, /@media \(min-width: 1600px\) \{[\s\S]*?\.tq-dash-hero__art \{[^}]*aspect-ratio: 3 \/ 1;/.test(dc93));
+check('dashboard: Courses tab bar hidden', true, /tq-dash-courses \.tutor-dashboard-courses-tab \{\s*display: none;/.test(dc93));
+check('dashboard: Courses grid 1 / 2 / 3 / 4 columns', true, /courses-list \{[^}]*grid-template-columns: minmax\(0, 1fr\);/.test(dc93) && /min-width: 768px\)[\s\S]*?repeat\(2,/.test(dc93) && /min-width: 1280px\)[\s\S]*?repeat\(3,/.test(dc93) && /min-width: 1920px\)[\s\S]*?repeat\(4,/.test(dc93));
+var wc = fs.readFileSync(path.join(root, 'assets', 'src', 'styles', 'workspace.css'), 'utf8');
+check('workspace: Student demo button scoped to our bars', [], sels(block(wc, '0.9.3: "Student demo"')).filter(function (s) { return !/^\.tq-(chapter|work) \.tq-tb \.tq-demo-btn/.test(s); }));
+check('staff.js: switch keeps instructor as the default mode', true, /data-tq-mode'\) === 'student' \? 'student' : 'instructor'/.test(fs.readFileSync(path.join(root, 'assets', 'src', 'teacher', 'staff.js'), 'utf8')));
+check('dashboard.js: back switch only on the demo back link', true, /a\[data-tq-demo-back\]\[data-tq-switch-view\]/.test(fs.readFileSync(path.join(root, 'assets', 'src', 'learner', 'dashboard.js'), 'utf8')));
+
 console.log('');
 console.log((checks - failures) + ' of ' + checks + ' checks passed.');
 process.exit(failures ? 1 : 0);

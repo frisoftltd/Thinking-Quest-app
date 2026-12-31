@@ -640,6 +640,11 @@ body.tq-ws-preview .tq-tb--shell .tq-tb__switch {
 	flex: 0 0 auto;
 }
 
+/* 0.9.3: "Back to teacher view" replaces the switch. */
+body.tq-ws-preview .tq-tb--shell .tq-demo-btn {
+	flex: 0 0 auto;
+}
+
 /* Home inside the page: the learner dashboard's panel (dashboard.css, under data-tutor-ui="kids"). */
 body.tq-ws-preview .tq-pvh {
 	box-sizing: border-box;
@@ -682,4 +687,60 @@ body.tq-ws-preview .tq-pvh__sr {
 	body.tq-ws-preview .tq-pvh {
 		padding: 16px 16px 24px;
 	}
+}
+
+/* ---------------- 0.9.3: no empty band on the right (owner comment 4) ---------------- */
+/* Next to the 220px menu the content fills the width with 32px padding (24px below 1280px,
+   16px below 700px): chapter home, Home preview, Tool Vault, Class overview. Text-heavy
+   screens keep a 1600px cap so lines stay readable: the teacher queue, item and step review,
+   and the learner activity and project screens. Only with the shell (setting on). */
+body.tq-ws-shell {
+	--tq-pad: 32px;
+}
+
+@media (max-width: 1279px) {
+	body.tq-ws-shell {
+		--tq-pad: 24px;
+	}
+}
+
+@media (max-width: 700px) {
+	body.tq-ws-shell {
+		--tq-pad: 16px;
+	}
+}
+
+body.tq-ws-shell .tq-chapter .tq-wh,
+body.tq-ws-shell .tq-chapter.tq-chapter--ws > .tq-details {
+	max-width: none;
+	padding-right: var(--tq-pad);
+	padding-left: var(--tq-pad);
+}
+
+body.tq-ws-shell.tq-ws-preview .tq-pvh {
+	max-width: none;
+	padding-right: var(--tq-pad);
+	padding-left: var(--tq-pad);
+}
+
+body.tq-ws-shell .tq-work.tq-work--vault .tq-work__inner.tq-vault__inner {
+	max-width: none;
+	padding-right: var(--tq-pad);
+	padding-left: var(--tq-pad);
+}
+
+body.tq-ws-shell .tq-work.tq-work--teacher .tq-work__inner.tq-rev.tq-ts.tq-ts--overview {
+	max-width: none;
+	padding-right: var(--tq-pad);
+	padding-left: var(--tq-pad);
+}
+
+body.tq-ws-shell .tq-work.tq-work--teacher .tq-work__inner.tq-rev {
+	max-width: 1600px;
+}
+
+body.tq-ws-shell .tq-work .tq-work__inner,
+body.tq-ws-shell .tq-work.tq-work--activity .tq-work__bar-inner,
+body.tq-ws-shell .tq-work--act3 .tq-work__inner.tq-a3__inner {
+	max-width: 1600px;
 }

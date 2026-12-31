@@ -17,6 +17,7 @@ namespace Tangnest\ThinkingQuest\Frontend;
 
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
+use Tangnest\ThinkingQuest\Frontend\Teacher\TeacherShell;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -292,6 +293,7 @@ final class LearnerMenu {
 	 * 0.8.4: staff preview ('shell' => array( 'preview' => true, 'teacher' => URL or '' )) adds the
 	 * Learner / Teacher switch (Teacher reloads the lesson in today's teacher view) and, right
 	 * under the bar, the Preview note (workspace.js copies both to every screen).
+	 * 0.9.3: the switch is one "Back to teacher view" link; the note says "Student demo:".
 	 *
 	 * @param array  $t         topbar() data with 'shell' => array( 'initials', 'preview', 'teacher' ).
 	 * @param string $select_id Id of the chapter selector.
@@ -338,16 +340,13 @@ final class LearnerMenu {
 					<?php endforeach; ?>
 				</select>
 <?php if ( '' !== $teacher ) : ?>
-					<nav class="tq-tb__switch" aria-label="<?php esc_attr_e( 'View as', 'tangnest-thinking-quest' ); ?>">
-						<a href="#tq-home" data-tq-switch="learner" aria-current="page"><?php esc_html_e( 'Learner', 'tangnest-thinking-quest' ); ?></a>
-						<a href="<?php echo esc_url( $teacher ); ?>" data-tq-switch="teacher"><?php esc_html_e( 'Teacher', 'tangnest-thinking-quest' ); ?></a>
-					</nav>
+					<?php echo TeacherShell::demo_link( $teacher, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in TeacherShell. 0.9.3 ?>
 <?php endif; ?>
 				<span class="tq-tb__user"><b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b><?php if ( '' !== $initials ) : ?><span class="tq-tb__disc" aria-hidden="true"><?php echo esc_html( $initials ); ?></span><?php endif; ?></span>
 			</div>
 		</header>
 <?php if ( $preview ) : ?>
-			<p class="tq-ls-note" role="note" data-tq-pv-note><b><?php esc_html_e( 'Preview:', 'tangnest-thinking-quest' ); ?></b> <?php esc_html_e( 'this is what a learner sees. Nothing you type is saved.', 'tangnest-thinking-quest' ); ?></p>
+			<p class="tq-ls-note" role="note" data-tq-pv-note><b><?php esc_html_e( 'Student demo:', 'tangnest-thinking-quest' ); ?></b> <?php esc_html_e( 'this is what a learner sees. Nothing you type is saved.', 'tangnest-thinking-quest' ); ?></p>
 <?php endif; ?>
 		<?php
 	}

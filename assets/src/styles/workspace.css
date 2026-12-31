@@ -1303,3 +1303,59 @@ body.tq-ws-dash.tq-ws-fixed .tq-work {
 	outline: 3px solid #0b6f7c;
 	outline-offset: 2px;
 }
+
+/* 0.9.3: "Student demo" (teacher slim bar) and "Back to teacher view" (Student demo slim bar)
+   replace the Learner / Teacher switch: one navy button, current-turquoise on hover. */
+.tq-chapter .tq-tb .tq-demo-btn,
+.tq-work .tq-tb .tq-demo-btn {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: 7px;
+	min-height: 44px;
+	padding: 7px 14px;
+	border-radius: 12px;
+	background: #132241;
+	color: #ffffff;
+	font-size: 13px;
+	font-weight: 700;
+	line-height: 1.2;
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.tq-chapter .tq-tb .tq-demo-btn:hover,
+.tq-work .tq-tb .tq-demo-btn:hover {
+	background: #263f67;
+	color: #62efea;
+}
+
+.tq-chapter .tq-tb .tq-demo-btn:focus-visible,
+.tq-work .tq-tb .tq-demo-btn:focus-visible {
+	outline: 3px solid #0b6f7c;
+	outline-offset: 2px;
+}
+
+.tq-chapter .tq-tb .tq-demo-btn .tq-nav-icon,
+.tq-work .tq-tb .tq-demo-btn .tq-nav-icon {
+	flex: none;
+}
+
+@media (max-width: 780px) {
+	.tq-chapter .tq-tb .tq-demo-btn,
+	.tq-work .tq-tb .tq-demo-btn {
+		padding: 7px 10px;
+	}
+}
+
+@media (max-width: 480px) {
+	.tq-chapter .tq-tb .tq-demo-btn span,
+	.tq-work .tq-tb .tq-demo-btn span {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+}

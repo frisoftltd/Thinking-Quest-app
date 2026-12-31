@@ -9,6 +9,9 @@
  * (lesson?tq_view=teacher#...). Course tools is open by default on Tutor pages and closed on
  * the chapter view (staff.js remembers the teacher's choice).
  *
+ * 0.9.3: 'locked' (an instructor without a chapter to review): the Class overview opens Tutor's
+ * dashboard home (the notice page, current there) and our other entries are disabled.
+ *
  * @package Tangnest\ThinkingQuest
  */
 
@@ -43,13 +46,22 @@ final class StaffMenu {
 	 *     @type bool   $project The chapter has project stages.
 	 *     @type string $slug    Tutor's dashboard page query var (Tutor pages).
 	 *     @type bool   $tutor_home Tutor's Home shown through ?tq_tutor_home=1 (Tutor pages).
+	 *     @type bool   $locked  0.9.3: no chapter to review (Tutor pages).
 	 * }
 	 * @return array TeacherShell::render() data.
 	 */
 	public function build( array $o ) {
 		$context = isset( $o['context'] ) && 'tutor' === $o['context'] ? 'tutor' : 'chapter';
 		$project = ! empty( $o['project'] );
-		if ( 'tutor' === $context ) {
+		$locked  = 'tutor' === $context && ! empty( $o['locked'] );
+		$dash    = (string) $this->adapter->dashboard_url();
+		if ( $locked ) {
+			$urls = array(
+				'overview'   => $dash,
+				'activities' => '',
+				'projects'   => '',
+			);
+		} elseif ( 'tutor' === $context ) {
 			$landing = isset( $o['landing'] ) ? (string) $o['landing'] : '';
 			$base    = (string) preg_replace( '/#.*$/s', '', $landing );
 			$urls    = array(
@@ -65,7 +77,6 @@ final class StaffMenu {
 			);
 		}
 		$switch = $this->adapter->switch_view_request();
-		$dash   = (string) $this->adapter->dashboard_url();
 		$urls  += array(
 			'tutor_home' => '' !== $dash ? add_query_arg( StaffLanding::ESCAPE, '1', $dash ) : '',
 			'profile'    => (string) $this->adapter->account_url( 'profile' ),
@@ -75,12 +86,14 @@ final class StaffMenu {
 		);
 		$slug   = isset( $o['slug'] ) ? (string) $o['slug'] : '';
 		$kids   = $this->adapter->is_kids_mode();
-		$groups = MenuRules::teacher( $this->adapter->instructor_nav_items(), $urls, TeacherShell::labels() );
+		$groups = MenuRules::teacher( $this->adapter->instructor_nav_items(), $urls, TeacherShell::labels(), $locked );
 		foreach ( $groups as $g => $group ) {
 			foreach ( $group['entries'] as $i => $e ) {
 				$cur = 'tutor' === $context && MenuRules::teacher_current( $e, $slug );
 				if ( 'tutor-home' === $e['key'] ) {
 					$cur = 'tutor' === $context && '' === $slug && ! empty( $o['tutor_home'] );
+				} elseif ( $locked && 'overview' === $e['key'] ) {
+					$cur = '' === $slug && empty( $o['tutor_home'] ); // 0.9.3: the notice page.
 				}
 				$e['current'] = $cur;
 				if ( 'tutor' === $e['kind'] ) {

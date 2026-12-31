@@ -59,7 +59,9 @@ var badTutor = tutorSel.filter(function (sel) { return !/body\.tq-dash-(learner|
 check('selectors found', true, selectors.length > 150);
 check('every Tutor selector is under body.tq-dash-learner or body.tq-dash-home', [], badTutor);
 var homeOnly = tutorSel.filter(function (sel) { return /tutor-dashboard-page|tutor-dashboard-header/.test(sel); });
-check('page width and header rules are Home-only', [], homeOnly.filter(function (sel) { return !/body\.tq-dash-home/.test(sel); }));
+// 0.9.3: every learner page fills the width (owner comment 4); Tutor's header stays Home-only.
+check('page width rules are on learner pages only', [], homeOnly.filter(function (sel) { return /tutor-dashboard-page/.test(sel) && !/body\.tq-dash-(home|learner)/.test(sel); }));
+check('header rules are Home-only', [], homeOnly.filter(function (sel) { return /tutor-dashboard-header/.test(sel) && !/body\.tq-dash-home/.test(sel); }));
 var menuSel = tutorSel.filter(function (sel) { return /tutor-dashboard-(sidebar|nav-mobile)|tutor-see-all/.test(sel); });
 check('menu rules use tq-dash-learner', [], menuSel.filter(function (sel) { return !/body\.tq-dash-learner/.test(sel); }));
 var loose = selectors.filter(function (sel) { return !/\.tq-dash|body\.tq-dash-(learner|home)/.test(sel); });

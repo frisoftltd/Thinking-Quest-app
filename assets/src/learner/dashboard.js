@@ -10,6 +10,9 @@
  * 0.8.1: on every dashboard page of a Home learner, when Tutor shows the site name instead of a
  * dark-mode logo, the name is split into two lines in the menu ("Tangnest" over "STEM ACADEMY").
  *
+ * 0.9.3: Student demo (staff only): "Back to teacher view" in Tutor's learner view first asks
+ * Tutor to switch back to the instructor view (Tutor's own AJAX action), then follows the link.
+ *
  * Node: window is absent; only the pure helpers are exported for the unit tests.
  */
 (function () {
@@ -183,7 +186,32 @@
 		});
 	}
 
+	/** 0.9.3: Tutor's view switch before following "Back to teacher view". */
+	function switchBack(link) {
+		var url = link.getAttribute('data-tq-ajax');
+		var field = link.getAttribute('data-tq-field');
+		if (!url || !field || !window.fetch || !window.URLSearchParams || link.getAttribute('aria-busy') === 'true') {
+			return false;
+		}
+		var data = new window.URLSearchParams();
+		data.append('action', link.getAttribute('data-tq-action') || 'tutor_switch_profile');
+		data.append(field, link.getAttribute('data-tq-nonce') || '');
+		data.append('current_mode', 'student');
+		link.setAttribute('aria-busy', 'true');
+		var go = function () {
+			window.location.href = link.href;
+		};
+		window.fetch(url, { method: 'POST', credentials: 'same-origin', body: data }).then(go, go);
+		return true;
+	}
+
 	if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+		document.addEventListener('click', function (event) {
+			var link = event.target && event.target.closest ? event.target.closest('a[data-tq-demo-back][data-tq-switch-view]') : null;
+			if (link && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey && switchBack(link)) {
+				event.preventDefault();
+			}
+		});
 		window.addEventListener('pageshow', function (event) {
 			if (event.persisted && document.querySelector('[data-tq-dash]')) {
 				window.location.reload();

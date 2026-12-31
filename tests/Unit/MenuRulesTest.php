@@ -94,6 +94,10 @@ function tq_keys( array $entries ) {
 	return implode( ',', array_map( function ( $e ) { return $e['key']; }, $entries ) );
 }
 
+function tq_keys_arr( array $entries ) {
+	return array_column( $entries, 'key' );
+}
+
 echo '--- staging-like menu (Tutor Pro Calendar, no live class add-on)' . PHP_EOL;
 $staging = array(
 	'index'             => tq_item( 'Home', 'index' ),
@@ -397,17 +401,52 @@ tq_check( 'current: nothing on the home', false, M::teacher_current( $courses, '
 tq_check( 'current: ours never', false, M::teacher_current( $byg['classroom'][0], 'overview' ) );
 tq_check( 'current: live by Tutor key', true, M::teacher_current( $byg['communication'][4], 'zoom' ) );
 
-echo '--- 0.9.1 learner Notes after Tool Vault' . PHP_EOL;
+echo '--- 0.9.3 learner Notes hidden (reverses the 0.9.2 move)' . PHP_EOL;
 $withnotes = $staging + array( 'notes' => tq_item( 'Notes', 'notes' ) );
-tq_check( 'notes key: right after Tool Vault', 'index,courses,tq-tool-vault,notes,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $withnotes, $urls, $labels )['main'] ) );
+tq_check( 'notes key: not listed', 'index,courses,tq-tool-vault,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $withnotes, $urls, $labels )['main'] ) );
 tq_check( 'notes: not listed as extra', array(), M::menu( $withnotes, $urls, $labels )['extra'] );
+tq_check( 'notes: not on the phone bar or More', false, in_array( 'notes', array_merge( tq_keys_arr( M::phone( M::menu( $withnotes, $urls, $labels )['main'] )['bar'] ), tq_keys_arr( M::phone( M::menu( $withnotes, $urls, $labels )['main'] )['more'] ) ), true ) );
 $titled = $staging + array( 'pro-notebook' => tq_item( 'Notes', 'pro-notebook' ) );
-tq_check( 'item titled Notes: right after Tool Vault', 'index,courses,tq-tool-vault,pro-notebook,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $titled, $urls, $labels )['main'] ) );
+tq_check( 'item titled Notes: not listed', 'index,courses,tq-tool-vault,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $titled, $urls, $labels )['main'] ) );
 tq_check( 'no Notes: order unchanged', 'index,courses,tq-tool-vault,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $staging, $urls, $labels )['main'] ) );
 $novault = $staging;
 unset( $novault['tq-tool-vault'] );
 $novault['my-notes'] = tq_item( 'My Notes', 'my-notes' );
-tq_check( 'no Tool Vault: Notes after Courses', 'index,courses,my-notes,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $novault, $urls, $labels )['main'] ) );
+tq_check( 'no Tool Vault: my-notes key not listed', 'index,courses,my-badges,messages,live-classes,calendar,discussions,explore', tq_keys( M::menu( $novault, $urls, $labels )['main'] ) );
+$twonotes = $staging + array( 'notes' => tq_item( 'Notes', 'notes' ), 'other-notes' => tq_item( 'Notes', 'other-notes' ) );
+tq_check( 'only one Notes item is dropped (a second one stays an extra)', array( 'other-notes' ), M::menu( $twonotes, $urls, $labels )['extra'] );
+
+echo '--- 0.9.3 teacher() locked (instructor without a chapter to review)' . PHP_EOL;
+$lk  = M::teacher( $tins, array( 'overview' => 'https://example.test/dashboard/' ) + $turls, $tlab, true );
+$lkg = array();
+foreach ( $lk as $g ) {
+	foreach ( $g['entries'] as $e ) {
+		$lkg[ $e['key'] ] = $e;
+	}
+}
+tq_check( 'locked: overview links to the notice page', array( 'ours', 'https://example.test/dashboard/' ), array( $lkg['overview']['kind'], $lkg['overview']['url'] ) );
+foreach ( array( 'learners', 'activities', 'projects', 'exams', 'badges', 'messages', 'reports' ) as $k ) {
+	tq_check( 'locked: ' . $k . ' disabled, no address', array( 'disabled', '' ), array( $lkg[ $k ]['kind'], $lkg[ $k ]['url'] ) );
+}
+tq_check( 'locked: Tutor items keep working', 'tutor', $lkg['discussions']['kind'] );
+tq_check( 'locked: Live Classes from Tutor works', 'tutor', $lkg['live-classes']['kind'] );
+$lk2 = M::teacher( array(), array( 'overview' => 'https://example.test/dashboard/' ), $tlab, true );
+$k2  = array();
+foreach ( $lk2 as $g ) {
+	foreach ( $g['entries'] as $e ) {
+		$k2[ $e['key'] ] = $e['kind'];
+	}
+}
+tq_check( 'locked: Live Classes without Tutor\'s add-on disabled (not soon)', 'disabled', $k2['live-classes'] );
+tq_check( 'locked: no soon entry left', false, in_array( 'soon', $k2, true ) );
+tq_check( 'locked: account group kept', true, in_array( 'logout', array_keys( $lkg ), true ) );
+tq_check( 'locked: groups as before', array_column( M::teacher( $tins, $turls, $tlab ), 'key' ), array_column( $lk, 'key' ) );
+$lph = M::teacher_phone( $lk, 'tutor' );
+tq_check( 'locked phone: bar has no disabled entry', array(), array_values( array_filter( array_column( $lph['bar'], 'kind' ), function ( $k ) { return 'disabled' === $k; } ) ) );
+tq_check( 'locked phone: bar = overview, discussions, my-courses', 'overview,discussions,my-courses', implode( ',', array_column( $lph['bar'], 'key' ) ) );
+tq_check( 'locked phone: disabled entries under More', true, in_array( 'activities', array_column( $lph['more'], 'key' ), true ) );
+tq_check( 'disabled entry never current', false, M::is_current( $lkg['activities'], 'activities' ) );
+tq_check( 'unlocked: unchanged (activities ours)', 'ours', array_column( array_merge( ...array_column( M::teacher( $tins, $turls, $tlab ), 'entries' ) ), 'kind', 'key' )['activities'] );
 
 echo '--- 0.9.1 Tutor statistics (escape hatch)' . PHP_EOL;
 $th  = M::teacher( $tins, $turls + array( 'tutor_home' => 'https://example.test/dashboard/?tq_tutor_home=1' ), $tlab + array( 'tutor_home' => 'Tutor statistics' ) );

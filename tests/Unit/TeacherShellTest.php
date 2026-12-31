@@ -173,8 +173,11 @@ ob_start();
 $b = (string) ob_get_clean();
 tcheck( 'bar kicker', true, false !== strpos( $b, 'Chapter workspace' ) );
 tcheck( 'bar course escaped', true, false !== strpos( $b, 'Course &quot;One&quot;' ) );
-tcheck( 'teacher current', true, false !== strpos( $b, 'data-tq-switch="teacher" aria-current="page"' ) );
-tcheck( 'learner link', true, false !== strpos( $b, 'href="https://example.test/lesson/#tq-home" data-tq-switch="learner"' ) );
+// 0.9.3: one "Student demo" link replaces the Learner / Teacher switch.
+tcheck( 'no Learner / Teacher switch', false, false !== strpos( $b, 'data-tq-switch=' ) );
+tcheck( 'Student demo link', true, false !== strpos( $b, '<a class="tq-demo-btn" href="https://example.test/lesson/#tq-home" data-tq-demo>' ) );
+tcheck( 'Student demo label', true, false !== strpos( $b, '<span>Student demo</span></a>' ) );
+tcheck( 'no "Learner" word in the bar', false, false !== strpos( $b, '>Learner<' ) );
 tcheck( 'topbar marker', true, false !== strpos( $b, 'data-tq-topbar' ) );
 
 echo "--- 0.9.1 Tutor statistics\n";
@@ -190,6 +193,37 @@ tcheck( 'statistics: small item with our icon, last in Course tools', 1, preg_ma
 tcheck( 'statistics current forces Course tools open', true, false !== strpos( $s1, 'data-tq-tools data-tq-tools-current' ) && false !== strpos( $s1, 'aria-expanded="true"' ) );
 $s2 = ( new TeacherShell() )->markup( array( 'groups' => MenuRules::teacher( $tutor, $urls + array( 'tutor_home' => 'https://example.test/dashboard/?tq_tutor_home=1' ), $lab ) ) + $data );
 tcheck( 'statistics on the chapter view leaves the page', true, false !== strpos( $s2, 'href="https://example.test/dashboard/?tq_tutor_home=1" data-tq-leave' ) );
+
+echo "--- 0.9.3 disabled entries, Student demo, demo note\n";
+$lg = MenuRules::teacher( $tutor, array( 'overview' => 'https://example.test/dashboard/' ) + $urls, $lab, true );
+foreach ( $lg as $g => $group ) {
+	foreach ( $group['entries'] as $i => $e ) {
+		$lg[ $g ]['entries'][ $i ]['current'] = 'overview' === $e['key'];
+	}
+}
+$l1 = ( new TeacherShell() )->markup( array( 'id' => 'dash', 'context' => 'tutor', 'groups' => $lg, 'phone' => MenuRules::teacher_phone( $lg, 'tutor' ), 'tools_open' => true, 'switch' => array() ) + $data );
+tcheck( 'locked: overview is a current link to the notice page', 1, preg_match( '#<li class="tq-ts-item-overview"><a href="https://example.test/dashboard/" class="active" aria-current="page">#', $l1 ) );
+tcheck( 'locked: Activities is a disabled span', 1, preg_match( '#<li class="tq-ts-item-activities tq-nav-off-item"><span class="tq-nav-off" aria-disabled="true"><svg[^>]*>.*?</svg><span class="tq-nav-off__name">Activities</span></span></li>#', $l1 ) );
+tcheck( 'locked: My projects disabled', 1, preg_match( '#tq-ts-item-projects tq-nav-off-item#', $l1 ) );
+tcheck( 'locked: no "Soon" tag on disabled entries', 0, preg_match( '#tq-nav-off-item"><span class="tq-nav-off"[^>]*>(?:(?!</li>).)*tq-nav-soon__tag#', $l1 ) );
+tcheck( 'locked: disabled entries are not links', 0, preg_match( '#<a[^>]*tq-t-activities#', $l1 ) );
+tcheck( 'locked: no disabled entry is focusable', 0, preg_match( '#tq-nav-off[^>]*tabindex#', $l1 ) );
+tcheck( 'locked: Tutor items still links', true, false !== strpos( $l1, 'href="https://example.test/dashboard/quiz-attempts"' ) );
+tcheck( 'locked: phone More lists disabled entries as aria-disabled menu items', 1, preg_match( '#<li role="none" class="tq-nav-off-item"><span role="menuitem" aria-disabled="true" class="tq-nav-off">#', $l1 ) );
+tcheck( 'labels keep "My learners" (D3)', 'My learners', $lab['learners'] );
+$d1 = TeacherShell::demo_link( 'https://example.test/lesson/' );
+tcheck( 'demo link: Student demo, eye icon', 1, preg_match( '#^<a class="tq-demo-btn" href="https://example.test/lesson/" data-tq-demo><svg class="tq-nav-icon" width="18"[^>]*><path d="M2 12s3.6-7[^"]*"/></svg><span>Student demo</span></a>$#', $d1 ) );
+$d2 = TeacherShell::demo_link( 'https://example.test/lesson/?tq_view=teacher#tq-teacher', true );
+tcheck( 'back link: Back to teacher view', 1, preg_match( '#^<a class="tq-demo-btn tq-demo-btn--back" href="https://example.test/lesson/\?tq_view=teacher\#tq-teacher" data-tq-demo-back><svg[^>]*>.*</svg><span>Back to teacher view</span></a>$#', $d2 ) );
+tcheck( 'back link: no switch without a request', false, false !== strpos( $d2, 'data-tq-switch-view' ) );
+$d3 = TeacherShell::demo_link( 'https://example.test/x/', true, array( 'url' => 'https://example.test/wp-admin/admin-ajax.php', 'action' => 'tutor_switch_profile', 'field' => '_tutor_nonce', 'value' => 'n"1' ) );
+tcheck( 'back link: Tutor switch from the learner view', true, false !== strpos( $d3, 'data-tq-switch-view data-tq-mode="student" data-tq-ajax="https://example.test/wp-admin/admin-ajax.php" data-tq-action="tutor_switch_profile" data-tq-field="_tutor_nonce" data-tq-nonce="n&quot;1"' ) );
+$chrome = new \Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome();
+$h0 = $chrome->header( array( 'title' => 'Courses', 'name' => 'Ann', 'initials' => 'A' ) );
+tcheck( 'header without demo keys unchanged', '<div class="tq-topbar"><div class="tq-topbar__inner"><p class="tq-topbar__title">Courses</p><div class="tq-topbar__user"><span class="tq-topbar__name">Ann</span><span class="tq-topbar__disc" aria-hidden="true">A</span></div></div></div>', $h0 );
+$h1 = $chrome->header( array( 'title' => 'Courses', 'name' => 'Ann', 'initials' => 'A', 'demo' => $d2, 'note' => true ) );
+tcheck( 'demo header: back link between title and user', true, false !== strpos( $h1, '</p>' . $d2 . '<div class="tq-topbar__user">' ) );
+tcheck( 'demo header: one note line under the bar', 1, preg_match( '#</div></div><p class="tq-ls-note tq-topbar-note" role="note" data-tq-demo-note><b>Student demo:</b> this is what a learner sees\. [^<]+</p>$#', $h1 ) );
 
 echo "\n" . ( $checks - $failures ) . ' of ' . $checks . " checks passed.\n";
 exit( $failures > 0 ? 1 : 0 );

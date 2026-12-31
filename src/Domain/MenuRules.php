@@ -14,6 +14,8 @@
  * left out of the menu (HIDDEN keys); their pages still work.
  *
  * 0.9.1: teacher() and teacher_phone(): the staff menu in groups (chapter view and Tutor pages).
+ * 0.9.3: Tutor Pro's learner "Notes" item is no longer listed (its page still works); teacher()
+ * marks our entries 'disabled' for an instructor without a chapter to review.
  *
  * @package Tangnest\ThinkingQuest
  */
@@ -39,8 +41,8 @@ final class MenuRules {
 	const PLACED = array( 'index', 'courses', 'tq-tool-vault' );
 
 	/**
-	 * 0.9.2: Tutor Pro's learner "Notes" item goes right after Tool Vault. Its key is not known
-	 * without the Pro source: these keys, else an item titled "Notes".
+	 * 0.9.2: Tutor Pro's learner "Notes" item. Its key is not known without the Pro source: these
+	 * keys, else an item titled "Notes". 0.9.3: it is left out of the menu (main and phone).
 	 */
 	const NOTES_KEYS = array( 'notes', 'my-notes', 'note', 'tutor-notes' );
 
@@ -101,8 +103,7 @@ final class MenuRules {
 			}
 		}
 		if ( '' !== $notes ) {
-			$main[] = $items[ $notes ];
-			$used[] = $notes;
+			$used[] = $notes; // 0.9.3: not listed; the page still opens by its address.
 		}
 		$main[] = self::soon( 'my-badges', self::label( $labels, 'badges' ), 'badge' );
 		$main[] = self::soon( 'messages', self::label( $labels, 'messages' ), 'message' );
@@ -184,10 +185,13 @@ final class MenuRules {
 	 * @param array $labels 'overview', 'learners', 'activities', 'projects', 'exams', 'badges',
 	 *                      'messages', 'reports', 'live', 'profile', 'settings', 'switch', 'logout',
 	 *                      'tutor_home'.
+	 * @param bool  $locked 0.9.3: no chapter to review: every entry of ours but the Class overview
+	 *                      (and the "soon" Live Classes) has kind 'disabled'; Tutor's items work.
 	 * @return array[] Groups: array( 'key', 'entries' => entry[] ) with entries as menu(); our
-	 *                 entries have kind 'ours' (or 'soon'); the switch has kind 'switch'.
+	 *                 entries have kind 'ours' (or 'soon', or 'disabled'); the switch has kind
+	 *                 'switch'.
 	 */
-	public static function teacher( array $tutor, array $urls, array $labels ) {
+	public static function teacher( array $tutor, array $urls, array $labels, $locked = false ) {
 		$items = array();
 		foreach ( $tutor as $key => $item ) {
 			$key = (string) $key;
@@ -205,8 +209,11 @@ final class MenuRules {
 				'tutor_key'   => $key,
 			);
 		}
-		$ours = static function ( $key, $label, $url, $icon ) use ( $labels ) {
+		$ours = static function ( $key, $label, $url, $icon ) use ( $labels, $locked ) {
 			$url = (string) $url;
+			if ( $locked && 'overview' !== $key ) {
+				return self::entry( $key, self::label( $labels, $label ), '', 'disabled', $icon );
+			}
 			return self::entry( $key, self::label( $labels, $label ), $url, '' === $url ? 'soon' : 'ours', $icon );
 		};
 		$url  = static function ( $key ) use ( $urls ) {
@@ -247,7 +254,7 @@ final class MenuRules {
 			$live['title']   = self::label( $labels, 'live' );
 			$communication[] = $live;
 		} else {
-			$communication[] = self::soon( 'live-classes', self::label( $labels, 'live' ), 'video' );
+			$communication[] = $locked ? self::entry( 'live-classes', self::label( $labels, 'live' ), '', 'disabled', 'video' ) : self::soon( 'live-classes', self::label( $labels, 'live' ), 'video' );
 		}
 		$tools = array();
 		foreach ( $items as $key => $item ) {
@@ -304,7 +311,7 @@ final class MenuRules {
 		}
 		foreach ( $want as $key ) {
 			foreach ( $all as $entry ) {
-				if ( $entry['key'] === $key && 'soon' !== $entry['kind'] ) {
+				if ( $entry['key'] === $key && 'soon' !== $entry['kind'] && 'disabled' !== $entry['kind'] ) {
 					$bar[] = $entry;
 					break;
 				}
@@ -343,7 +350,7 @@ final class MenuRules {
 	 * @return bool
 	 */
 	public static function is_current( array $entry, $slug ) {
-		if ( 'soon' === $entry['kind'] || 'external' === $entry['kind'] || '' === (string) $entry['tutor_key'] ) {
+		if ( 'soon' === $entry['kind'] || 'disabled' === $entry['kind'] || 'external' === $entry['kind'] || '' === (string) $entry['tutor_key'] ) {
 			return false;
 		}
 		$key  = 'index' === $entry['tutor_key'] ? '' : (string) $entry['tutor_key'];

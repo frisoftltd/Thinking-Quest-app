@@ -125,5 +125,53 @@ tq_check( 'login: landing never the default for a failed login', true, $land !==
 tq_check( 'bare: strips scheme, query, hash, slash', 'site.test/a/b', R::bare( 'HTTPS://Site.Test/a/b/?q=1#h' ) );
 tq_check( 'bare: host only', 'site.test', R::bare( 'https://site.test/' ) );
 
+echo '--- 0.9.3 staff_kind(), staff() and demo(): user kind x view x demo x setting' . PHP_EOL;
+$base = array( 'setting' => true, 'steps' => true, 'logged_in' => true );
+$users = array(
+	// name => array( flags, expected kind ).
+	'instructor with a mapped course'   => array( array( 'landing' => 'https://example.test/lesson/?tq_view=teacher#tq-teacher', 'approved_instructor' => true ), 'reviewer' ),
+	'instructor without a course'       => array( array( 'landing' => '', 'approved_instructor' => true ), 'instructor' ),
+	'admin with private access'         => array( array( 'landing' => 'https://example.test/lesson/?tq_view=teacher#tq-teacher', 'site_admin' => true ), 'reviewer' ),
+	'admin without private access'      => array( array( 'landing' => '', 'site_admin' => true ), '' ),
+	'admin who is also an instructor'   => array( array( 'landing' => '', 'site_admin' => true, 'approved_instructor' => true ), '' ),
+	'pending instructor applicant'      => array( array( 'landing' => '', 'approved_instructor' => false ), '' ),
+	'learner'                           => array( array( 'landing' => '' ), '' ),
+);
+foreach ( $users as $name => $u ) {
+	$f = $u[0] + $base;
+	tq_check( 'kind: ' . $name, $u[1], R::staff_kind( $f ) );
+	$staffish = '' !== $u[1];
+	tq_check( 'staff, lesson page: ' . $name, $staffish, R::staff( $f + array( 'tutor_page' => false ) ) );
+	tq_check( 'staff, Tutor page, instructor view: ' . $name, $staffish, R::staff( $f + array( 'tutor_page' => true, 'instructor_view' => true ) ) );
+	tq_check( 'staff, Tutor page, learner view: ' . $name, false, R::staff( $f + array( 'tutor_page' => true, 'instructor_view' => false ) ) );
+	tq_check( 'staff, Tutor page, ?tq_demo=1: ' . $name, false, R::staff( $f + array( 'tutor_page' => true, 'instructor_view' => true, 'demo' => true ) ) );
+	tq_check( 'demo, instructor view: ' . $name, false, R::demo( $f + array( 'tutor_page' => true, 'instructor_view' => true ) ) );
+	tq_check( 'demo, learner view: ' . $name, $staffish, R::demo( $f + array( 'tutor_page' => true, 'instructor_view' => false ) ) );
+	tq_check( 'demo, ?tq_demo=1: ' . $name, $staffish, R::demo( $f + array( 'tutor_page' => true, 'instructor_view' => true, 'demo' => true ) ) );
+	tq_check( 'demo never off Tutor pages: ' . $name, false, R::demo( $f + array( 'tutor_page' => false, 'demo' => true ) ) );
+	tq_check( 'setting off: no kind: ' . $name, '', R::staff_kind( array( 'setting' => false ) + $f ) );
+	tq_check( 'setting off: no demo: ' . $name, false, R::demo( array( 'setting' => false, 'tutor_page' => true, 'demo' => true ) + $f ) );
+	foreach ( array( 'steps', 'logged_in' ) as $k ) {
+		tq_check( 'no ' . $k . ': no kind: ' . $name, '', R::staff_kind( array( $k => false ) + $f ) );
+	}
+	foreach ( array( 'admin', 'ajax', 'rest', 'xmlrpc', 'cron' ) as $k ) {
+		tq_check( $k . ' request: no kind: ' . $name, '', R::staff_kind( array( $k => true ) + $f ) );
+	}
+}
+tq_check( 'staff() without the 0.9.3 flags = 0.9.1 (landing decides)', array( true, false ), array( R::staff( $st ), R::staff( array( 'landing' => '' ) + $st ) ) );
+tq_check( 'demo_flag: "1"', true, R::demo_flag( '1' ) );
+foreach ( array( '0', '', 'yes', 'true', ' 1' ) as $v ) {
+	tq_check( 'demo_flag: ' . var_export( $v, true ), false, R::demo_flag( $v ) );
+}
+tq_check( 'demo_flag: array', false, R::demo_flag( array( '1' ) ) );
+tq_check( 'demo_flag: int', false, R::demo_flag( 1 ) );
+tq_check( 'demo_flag: null', false, R::demo_flag( null ) );
+tq_check( 'demo arg name', 'tq_demo', R::DEMO_ARG );
+// Login landing for the instructor kind: Tutor's dashboard (the notice page) as the landing.
+$li = array( 'default' => 'https://example.test/wp-admin/', 'staff' => true, 'landing' => 'https://example.test/dashboard/', 'dashboard' => 'https://example.test/dashboard/', 'admin_url' => 'https://example.test/wp-admin/' );
+tq_check( 'login, instructor kind, no request: dashboard', 'https://example.test/dashboard/', R::login_target( $li + array( 'requested' => '' ) ) );
+tq_check( 'login, instructor kind, wp-admin kept', 'https://example.test/wp-admin/', R::login_target( $li + array( 'requested' => 'https://example.test/wp-admin/edit.php' ) ) );
+tq_check( 'login, instructor kind, other page kept', 'https://example.test/wp-admin/', R::login_target( $li + array( 'requested' => 'https://example.test/courses/x/' ) ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

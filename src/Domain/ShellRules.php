@@ -2,6 +2,8 @@
 /**
  * 0.8.4: which lesson page a viewer gets (pure rules, no WordPress).
  * 0.9.1: staff() and login_target(): the staff shell on Tutor's dashboard and the landing.
+ * 0.9.3: staff_kind() (reviewer / instructor) and demo(): every approved instructor gets the
+ * teacher shell; staff in the Student demo (or Tutor's learner view) get the learner chrome.
  *
  * - 'shell'   : the 0.8.3 learner shell (a Home learner on the mapped lesson); unchanged.
  * - 'preview' : staff preview of the mapped lesson with the "New Home dashboard" setting on: the
@@ -24,6 +26,13 @@ final class ShellRules {
 
 	/** Query value that asks for today's teacher view in staff preview. */
 	const TEACHER_VIEW = 'teacher';
+
+	/** 0.9.3: staff kinds. A reviewer has a chapter to review; an instructor has none yet. */
+	const REVIEWER   = 'reviewer';
+	const INSTRUCTOR = 'instructor';
+
+	/** 0.9.3: the Student demo query argument (?tq_demo=1). */
+	const DEMO_ARG = 'tq_demo';
 
 	/**
 	 * @param array $f {
@@ -63,24 +72,83 @@ final class ShellRules {
 	 *     @type bool   $cron            A WP-Cron request.
 	 *     @type bool   $tutor_page      A Tutor dashboard page (then Tutor's view mode counts).
 	 *     @type bool   $instructor_view Tutor's instructor view mode for this user.
+	 *     @type bool   $demo            0.9.3: the Student demo was asked for (?tq_demo=1).
+	 *     @type bool   $site_admin      0.9.3: see staff_kind().
+	 *     @type bool   $approved_instructor 0.9.3: see staff_kind().
 	 * }
+	 * 0.9.3: any staff kind (staff_kind()); on a Tutor page only in Tutor's instructor view and
+	 * not in the Student demo.
+	 *
 	 * @return bool
 	 */
 	public static function staff( array $f ) {
+		if ( '' === self::staff_kind( $f ) ) {
+			return false;
+		}
+		if ( empty( $f['tutor_page'] ) ) {
+			return true;
+		}
+		return ! empty( $f['instructor_view'] ) && empty( $f['demo'] );
+	}
+
+	/**
+	 * 0.9.3: what kind of staff member this is ('' = none: learners, administrators without a
+	 * chapter to review, pending instructor applicants, any request that is not a page).
+	 *
+	 * - self::REVIEWER: has a Class overview (an instructor of a mapped course, or an
+	 *   administrator with private access): the 0.9.1 behaviour.
+	 * - self::INSTRUCTOR: an approved Tutor instructor who is not a site administrator and has no
+	 *   chapter to review: the teacher shell with the notice, no redirect.
+	 *
+	 * @param array $f staff() flags, plus {
+	 *     @type bool $site_admin          manage_options or Tutor's administrator.
+	 *     @type bool $approved_instructor Tutor's approved instructor.
+	 * }
+	 * @return string self::REVIEWER, self::INSTRUCTOR or ''.
+	 */
+	public static function staff_kind( array $f ) {
 		foreach ( array( 'setting', 'steps', 'logged_in' ) as $k ) {
 			if ( empty( $f[ $k ] ) ) {
-				return false;
+				return '';
 			}
-		}
-		if ( ! isset( $f['landing'] ) || '' === (string) $f['landing'] ) {
-			return false;
 		}
 		foreach ( array( 'admin', 'ajax', 'rest', 'xmlrpc', 'cron' ) as $k ) {
 			if ( ! empty( $f[ $k ] ) ) {
-				return false;
+				return '';
 			}
 		}
-		return empty( $f['tutor_page'] ) || ! empty( $f['instructor_view'] );
+		if ( isset( $f['landing'] ) && '' !== (string) $f['landing'] ) {
+			return self::REVIEWER;
+		}
+		if ( empty( $f['site_admin'] ) && ! empty( $f['approved_instructor'] ) ) {
+			return self::INSTRUCTOR;
+		}
+		return '';
+	}
+
+	/**
+	 * 0.9.3: does this Tutor page get the learner chrome of the Student demo? Any staff kind, on
+	 * a Tutor dashboard page, in Tutor's learner view or with ?tq_demo=1. Nothing is stored: a
+	 * page without the flag in the instructor view is the teacher shell again.
+	 *
+	 * @param array $f As staff().
+	 * @return bool
+	 */
+	public static function demo( array $f ) {
+		if ( '' === self::staff_kind( $f ) || empty( $f['tutor_page'] ) ) {
+			return false;
+		}
+		return empty( $f['instructor_view'] ) || ! empty( $f['demo'] );
+	}
+
+	/**
+	 * 0.9.3: is the raw ?tq_demo value the Student demo flag?
+	 *
+	 * @param mixed $value Raw query value.
+	 * @return bool
+	 */
+	public static function demo_flag( $value ) {
+		return is_string( $value ) && '1' === $value;
 	}
 
 	/**

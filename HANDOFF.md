@@ -2,10 +2,13 @@
 
 ## Version
 
-- Released: 0.9.2 (staff dashboard completed: "Tutor statistics" opens Tutor's instructor Home once
+- Released: 0.9.3 (owner comments: "Student demo" button for staff, notice page for an instructor
+  without a course, big course cards on Courses, learner Calendar / Discussions / Settings in our
+  colours, wider pages with no empty band, Notes item hidden).
+- Previous: 0.9.2 (staff dashboard completed: "Tutor statistics" opens Tutor's instructor Home once
   inside the shell (?tq_tutor_home=1), Tutor Pro's learner Notes item after Tool Vault, landing guard
-  cleared on logout, tab colours with 4.5:1 contrast).
-- Previous: 0.9.1 (staff dashboard: teachers land on the Class overview after logging in, one
+  cleared on logout, tab colours with 4.5:1 contrast),
+  0.9.1 (staff dashboard: teachers land on the Class overview after logging in, one
   grouped navy menu on Tutor's instructor pages and in the chapter view, menu scrolls in short windows),
   0.9.0 (teacher workspace: Class overview, review queue and step-by-step reviews with
   questions and learner replies; Tutor instructor menu item),
@@ -32,7 +35,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 14 with 0.9.0 to 0.9.2 (0.9.1 and 0.9.2 have no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
+- Database schema: 14 with 0.9.0 to 0.9.3 (0.9.1 to 0.9.3 have no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
   `tq_items.chapter_status`; it runs on the first page load after Update Now; step reviews are used only
   while the setting "New Home dashboard" is on); 13 with 0.8.0 to 0.8.4 (0.8.1 to 0.8.4 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
@@ -57,7 +60,8 @@
   look closer to the pilot released (0.8.1), slim top bar and pilot menu released (0.8.2), one app shell
   on the lesson page released (0.8.3), staff preview as the learner view released (0.8.4), setting off by default, not tested on staging.
 - Phase 7: teacher workspace and step reviews — released (0.9.0); staff dashboard (landing, grouped
-  menu on Tutor's instructor pages) released (0.9.1), completed with the escape hatch (0.9.2); class roster (My learners) not built yet; used
+  menu on Tutor's instructor pages) released (0.9.1), completed with the escape hatch (0.9.2), owner
+  comments (Student demo, notice page, course cards, widths) released (0.9.3); class roster (My learners) not built yet; used
   only with the setting on; not tested on staging.
 - Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
 
@@ -1050,8 +1054,69 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Owner comments (0.9.3)
+
+No migration (schema 14); nothing stored; setting off = exactly 0.9.2; no Tutor file edited; no learner
+work, upload, review or saved place moved or deleted. Learners see only the new Courses page, the wider
+content, the restyled Calendar / Discussions / Settings and the missing Notes item.
+
+Who gets what (only while "New Home dashboard" is on):
+
+| User kind | Who | Tutor dashboard in instructor view | Learner view or `?tq_demo=1` |
+| --- | --- | --- | --- |
+| Reviewer | has a landing: course instructor, or administrator with private access, with a published mapped chapter | staff shell, Class overview landing (as 0.9.1) | Student demo |
+| Instructor | approved Tutor instructor, not a site admin, no mapped course | staff shell; Tutor's dashboard home shows the notice page | Student demo (Tutor's own switch only) |
+| Learner and anyone else | everyone else | Tutor's own pages (as before) | learner chrome as before |
+
+- Student demo (D1): staff get a "Student demo" button in the slim bar (chapter view and Tutor's
+  instructor pages) instead of the Learner / Teacher switch. It opens the landing chapter's learner
+  preview (0.8.4, read-only). On Tutor pages the demo is the learner chrome (navy menu, slim bar, kids
+  look) and every menu link keeps `?tq_demo=1`; Tutor's own learner view also counts as demo for staff.
+  Nothing is stored: a link that loses the flag simply shows the navy teacher shell again, never a light
+  page. A one-line note sits under the slim bar ("Student demo: this is what a learner sees. Tutor's own
+  pages still use your account." on Tutor pages, "Nothing you type is saved." on the chapter preview),
+  and "Back to teacher view" returns to the landing; when Tutor's learner view is on, it first switches
+  Tutor back to the instructor view (`tutor_switch_profile`). No Student demo button for the
+  instructor kind (no chapter to preview).
+- Notice page (D2): an instructor without a mapped course lands on Tutor's dashboard home, which
+  shows "You are not assigned to a course yet ..." and "What happens next: once you are assigned,
+  reload this page and your Class overview opens here." Class overview opens the notice; Activities,
+  My projects and the Soon entries are disabled (no link, not in the Tab order, `aria-disabled`, left
+  out of the phone bar, dimmed in the More list); Tutor's items (Courses, Announcements, Discussions,
+  Profile, Settings, Log out) work. Once the instructor is assigned, the normal Class overview landing
+  returns on the next load.
+- Wording (D3, alternative): only the switch and the demo note changed; "My learners", the "Learner"
+  column, "View learner", "Waiting for the learner" and the "Learners" card are unchanged.
+- Restyle (D4): learner Calendar, Discussions (and Q&A), Account (Profile, Settings) and Courses get
+  the body class `tq-dash-restyle` and our tokens (Nunito, teal buttons and links, light surface), for
+  Home learners and the demo, light mode only (not in Tutor's dark or high-contrast modes).
+- Courses (D5): Tutor's filters `tutor_enrolled_courses_page_tabs` (only "Enrolled Courses"; the tab
+  bar is hidden; old tab URLs fall back to Enrolled through Tutor's own fallback; Wishlist and Quiz
+  Attempts still open by their own URLs), `tutor_dashboard_course_card_template` (our card template
+  `templates/tutor/dashboard/courses/course-card.php`) and, in the demo only,
+  `tutor_dashboard_courses_list` (the landing course only). Card: cover (course picture; the castle
+  picture only for a course with a Thinking Quest chapter; otherwise a plain navy cover with the
+  initials), title, progress bar and "N% complete", "Start" (0%) or "Continue" to the first lesson.
+  One card per row on phones, 2 from 768px, 3 from 1280px, 4 from 1920px. In the demo the card shows
+  0% and opens the chapter preview.
+- Widths (D6): Home learners, the demo and staff pages use the full width next to the menu with 32px
+  padding (24px below 1280px, 16px below 700px): Home, Courses, Tutor pages, chapter home, Tool Vault,
+  Class overview. Capped at 1600px: the review queue, the step review, the activity and the project
+  screens. Home hero from 1600px: the 3:1 picture keeps its own 3:1 box (no crop), at the bottom right
+  of the hero, at most as wide as leaves room for a 320px text column and a 68px gap; its left edge
+  fades into the navy.
+- Notes: Tutor Pro's learner "Notes" item is no longer shown (main menu and phone bar); its page still
+  works by URL.
+
 
 ## Tests run
+
+- 0.9.3, outside the repo unless named: `php -l` on all 122 PHP files, `node --check` on all 18
+  JS files, unit tests 29 suites 2228 checks (PHP 22 suites 1791, JS 7 suites 437; `MenuRulesTest` 155 with Notes hidden and the locked teacher menu, `ShellRulesTest` 207 with the user kinds, views and the demo flag, `TeacherShellTest` 71). 0.8.0 flow FLOWN on a local MariaDB with made-up data 883 of 883 (new: user kinds and views, login landing for the instructor kind, notice page and locked menu, Student demo on Tutor pages and the demo home, Courses filters and card).
+  Rollback: 0.8.4 code on the schema-14 database 16 of 16; 0.9.0, 0.9.2 and 0.9.3 code 6 of 6 each. Setting off compared with 0.9.2: 20 of 20 pages identical. Lesson pages compared with 0.9.2: 22 pages, every learner page identical; the two staff preview pages differ only by the Student demo note and Back to teacher view.
+  Learner dashboard compared with 0.9.2: Home identical; only Courses (cards) and the body class `tq-dash-restyle` on Calendar, Discussions and Account differ. Headless Edge: 0.9.3 suite 93 jobs 1648 of 1648 (notice page, Student demo pages, Courses cards at 390 to 2560, restyle, Home hero from 1600 to 2560 with long names: picture box 3:1, no crop, text at least 68px clear); staff shell
+  suite 44 jobs 1202 of 1202; real-keyboard check 111 of 111 (disabled entries never focused, Student demo and Back to teacher view by keyboard, the switch posted before Back follows its link, phone More list, focus rings, text contrast 4.5:1 or more, no console errors); 0.9.0 suite 246 of 246; preview 1264 of 1264, learner 1040 of 1040, Home 45 jobs, lesson 31 jobs and 0.7.1 60 jobs all passed (5 jobs that timed out under machine load passed when rerun alone); 0.8.2 menu check 2495 of 2542, the 47 differences being the intended 0.9.3 changes (Home and Tutor page caps lifted, Nunito on restyled pages, slim bar matching the restyled page surface). Leak check of the zip contents:
+  nothing new.
 
 - 0.9.2, outside the repo unless named: `php -l` on all 120 PHP files, `node --check` on all 18 JS
   files, unit tests 29 suites 2029 checks (PHP 22 suites 1612, JS 7 suites 417; `MenuRulesTest` 134
@@ -1421,6 +1486,21 @@ bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, a
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Owner comments (0.9.3) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
+report PASSED / FAILED per line, with the 0.9.0 and 0.9.2 lists if still open):
+1. Update Now; plugin 0.9.3; schema 14 unchanged.
+2. Instructor with no course: notice page; Class overview, Activities and My projects disabled;
+   Courses, Announcements and Profile work. Assign them, reload: normal Class overview.
+3. Top bar shows "Student demo". Clicking it gives the demo note and "Back to teacher view". Courses in
+   the demo shows navy learner chrome and big cards, with no Wishlist or Quiz Attempts tabs.
+4. As the test learner: big course cards with Start/Continue; no Notes item; Calendar and Settings in
+   our colours.
+5. Wide screen (50% zoom): no empty band on Home, Courses, chapter page, Tool Vault and Class overview;
+   the face and the castle are whole.
+6. Activity 1 and the teacher review screens are capped.
+7. Setting OFF: as 0.7.1.
+8. Phone 390: Courses one card per row; notice page readable.
+
 Staff dashboard completed (0.9.2) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 +
 Pro 4.2.5; report PASSED / FAILED per line, with the 0.9.0 list if not yet sent):
 1. Update Now; plugin 0.9.2; schema 14 unchanged.
@@ -1749,6 +1829,18 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Owner comments (0.9.3):
+
+- Not verifiable without the Tutor Pro source: the key of Pro's learner "Notes" item (hidden by key
+  list or title, as in 0.9.2), Pro's own learner pages and Courses markup, and how real Tutor's kids CSS
+  looks in the demo (checked against Tutor 4.2.5 free CSS on mock pages).
+- The Student demo on Tutor pages uses the staff member's own Tutor account: anything saved on
+  Tutor's own pages (profile, settings, discussions) is saved to that account. The note says so.
+- An instructor without a course has no chapter to preview, so no Student demo button; Tutor's own
+  switch still shows Tutor's learner pages in our learner chrome.
+- Home hero from 1600px with a very long name or chapter line: the hero grows taller and the picture
+  stays 3:1 at the bottom right, with navy above it.
+
 Staff dashboard completed (0.9.2):
 
 - Not verifiable without the Tutor Pro source: the key of Pro's learner "Notes" item (matched by key
@@ -2024,6 +2116,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.9.3 release: on staging, take a database backup, update, check `tq_db_version` = 14 (no
+migration), run the 0.9.3 NOT RUN list (made-up accounts only), then the 0.9.2 and 0.9.0 lists if
+still open.
 
 After the 0.9.2 release: on staging, take a database backup, update, check `tq_db_version` = 14 (no
 migration), run the 0.9.2 NOT RUN list (it replaces the 0.9.1 list; made-up accounts only), then the
