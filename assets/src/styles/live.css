@@ -306,6 +306,15 @@
 	color: #132241;
 }
 
+/* Form controls, buttons and links use the page font, not the browser's or the theme's. */
+.tq-live a,
+.tq-live button,
+.tq-live input,
+.tq-live select,
+.tq-live textarea {
+	font-family: inherit;
+}
+
 .tq-live .tq-live__head {
 	margin-bottom: 18px;
 }

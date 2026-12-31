@@ -190,6 +190,30 @@
 		});
 	}
 
+	/**
+	 * A lesson screen (.tq-work) carries a copy of the slim bar over the chapter. While a screen is
+	 * open, the bells outside it are covered: keep them out of the Tab order so Tab reaches the bell
+	 * the learner sees.
+	 */
+	function syncFocus() {
+		var roots = Array.prototype.slice.call(document.querySelectorAll('[data-tq-bell]'));
+		var screen = null;
+		roots.forEach(function (root) {
+			var w = root.closest('.tq-work');
+			if (!screen && w && w.getClientRects().length) {
+				screen = w;
+			}
+		});
+		roots.forEach(function (root) {
+			var btn = root.querySelector('[data-tq-bell-btn]');
+			if (screen && !screen.contains(root)) {
+				btn.setAttribute('tabindex', '-1');
+			} else {
+				btn.removeAttribute('tabindex');
+			}
+		});
+	}
+
 	function poll() {
 		if (document.visibilityState && document.visibilityState !== 'visible') {
 			return;
@@ -297,8 +321,17 @@
 			if (e.key !== 'Escape' && e.key !== 'Esc') {
 				return;
 			}
+			// The bell around the focus, else any open bell (a mouse click does not always focus the button).
 			var panel = e.target && e.target.closest ? e.target.closest('[data-tq-bell]') : null;
-			if (panel && !panel.querySelector('[data-tq-bell-panel]').hasAttribute('hidden')) {
+			if (!panel || panel.querySelector('[data-tq-bell-panel]').hasAttribute('hidden')) {
+				panel = null;
+				Array.prototype.forEach.call(document.querySelectorAll('[data-tq-bell]'), function (root) {
+					if (!panel && !root.querySelector('[data-tq-bell-panel]').hasAttribute('hidden')) {
+						panel = root;
+					}
+				});
+			}
+			if (panel) {
 				e.preventDefault();
 				e.stopPropagation();
 				closeAll(null);
@@ -311,6 +344,12 @@
 			}
 		});
 		setInterval(poll, POLL);
+		syncFocus();
+		window.addEventListener('hashchange', function () {
+			setTimeout(syncFocus, 0);
+			setTimeout(syncFocus, 400); // The screen is drawn after the hash change.
+		});
+		setTimeout(syncFocus, 600); // A page opened on a screen (#tq-live) draws it after load.
 		updateJoins();
 		setInterval(updateJoins, JOIN_TICK);
 	}

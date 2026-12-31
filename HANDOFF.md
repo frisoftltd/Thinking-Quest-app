@@ -2,10 +2,13 @@
 
 ## Version
 
-- Released: 0.9.3 (owner comments: "Student demo" button for staff, notice page for an instructor
+- Released: 0.10.0 (live classes and notifications: teachers plan classes with a pasted Google Meet
+  link, learners get a bell, a Live classes screen and a Next class card on Home; Join opens 10 minutes
+  before the start; mirrored to Tutor Pro's Calendar when the Google Meet add-on is on).
+- Previous: 0.9.3 (owner comments: "Student demo" button for staff, notice page for an instructor
   without a course, big course cards on Courses, learner Calendar / Discussions / Settings in our
-  colours, wider pages with no empty band, Notes item hidden).
-- Previous: 0.9.2 (staff dashboard completed: "Tutor statistics" opens Tutor's instructor Home once
+  colours, wider pages with no empty band, Notes item hidden),
+  0.9.2 (staff dashboard completed: "Tutor statistics" opens Tutor's instructor Home once
   inside the shell (?tq_tutor_home=1), Tutor Pro's learner Notes item after Tool Vault, landing guard
   cleared on logout, tab colours with 4.5:1 contrast),
   0.9.1 (staff dashboard: teachers land on the Class overview after logging in, one
@@ -35,7 +38,9 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 14 with 0.9.0 to 0.9.3 (0.9.1 to 0.9.3 have no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
+- Database schema: 15 with 0.10.0 (migration 15: tables `tq_sessions` and `tq_notifications`, dbDelta only, no
+  existing row touched; runs on the first page load after Update Now; used only while "New Home dashboard" is on);
+  14 with 0.9.0 to 0.9.3 (0.9.1 to 0.9.3 have no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
   `tq_items.chapter_status`; it runs on the first page load after Update Now; step reviews are used only
   while the setting "New Home dashboard" is on); 13 with 0.8.0 to 0.8.4 (0.8.1 to 0.8.4 have no migration; migration 13: saved places `tq_places`; it runs on the first page load after
   Update Now, no activation hook needed; the setting "New Home dashboard" stays off by default and nothing
@@ -63,7 +68,9 @@
   menu on Tutor's instructor pages) released (0.9.1), completed with the escape hatch (0.9.2), owner
   comments (Student demo, notice page, course cards, widths) released (0.9.3); class roster (My learners) not built yet; used
   only with the setting on; not tested on staging.
-- Not started (do not build yet): other file uploads, chat, notifications, exam, badges.
+- Phase 8: live classes and in-app notifications — released (0.10.0); used only with the setting on;
+  not tested on staging.
+- Not started (do not build yet): other file uploads, chat, exam, badges.
 
 ## Decisions
 
@@ -1054,6 +1061,44 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Live classes and notifications (0.10.0)
+
+Owner decision 2026-12-31: live classes run on our own table. The teacher pastes a Google Meet link; we
+never call Google's API and never use Tutor Pro's Google Meet create/delete code. Briefs (local, not in
+the repo): `briefs/0.10.0-live-classes-step-a.txt`, `0.10.0-fast-track.txt`, `0.10.0-finish.txt`.
+
+- On only when "New Home dashboard" is on AND schema 15 (`LiveService::active()`); setting off = exactly
+  0.9.3 (no bell, no menu item, no routes: REST answers 404; schema below 15: 503).
+- Migration 15: `tq_sessions` (one planned class; times in UTC; rows never deleted, a cancelled class keeps
+  its row with status `cancelled`) and `tq_notifications` (one in-app notification for one user). Tutor
+  Pro's notifications table is not used.
+- Teacher screen `#tq-t-live` (Classroom group): course select (mapped, published chapters), Plan a live
+  class form (title, date, start time in the site time zone, length 30/45/60/90/other 15-240 minutes, Meet
+  link `https://meet.google.com/abc-defg-hij` only, optional note), Edit, Cancel class. Writes: course
+  instructors and administrators with private access (same rule as reviews).
+- Learner screen `#tq-live` and menu item Live Classes (replaces Tutor Pro's zoom / google-meet item while
+  on); Home "Next class" card for 14 days ahead. Join: a link to the Meet URL, `target=_blank
+  rel=noopener`, from 10 minutes before the start (`SessionRules::EARLY = 600`) until start + length;
+  otherwise "Opens at HH:MM" (not focusable) or "Finished".
+- Notifications: learners only (never teachers or administrators), at most one per user, type and class
+  within the same minute; types planned, changed, cancelled, today. Bell in every slim bar (Home and Tutor
+  pages, lesson shell, teacher workspace, Student demo): 20 per page, Show more, Mark all as read, Esc
+  closes from anywhere and returns focus. While a lesson screen is open, the bell in the covered shell bar
+  is out of the Tab order (`syncFocus()` in bell.js). E-mail copy per type, off by default
+  (`Settings::notify_email()`), sent with `wp_mail()`; no learner text logged.
+- Day-of reminder: one WP-Cron event per class (`tq_live_reminder`, arg: id) at 07:00 site time on the day
+  (at once when planned on its own day); `reminded_at` is claimed atomically so it goes once; moving a
+  class clears it.
+- Tutor Calendar: `Integration\MeetMirror` writes a `tutor-google-meet` post (parent = course, Tutor Pro's
+  four meta keys, our `_tq_session_id`) only while Pro's Google Meet add-on is on
+  (`TutorAdapter::meet_addon_enabled()`); edit updates it; cancel (or the add-on switched off) deletes it
+  with `wp_delete_post( id, true )`. No Google event id, no attendees.
+- REST (namespace v1): GET/POST `/courses/{id}/sessions`, PUT `/sessions/{id}`, POST
+  `/sessions/{id}/cancel`, GET `/me/notifications`, POST `/me/notifications/read`; every route has a
+  permission callback; guest 401; anything else not allowed or missing 404.
+- Live classes form controls, buttons and links use the page font (`font-family: inherit`), so a theme's
+  button/link font does not leak in.
+
 ### Owner comments (0.9.3)
 
 No migration (schema 14); nothing stored; setting off = exactly 0.9.2; no Tutor file edited; no learner
@@ -1110,6 +1155,23 @@ Who gets what (only while "New Home dashboard" is on):
 
 
 ## Tests run
+
+- 0.10.0, outside the repo unless named: `php -l` on all 134 PHP files, `node --check` on all 13 asset JS
+  files, unit tests 31 suites 2385 checks (PHP 23 suites 1911, `LiveRulesTest` 85; JS 8 suites 474,
+  `live.test.js` 37). DB flow (throwaway MariaDB) 1008 of 1008, leaving schema 15. Rollback: 0.9.3 code
+  (source and the extracted 0.9.3 release zip) on that schema-15 database 14 of 14 each (no fatal, no error
+  logged, Home without a live card, new tables untouched); forward again with 0.10.0 code 5 of 5. Setting off
+  compared with 0.9.3: 20 of 20 pages identical. Headless Edge: 0.10.0 page jobs 13 jobs 429 of 429 (learner
+  Live classes with Join open and "Opens at", teacher screen and form, Home Next class, bell; 1440/1024/390);
+  real-keyboard check 90 of 90 (Join by Tab, off Join not focusable, bell Tab/Enter/Esc with focus back, the
+  bell Tab reaches is the visible one, teacher form order and focus rings, contrast, no console errors);
+  0.9.0 suite 246 of 246; 0.9.1 suite 1202 of 1202; 0.9.3 suite 1648 (3 cover pictures timed out under load,
+  passed alone); preview 1278 of 1278; learner 1040 of 1040; Home and 0.7.1 jobs passed; lesson job
+  l-act2-390 15 of 15 under Playwright (the Edge `--dump-dom` runner times out on it: runner limit);
+  0.7.1 proj-1024 reports 67 of 68 as in every release since 0.8.0: the 68th line is the driver's INFO line
+  (castle map widths), not a check; 0.8.2 menu check 2495 of 2542 with the same 47 FAIL lines as 0.9.3
+  (identical text). Leak check of the zip: against the private chapter JSON 0 new overlaps (20 accepted),
+  against the pilot HTML private fields 0 new (7 accepted).
 
 - 0.9.3, outside the repo unless named: `php -l` on all 122 PHP files, `node --check` on all 18
   JS files, unit tests 29 suites 2228 checks (PHP 22 suites 1791, JS 7 suites 437; `MenuRulesTest` 155 with Notes hidden and the locked teacher menu, `ShellRulesTest` 207 with the user kinds, views and the demo flag, `TeacherShellTest` 71). 0.8.0 flow FLOWN on a local MariaDB with made-up data 883 of 883 (new: user kinds and views, login landing for the instructor kind, notice page and locked menu, Student demo on Tutor pages and the demo home, Courses filters and card).
@@ -1486,6 +1548,22 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Live classes (0.10.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
+made-up accounts only; report PASSED / FAILED per line, with the 0.9.3 list if still open):
+1. Update Now; plugin 0.10.0; `tq_db_version` = 15; tables `tq_sessions` and `tq_notifications` exist.
+2. Setting "New Home dashboard" OFF: learner and teacher pages exactly as 0.9.3; no bell, no Live Classes.
+3. Setting ON, as the course instructor: Live classes screen; plan a class (title, date, time, length, Meet
+   link). A wrong link is refused with a clear message.
+4. As an enrolled test learner: the bell shows "New live class"; Home shows Next class; the Live classes
+   screen shows "Opens at ..." until 10 minutes before the start.
+5. Within the window: Join opens the Meet link in a new tab; after the end, "Finished".
+6. Edit the time, then cancel: the learner gets "changed" and "cancelled"; the cancelled class stays in the
+   teacher's list.
+7. Google Meet add-on ON: the class appears in Tutor's Calendar; cancelling removes it. Add-on OFF: no
+   `tutor-google-meet` post is created.
+8. Class planned for today: one "Live class today" (WP Crontrol shows `tq_live_reminder`); no e-mail unless an
+   e-mail type is ticked; another learner, a guest and a non-instructor cannot read or change it (404/401).
+
 Owner comments (0.9.3) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
 report PASSED / FAILED per line, with the 0.9.0 and 0.9.2 lists if still open):
 1. Update Now; plugin 0.9.3; schema 14 unchanged.
@@ -1829,6 +1907,17 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Live classes (0.10.0):
+
+- Not verifiable without the Tutor Pro source: Pro's Google Meet meta keys and how Pro's Calendar lists
+  the mirrored post (keys as named in the brief; the Calendar picture is a mock).
+- After a rollback to 0.9.3, mirrored Google Meet posts stay in Tutor's Calendar until deleted there or
+  cancelled after reinstalling 0.10.0.
+- On a lesson screen the slim bar exists twice (the screen carries a copy over the chapter, as since
+  0.8.3); only the visible bell is in the Tab order, but the rest of the covered bar is still reachable by
+  Tab, as in 0.9.3.
+- Notifications are polled (no push); a new one shows within the poll interval or on returning to the tab.
+
 Owner comments (0.9.3):
 
 - Not verifiable without the Tutor Pro source: the key of Pro's learner "Notes" item (hidden by key
@@ -2116,6 +2205,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.10.0 release: on staging, take a database backup, update, check `tq_db_version` = 15
+(migration 15), run the 0.10.0 NOT RUN list (made-up accounts only), then the 0.9.3 list if still open.
 
 After the 0.9.3 release: on staging, take a database backup, update, check `tq_db_version` = 14 (no
 migration), run the 0.9.3 NOT RUN list (made-up accounts only), then the 0.9.2 and 0.9.0 lists if
