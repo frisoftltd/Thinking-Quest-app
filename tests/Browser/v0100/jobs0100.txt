@@ -1,0 +1,13 @@
+l100-learner-1440|l100-learner.html?s=learner#tq-live|1440|900
+l100-learner-1024|l100-learner.html?s=learner#tq-live|1024|768
+l100-learner-390|l100-learner.html?s=learner#tq-live|390|844
+l100-later-1440|l100-learner.html?s=learner&live=later#tq-live|1440|900
+l100-later-390|l100-learner.html?s=learner&live=later#tq-live|390|844
+t100-teacher-1440|t100-teacher.html?s=teacher#tq-t-live|1440|900
+t100-teacher-1024|t100-teacher.html?s=teacher#tq-t-live|1024|768
+t100-teacher-390|t100-teacher.html?s=teacher#tq-t-live|390|844
+h100-home-1440|h100-home.html?s=home|1440|900
+h100-home-1024|h100-home.html?s=home|1024|768
+h100-home-390|h100-home.html?s=home|390|844
+h100-later-1440|h100-home-later.html?s=home&live=later|1440|900
+h100-later-390|h100-home-later.html?s=home&live=later|390|844

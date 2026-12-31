@@ -1,0 +1,1157 @@
+/*
+ * Tangnest Thinking Quest 0.8.0: the new Home inside Tutor's learner dashboard (Kids mode).
+ *
+ * Every rule is under [data-tutor-ui="kids"] .tq-dash (Tutor puts data-tutor-ui="kids" on <html>
+ * in Kids mode), except the one rule that hides Tutor's header greeting on our Home only
+ * (body.tq-dash-home, added by Integration\TutorDashboard), so Home greets the learner once.
+ *
+ * Home stays light and readable when Tutor is in dark mode: every colour is set here, none is
+ * inherited from Tutor's theme variables. Text sizes are in rem so Tutor's text-size setting
+ * (it changes the root font size) scales them; the layout wraps instead of clipping.
+ * 16px body text, 44px controls, visible focus, reduced motion.
+ * Colours: navy #132241, turquoise #06d5d9; blue activities, green project, orange
+ * examination and purple Tool Vault headers.
+ *
+ * 0.8.1: body.tq-dash-learner (a Home learner on ANY Tutor dashboard page) gets the navy menu
+ * only: sidebar, logo, Explore Courses, picture and the phone bar. Width, profile card, hero and
+ * cards stay under body.tq-dash-home (the dashboard home). The menu looks the same in Tutor's
+ * light and dark modes.
+ */
+
+body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
+	display: none;
+}
+
+/* ---------------- 0.8.1 navy menu (every dashboard page of a Home learner) ---------------- */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-layout {
+	grid-template-columns: 220px minmax(0, 1fr);
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar {
+	box-sizing: border-box;
+	padding: 25px 15px 0;
+	border-inline-end: 0;
+	background: #132241;
+	color: #e7efff;
+	color-scheme: dark;
+	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+@media (min-width: 769px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar {
+		display: flex;
+		flex-direction: column;
+	}
+
+	/* An original picture (rocket, hills, stars) at the foot of the menu; decorative only. */
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar::after {
+		content: "";
+		display: block;
+		flex: none;
+		height: 200px;
+		margin: auto -15px 0;
+		padding-top: 24px;
+		background: url("file:///@@PLUGIN_FWD@@/assets/img/sidebar-art.svg") center bottom / 220px 200px no-repeat;
+		pointer-events: none;
+	}
+}
+
+@media (max-height: 899px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar::after {
+		display: none;
+	}
+}
+
+/* Logo: Tutor's dark-mode brand logo when one is set, else the site name in white. */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar-logo {
+	height: auto;
+	min-height: 48px;
+	margin: 0 7px 18px;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	color: #ffffff;
+	text-decoration: none;
+	overflow: visible;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar-logo .tutor-brand-logo {
+	max-width: 100%;
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner.tq-dash-logo .tutor-brand-logo-light {
+	display: none;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner.tq-dash-logo .tutor-brand-logo-dark {
+	display: inline;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner.tq-dash-logo .tutor-dashboard-sidebar-logo img {
+	max-width: 100%;
+	max-height: 56px;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner:not(.tq-dash-logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo-light,
+[data-tutor-ui="kids"] body.tq-dash-learner:not(.tq-dash-logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo-dark {
+	display: none;
+}
+
+/* Without JavaScript: the site name on one line. dashboard.js splits it into two lines. */
+[data-tutor-ui="kids"] body.tq-dash-learner:not(.tq-dash-logo) .tutor-dashboard-sidebar-logo .tutor-brand-logo:not(.tq-dash-brand)::before {
+	content: attr(aria-label);
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash-brand__name {
+	display: block;
+	color: #ffffff;
+	font-size: 1.25rem;
+	font-weight: 700;
+	letter-spacing: -0.02em;
+	line-height: 1.15;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash-brand__sub {
+	display: block;
+	margin-top: 4px;
+	color: #ffffff;
+	font-size: 0.6875rem;
+	font-weight: 700;
+	letter-spacing: 0.12em;
+	line-height: 1.2;
+	text-transform: uppercase;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav {
+	padding: 0;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul {
+	gap: 7px;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li:nth-of-type(5):not(:last-of-type)::after {
+	display: none;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li a,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-see-all-courses {
+	gap: 14px;
+	padding: 14px 15px;
+	border: 0;
+	border-radius: 12px;
+	background: transparent;
+	color: #e7efff;
+	font-family: inherit;
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.25;
+	text-decoration: none;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-see-all-courses {
+	position: static;
+	width: auto;
+	margin: 7px 0 0;
+	inset: auto;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li a:hover,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-see-all-courses:hover {
+	border-radius: 12px;
+	background: #263f67;
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar .tutor-dashboard-sidebar-nav ul li a.active {
+	border-radius: 12px;
+	background: #06d5d9;
+	color: #132241;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a:focus-visible,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile a:focus-visible,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile button:focus-visible {
+	outline: 2px solid #06d5d9 !important; /* Tutor sets outline:none!important on :focus. */
+	outline-offset: 2px;
+}
+
+/* Tutor's icons take the text colour. Tutor's Kids icons are inline drawings with fixed colours;
+   painting their shapes in the text colour turns them into one-colour silhouettes. */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a svg,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile svg {
+	flex: none;
+	color: currentColor;
+}
+
+
+
+
+
+/* Phones: Tutor's bottom bar and its "More" list in the same navy. */
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile {
+	border-top-color: #132241;
+	background: #132241;
+	color-scheme: dark;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > button,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .tutor-dashboard-nav-mobile-text {
+	color: #e7efff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a:hover,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > button:hover,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a:hover .tutor-dashboard-nav-mobile-text,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > button:hover .tutor-dashboard-nav-mobile-text {
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list > li > a.active,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .active .tutor-dashboard-nav-mobile-text {
+	color: #06d5d9;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .tutor-dashboard-nav-mobile-icon {
+	border-radius: 10px;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-list .active .tutor-dashboard-nav-mobile-icon {
+	background: #06d5d9;
+	box-shadow: none;
+	color: #132241;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover {
+	border-color: #263f67;
+	background: #132241;
+	color: #e7efff;
+	color-scheme: dark;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a {
+	color: #e7efff;
+	font-size: 0.875rem;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a:hover {
+	background: #263f67;
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a.active,
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li a.active span {
+	color: #06d5d9;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile-more-popover ul li.tutor-dashboard-nav-mobile-more-back {
+	border-top-color: #263f67;
+}
+
+@media (max-width: 768px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* At exactly 768px Tutor hides both its sidebar and its phone bar: keep the phone bar. */
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile {
+		display: block;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar *,
+	[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile * {
+		transition: none !important;
+	}
+}
+
+[data-tutor-motion="reduce"][data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar *,
+[data-tutor-motion="reduce"][data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile * {
+	transition: none !important;
+}
+
+/* ---------------- 0.8.1 Home only: a wider page ---------------- */
+[data-tutor-ui="kids"] body.tq-dash-home .tutor-dashboard-layout .tutor-dashboard-page {
+	max-width: 1350px;
+	padding-inline: 24px;
+}
+
+@media (max-width: 700px) {
+	[data-tutor-ui="kids"] body.tq-dash-home .tutor-dashboard-layout .tutor-dashboard-page {
+		padding-inline: 16px;
+	}
+}
+
+[data-tutor-ui="kids"] .tq-dash {
+	--tq-navy: #132241;
+	--tq-turq: #06d5d9;
+	--tq-text: #132241;
+	--tq-muted: #44546f;
+	--tq-line: #d6dfeb;
+	--tq-blue: #1f5fd6;
+	--tq-green: #137a3d;
+	--tq-orange: #b3470b;
+	--tq-purple: #6a30c8;
+	--tq-yellow: #ffc936;
+	--tq-focus: #0b5cff;
+	color-scheme: light;
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	margin: 0 0 24px;
+	color: var(--tq-text);
+	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-size: 1rem;
+	line-height: 1.5;
+	text-align: left;
+	background: #ffffff;
+	min-width: 0;
+	contain: inline-size; /* A long course or chapter name never makes Tutor's column wider than the screen. */
+}
+
+/* Tutor's dark mode: Home stays a light panel, so the selectors' labels keep their contrast. */
+[data-tutor-theme="dark"][data-tutor-ui="kids"] .tq-dash {
+	padding: 16px;
+	border-radius: 20px;
+}
+
+[data-tutor-ui="kids"] .tq-dash *,
+[data-tutor-ui="kids"] .tq-dash *::before,
+[data-tutor-ui="kids"] .tq-dash *::after {
+	box-sizing: border-box;
+}
+
+[data-tutor-ui="kids"] .tq-dash p,
+[data-tutor-ui="kids"] .tq-dash h2,
+[data-tutor-ui="kids"] .tq-dash h3,
+[data-tutor-ui="kids"] .tq-dash h4,
+[data-tutor-ui="kids"] .tq-dash ol,
+[data-tutor-ui="kids"] .tq-dash ul {
+	margin: 0;
+	padding: 0;
+}
+
+[data-tutor-ui="kids"] .tq-dash ol,
+[data-tutor-ui="kids"] .tq-dash ul {
+	list-style: none;
+}
+
+[data-tutor-ui="kids"] .tq-dash .tq-ic {
+	display: inline-block;
+	flex: none;
+	vertical-align: middle;
+}
+
+[data-tutor-ui="kids"] .tq-dash a,
+[data-tutor-ui="kids"] .tq-dash button,
+[data-tutor-ui="kids"] .tq-dash select,
+[data-tutor-ui="kids"] .tq-dash summary {
+	font-family: inherit;
+}
+
+[data-tutor-ui="kids"] .tq-dash a:focus-visible,
+[data-tutor-ui="kids"] .tq-dash button:focus-visible,
+[data-tutor-ui="kids"] .tq-dash select:focus-visible,
+[data-tutor-ui="kids"] .tq-dash summary:focus-visible {
+	outline: 3px solid var(--tq-focus);
+	outline-offset: 3px;
+	box-shadow: 0 0 0 6px #ffffff;
+}
+
+/* ---------------- Course and chapter selectors ---------------- */
+[data-tutor-ui="kids"] .tq-dash__bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 20px;
+}
+
+[data-tutor-ui="kids"] .tq-dash__pick {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	min-width: 0;
+	max-width: 100%;
+}
+
+[data-tutor-ui="kids"] .tq-dash__pick--chapter {
+	margin-bottom: -4px;
+}
+
+[data-tutor-ui="kids"] .tq-dash__label {
+	color: var(--tq-text);
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+[data-tutor-ui="kids"] .tq-dash__select {
+	min-width: 0;
+	max-width: 100%;
+	min-height: 48px;
+	padding: 8px 40px 8px 16px;
+	border: 2px solid #b9c6d8;
+	border-radius: 14px;
+	background: #ffffff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23132241' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;
+	color: var(--tq-text);
+	font-size: 1.0625rem;
+	font-weight: 700;
+	text-overflow: ellipsis;
+	appearance: none;
+	-webkit-appearance: none;
+	cursor: pointer;
+}
+
+[data-tutor-ui="kids"] .tq-dash__go {
+	min-height: 44px;
+	padding: 8px 18px;
+	border: 2px solid var(--tq-navy);
+	border-radius: 12px;
+	background: #ffffff;
+	color: var(--tq-navy);
+	font-size: 1rem;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+/* With JavaScript the selector applies at once; the button is for pages without it. */
+[data-tutor-ui="kids"] .tq-dash--js .tq-dash__go {
+	display: none;
+}
+
+[data-tutor-ui="kids"] .tq-dash__mycourses {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-height: 44px;
+	padding: 0 4px;
+	color: #0b6b4f;
+	font-size: 1rem;
+	font-weight: 800;
+	text-decoration: none;
+}
+
+[data-tutor-ui="kids"] .tq-dash__mycourses:hover {
+	text-decoration: underline;
+}
+
+[data-tutor-ui="kids"] .tq-dash__panel {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	min-width: 0;
+}
+
+[data-tutor-ui="kids"] .tq-dash__panel[aria-busy="true"] {
+	opacity: 0.6;
+}
+
+/* ---------------- Hero ---------------- */
+[data-tutor-ui="kids"] .tq-dash-hero {
+	position: relative;
+	display: flex;
+	align-items: center;
+	min-height: clamp(280px, 28vw, 380px);
+	overflow: hidden;
+	border-radius: 24px;
+	background: var(--tq-navy);
+	color: #ffffff;
+	box-shadow: 0 6px 0 #0c1730;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__art {
+	position: absolute;
+	inset: 0;
+	display: block;
+	margin: 0;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__art img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+	object-position: right center;
+}
+
+/* Keeps the text readable over the left of the picture. */
+[data-tutor-ui="kids"] .tq-dash-hero::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: 1;
+	background: linear-gradient(90deg, rgba(19, 34, 65, 0.92) 0%, rgba(19, 34, 65, 0.78) 34%, rgba(19, 34, 65, 0) 58%);
+	pointer-events: none;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__text {
+	position: relative;
+	z-index: 2;
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+	width: min(48%, 460px);
+	padding: 32px 0 32px 44px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__eyebrow {
+	color: var(--tq-turq);
+	font-size: 0.9375rem;
+	font-weight: 800;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+	overflow-wrap: anywhere;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__title {
+	color: #ffffff;
+	font-size: clamp(2rem, 1.4rem + 1.6vw, 2.75rem);
+	font-weight: 800;
+	line-height: 1.15;
+	overflow-wrap: anywhere;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__lead {
+	color: #ffffff;
+	font-size: 1.125rem;
+	font-weight: 700;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__progress {
+	width: 100%;
+	max-width: 330px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__plabel {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	margin-bottom: 6px;
+	color: #ffffff;
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+[data-tutor-ui="kids"] .tq-dash-meter {
+	height: 14px;
+	overflow: hidden;
+	border: 2px solid #8fa3c4;
+	border-radius: 999px;
+	background: #0c1730;
+}
+
+[data-tutor-ui="kids"] .tq-dash-meter > span {
+	display: block;
+	height: 100%;
+	border-radius: 999px;
+	background: var(--tq-turq);
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__count {
+	margin-top: 6px;
+	color: #dfe8f6;
+	font-size: 1rem;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__note {
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	color: #ffffff;
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__note .tq-ic {
+	margin-top: 3px;
+	color: var(--tq-yellow);
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 10px;
+	min-height: 52px;
+	margin-top: 6px;
+	padding: 10px 24px;
+	border-radius: 14px;
+	background: var(--tq-yellow);
+	color: var(--tq-navy);
+	font-size: 1.0625rem;
+	font-weight: 800;
+	text-decoration: none;
+	box-shadow: 0 4px 0 #c98f00;
+	transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__btn:hover {
+	transform: translateY(-1px);
+	box-shadow: 0 5px 0 #c98f00;
+	color: var(--tq-navy);
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__btn:focus-visible {
+	outline-color: #ffffff;
+	box-shadow: 0 0 0 6px var(--tq-navy);
+}
+
+/* ---------------- Cards ---------------- */
+[data-tutor-ui="kids"] .tq-dash-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+	align-items: start;
+	gap: 18px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-grid--one {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+[data-tutor-ui="kids"] .tq-dash-col {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	min-width: 0;
+}
+
+/* 0.8.1: the pilot's card look: header colour, darker tone, light base. */
+[data-tutor-ui="kids"] .tq-dash-card {
+	--tq-head: #2464dc;
+	--tq-tone: #15499d;
+	--tq-tint: #dfedff;
+	--tq-edge: #bccff4;
+	overflow: hidden;
+	border: 1px solid var(--tq-head);
+	border-radius: 19px;
+	background-color: var(--tq-tint);
+	background-image: linear-gradient(125deg, var(--tq-tint), #ffffff 140%);
+	color: var(--tq-text);
+	box-shadow: 0 4px 0 var(--tq-edge);
+	box-shadow: 0 4px 0 color-mix(in srgb, var(--tq-head) 28%, white);
+}
+
+[data-tutor-ui="kids"] .tq-dash-card--project {
+	--tq-head: #108344;
+	--tq-tone: #076634;
+	--tq-tint: #d8fae5;
+	--tq-edge: #bcdec9;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card--exam {
+	--tq-head: #bc4a06;
+	--tq-tone: #963809;
+	--tq-tint: #ffead7;
+	--tq-edge: #eecab4;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card--vault {
+	--tq-head: #7436d3;
+	--tq-tone: #5725aa;
+	--tq-tint: #efe5ff;
+	--tq-edge: #d5c3f2;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card--topics {
+	--tq-head: #0f6c78;
+	--tq-tone: #0b525b;
+	--tq-tint: #e0f6f8;
+	--tq-edge: #bfd9dd;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card > *:not(.tq-dash-card__head) {
+	margin-right: 20px;
+	margin-left: 20px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card > *:last-child {
+	margin-bottom: 20px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+	min-height: 55px;
+	margin: 0 0 14px;
+	padding: 12px 20px;
+	border-radius: 17px 17px 0 0;
+	background-color: var(--tq-head); /* Kept under the gradient, and alone where color-mix is not supported. */
+	background-image: linear-gradient(115deg, var(--tq-head), color-mix(in srgb, var(--tq-head) 91%, black));
+	color: #ffffff;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card__title {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+	color: #ffffff;
+	font-size: 1.25rem;
+	font-weight: 700;
+	line-height: 1.25;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card__badge {
+	padding: 2px 12px;
+	border-radius: 999px;
+	background: #ffffff;
+	color: var(--tq-head);
+	font-size: 0.9375rem;
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+[data-tutor-ui="kids"] .tq-dash .tq-dash-card__sub {
+	margin-bottom: 9px;
+	color: #52617b;
+	font-size: 0.9375rem;
+	font-weight: 400;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card__text,
+[data-tutor-ui="kids"] .tq-dash-card__more {
+	margin-bottom: 12px;
+	color: var(--tq-text);
+	font-size: 1rem;
+}
+
+/* Activity and topic rows. */
+[data-tutor-ui="kids"] .tq-dash-rows {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-row {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	min-height: 72px;
+	padding: 12px 14px 12px 12px;
+	border: 2px solid var(--tq-line);
+	border-radius: 16px;
+	background: #ffffff;
+	color: var(--tq-text);
+	text-decoration: none;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-row:hover {
+	border-color: var(--tq-head);
+	color: var(--tq-text);
+}
+
+[data-tutor-ui="kids"] .tq-dash-row--locked {
+	border-style: dashed;
+	background: #f6f8fb;
+}
+
+[data-tutor-ui="kids"] .tq-dash-row__n {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: var(--tq-head);
+	color: #ffffff;
+	font-size: 1.125rem;
+	font-weight: 800;
+	box-shadow: 0 3px 0 var(--tq-navy);
+}
+
+[data-tutor-ui="kids"] .tq-dash-row--locked .tq-dash-row__n {
+	background: #6b7a92;
+}
+
+[data-tutor-ui="kids"] .tq-dash-row__body {
+	display: flex;
+	flex: 1 1 auto;
+	flex-direction: column;
+	min-width: 0;
+}
+
+[data-tutor-ui="kids"] .tq-dash-row__k {
+	color: var(--tq-muted);
+	font-size: 1rem;
+}
+
+[data-tutor-ui="kids"] .tq-dash-row__t {
+	color: var(--tq-text);
+	font-size: 1.0625rem;
+	font-weight: 800;
+	overflow-wrap: anywhere;
+}
+
+[data-tutor-ui="kids"] .tq-dash-row__s {
+	color: var(--tq-muted);
+	font-size: 1rem;
+}
+
+[data-tutor-ui="kids"] .tq-dash-row > .tq-ic {
+	color: var(--tq-muted);
+}
+
+/* Status: always an icon and a word, never colour alone. */
+[data-tutor-ui="kids"] .tq-dash-pill {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 10px;
+	border: 1px solid transparent;
+	border-radius: 999px;
+	background: #e3ecfb;
+	color: #12408f;
+	font-size: 0.9375rem;
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+[data-tutor-ui="kids"] .tq-dash-card__head .tq-dash-pill {
+	background: #ffffff;
+	color: var(--tq-text);
+}
+
+[data-tutor-ui="kids"] .tq-dash-pill--continue,
+[data-tutor-ui="kids"] .tq-dash-pill--started {
+	background: #fff1c7;
+	color: #6b4a00;
+}
+
+[data-tutor-ui="kids"] .tq-dash-pill--submitted,
+[data-tutor-ui="kids"] .tq-dash-pill--soon {
+	background: #ece6fb;
+	color: #4a2a91;
+}
+
+[data-tutor-ui="kids"] .tq-dash-pill--revise {
+	background: #ffe3d4;
+	color: #8a2f00;
+}
+
+[data-tutor-ui="kids"] .tq-dash-pill--verified,
+[data-tutor-ui="kids"] .tq-dash-pill--done {
+	background: #dcf3e4;
+	color: #0d5a2b;
+}
+
+[data-tutor-ui="kids"] .tq-dash-pill--locked,
+[data-tutor-ui="kids"] .tq-dash-pill--todo {
+	background: #e6eaf0;
+	color: #36445c;
+}
+
+/* Buttons and chips inside cards. */
+[data-tutor-ui="kids"] .tq-dash-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 44px;
+	padding: 8px 18px;
+	border: 2px solid var(--tq-head, var(--tq-navy));
+	border-radius: 12px;
+	background: var(--tq-head, var(--tq-navy));
+	color: #ffffff;
+	font-size: 1rem;
+	font-weight: 800;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+[data-tutor-ui="kids"] .tq-dash-btn:hover {
+	color: #ffffff;
+	filter: brightness(1.08);
+}
+
+[data-tutor-ui="kids"] .tq-dash-btn--plain {
+	background: #ffffff;
+	color: var(--tq-head, var(--tq-navy));
+}
+
+[data-tutor-ui="kids"] .tq-dash-btn--plain:hover {
+	color: var(--tq-head, var(--tq-navy));
+}
+
+[data-tutor-ui="kids"] .tq-dash-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+	margin-bottom: 14px;
+}
+
+/* 0.8.1: filled chips (yellow, blue, aqua in turn), like the pilot. */
+[data-tutor-ui="kids"] .tq-dash-chip {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 6px 14px;
+	border: 1px solid #ffffff;
+	border-radius: 8px;
+	background: #fff2ce;
+	color: #744600;
+	font-size: 0.9375rem;
+	font-weight: 700;
+	text-decoration: none;
+	box-shadow: 0 3px 0 #bcb9df;
+}
+
+[data-tutor-ui="kids"] .tq-dash-chip--1 {
+	background: #dbeaff;
+	color: #124f99;
+}
+
+[data-tutor-ui="kids"] .tq-dash-chip--2 {
+	background: #d3f8f4;
+	color: #006662;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-chip:hover {
+	border-color: currentColor;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-chip--0:hover {
+	color: #744600;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-chip--1:hover {
+	color: #124f99;
+}
+
+[data-tutor-ui="kids"] a.tq-dash-chip--2:hover {
+	color: #006662;
+}
+
+/* 0.8.1: an outlined panel link (Open Tool Vault). */
+[data-tutor-ui="kids"] .tq-dash-btn--line {
+	padding: 7px 13px;
+	border: 1px solid currentColor;
+	background: #ffffff;
+	color: var(--tq-tone, var(--tq-navy));
+}
+
+[data-tutor-ui="kids"] .tq-dash-btn--line:hover {
+	background: var(--tq-tint, #ffffff);
+	color: var(--tq-tone, var(--tq-navy));
+	filter: none;
+}
+
+/* "How to unlock" (a native disclosure). */
+[data-tutor-ui="kids"] .tq-dash-unlock > summary {
+	list-style: none;
+}
+
+[data-tutor-ui="kids"] .tq-dash-unlock > summary::-webkit-details-marker {
+	display: none;
+}
+
+[data-tutor-ui="kids"] .tq-dash-unlock > summary::after {
+	content: "";
+	width: 8px;
+	height: 8px;
+	margin-left: 4px;
+	border-right: 2px solid currentColor;
+	border-bottom: 2px solid currentColor;
+	transform: rotate(-45deg);
+}
+
+[data-tutor-ui="kids"] .tq-dash-unlock[open] > summary::after {
+	transform: rotate(45deg);
+}
+
+[data-tutor-ui="kids"] .tq-dash-unlock > p {
+	margin: 12px 0 6px;
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+[data-tutor-ui="kids"] .tq-dash-unlock__list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-unlock__list li {
+	padding: 8px 12px;
+	border-radius: 10px;
+	background: #ffffff;
+	font-size: 1rem;
+}
+
+[data-tutor-ui="kids"] .tq-dash-split {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin-bottom: 12px;
+	font-size: 1rem;
+}
+
+/* No content, zero and error states. */
+[data-tutor-ui="kids"] .tq-dash-state {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 24px;
+	border: 2px solid var(--tq-line);
+	border-radius: 20px;
+	background: #ffffff;
+	color: var(--tq-text);
+}
+
+[data-tutor-ui="kids"] .tq-dash-state--error {
+	border-color: #e3a08b;
+	background: #fff4ef;
+}
+
+[data-tutor-ui="kids"] .tq-dash-state__title {
+	color: var(--tq-text);
+	font-size: 1.375rem;
+	font-weight: 800;
+}
+
+[data-tutor-ui="kids"] .tq-dash-state__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 10px;
+}
+
+[data-tutor-ui="kids"] .tq-dash-state .tq-dash-btn {
+	--tq-head: var(--tq-navy);
+}
+
+/* ---------------- Tutor's high contrast ---------------- */
+[data-tutor-contrast="high"][data-tutor-ui="kids"] .tq-dash {
+	--tq-muted: #1d2b44;
+	--tq-line: #45536b;
+}
+
+[data-tutor-contrast="high"][data-tutor-ui="kids"] .tq-dash-card,
+[data-tutor-contrast="high"][data-tutor-ui="kids"] .tq-dash-row,
+[data-tutor-contrast="high"][data-tutor-ui="kids"] .tq-dash-pill,
+[data-tutor-contrast="high"][data-tutor-ui="kids"] .tq-dash-chip,
+[data-tutor-contrast="high"][data-tutor-ui="kids"] .tq-dash__select {
+	border-color: #132241;
+}
+
+[data-tutor-contrast="high"][data-tutor-ui="kids"] .tq-dash-hero::before {
+	background: linear-gradient(90deg, rgba(10, 18, 36, 0.97) 0%, rgba(10, 18, 36, 0.9) 45%, rgba(10, 18, 36, 0) 64%);
+}
+
+/* ---------------- Tablet and phone ---------------- */
+@media (max-width: 1100px) {
+	[data-tutor-ui="kids"] .tq-dash-hero__text {
+		width: min(56%, 460px);
+		padding-left: 32px;
+	}
+}
+
+@media (max-width: 900px) {
+	[data-tutor-ui="kids"] .tq-dash-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 700px) {
+	[data-tutor-ui="kids"] .tq-dash-hero {
+		flex-direction: column;
+		align-items: stretch;
+		min-height: 0;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-hero__art {
+		position: relative;
+		inset: auto;
+		order: -1; /* The picture sits above the text on phones. */
+		aspect-ratio: 3 / 1.25;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-hero__art img {
+		object-position: 72% center;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-hero::before {
+		display: none;
+	}
+
+	/* The bottom of the picture fades into the navy, under the chapter line, whatever the text length. */
+	[data-tutor-ui="kids"] .tq-dash-hero__art::after {
+		content: "";
+		position: absolute;
+		inset: 0;
+		background: linear-gradient(180deg, rgba(19, 34, 65, 0) 38%, rgba(19, 34, 65, 0.88) 74%, rgba(19, 34, 65, 1) 100%);
+		pointer-events: none;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-hero__text {
+		width: 100%;
+		margin-top: -38px;
+		padding: 0 18px 22px;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-hero__progress {
+		max-width: none;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-card > *:not(.tq-dash-card__head) {
+		margin-right: 14px;
+		margin-left: 14px;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-card__head {
+		padding: 12px 14px;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-row {
+		flex-wrap: wrap;
+		align-items: flex-start;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-row__body {
+		flex-basis: calc(100% - 100px);
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-row .tq-dash-pill {
+		order: 3;
+		margin-left: 54px;
+	}
+
+	[data-tutor-ui="kids"] a.tq-dash-row > .tq-ic {
+		align-self: center;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash__pick,
+	[data-tutor-ui="kids"] .tq-dash__select {
+		width: 100%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	[data-tutor-ui="kids"] .tq-dash-hero__btn {
+		transition: none;
+	}
+
+	[data-tutor-ui="kids"] .tq-dash-hero__btn:hover {
+		transform: none;
+	}
+}
+
+[data-tutor-motion="reduce"][data-tutor-ui="kids"] .tq-dash-hero__btn {
+	transition: none;
+}
+
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a svg,[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile svg{filter:grayscale(1) brightness(1.7) contrast(1.1)}
+[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-sidebar a.active svg,[data-tutor-ui="kids"] body.tq-dash-learner .tutor-dashboard-nav-mobile .active svg{filter:grayscale(1) brightness(.35) contrast(1.3)}

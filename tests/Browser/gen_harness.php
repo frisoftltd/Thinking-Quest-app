@@ -1,0 +1,81 @@
+<?php
+// Renders the real chapter home with WordPress stubbed, into a scratch test page (not WordPress).
+define( 'ABSPATH', __DIR__ . '/' ); define( 'TQ_PLUGIN_DIR', $argv[1] . '/' ); define( 'TQ_PLUGIN_URL', 'x/' ); define( 'TQ_VERSION', 't' );
+$GLOBALS['world'] = getenv( 'TQ_WORLD' ) ?: 'v2'; // 0.6.0: v2 = schema 10 (0.5.1 behaviour), v3 = schema 11.
+$mode = $argv[2] ?? 'learner'; $GLOBALS['mode'] = $mode; $page = $argv[3] ?? 'plain'; $GLOBALS['page'] = $page;
+function esc_url( $u ) { return esc_html( $u ); }
+function __( $s ) { return $s; } function esc_html__( $s ) { return esc_html( $s ); } function esc_html_e( $s ) { echo esc_html( $s ); }
+function esc_html( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' ); } function esc_attr( $s ) { return esc_html( $s ); } function esc_url_raw( $u ) { return $u; }
+function shortcode_atts( $d, $a ) { return array_merge( $d, array_intersect_key( $a, $d ) ); } function sanitize_key( $k ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/i', '', $k ) ); }
+function wp_get_current_user() { return (object) array( 'ID' => 10, 'display_name' => 'alex.k' ); } function get_user_meta( $id, $k, $single ) { return 'first_name' === $k ? ( getenv( 'TQ_NAME' ) ?: 'Alex' ) : ''; } function get_current_user_id() { return 10; }
+function get_the_ID() { return 'lesson' === $GLOBALS['page'] ? 77 : 78; } function get_queried_object_id() { return get_the_ID(); } function get_option( $k, $d = false ) { return 'tq_db_version' === $k ? ( 'notready' === ( $GLOBALS['mode'] ?? '' ) ? 5 : ( 'v7' === $GLOBALS['world'] ? 12 : ( in_array( $GLOBALS['world'], array( 'v3', 'v7' ), true ) ? 11 : 10 ) ) ) : $d; } function _n( $a, $b, $n ) { return 1 === (int) $n ? $a : $b; } function wp_style_is() { return true; } function wp_script_is() { return true; }
+function esc_attr_e( $s ) { echo esc_attr( $s ); } function esc_attr__( $s ) { return esc_attr( $s ); } function add_shortcode() {} function add_action() {} function add_filter() {} function disabled( $d ) { if ( $d ) { echo ' disabled="disabled"'; } } function selected( $a, $b = true ) { if ( (string) $a === (string) $b ) { echo ' selected="selected"'; } }
+function rest_url( $p ) { return 'https://example.test/wp-json/' . $p; } function wp_create_nonce() { return 'abc123def0'; } function admin_url( $p ) { return 'https://example.test/wp-admin/' . $p; }
+function add_query_arg( $k, $v, $u ) { return $u . '?' . $k . '=' . $v; } function wp_json_encode( $v ) { return json_encode( $v ); }
+function wp_list_pluck( $l, $f ) { return array_map( function ( $x ) use ( $f ) { return $x[ $f ]; }, $l ); }
+
+if ( ! defined( 'ARRAY_A' ) ) { define( 'ARRAY_A', 'ARRAY_A' ); }
+$GLOBALS['wpdb'] = new class { public $prefix = 'wp_'; function prepare( $q, $args ) { return array( $q, (array) $args ); } function get_results( $p ) { $ids = array_map( 'intval', $p[1] ); $long = getenv( 'TQ_LONGFB' ) ? str_repeat( 'Explain how the robot turns at each corner and why the distance matters for the castle route. ', 6 ) : ''; $rows = array(); if ( getenv( 'TQ_HOME' ) === 'progress' ) { $rows[] = array( 'id' => 1, 'item_id' => 15, 'submission_id' => 1, 'reviewer_id' => 30, 'decision' => 'verified', 'comment' => 'Synthetic note: clear steps, well done.', 'created_at' => '2026-12-21 09:00:00' ); $rows[] = array( 'id' => 2, 'item_id' => 16, 'submission_id' => 2, 'reviewer_id' => 30, 'decision' => 'revision', 'comment' => '' !== $long ? $long : 'Synthetic note: add one more test and say what changed.', 'created_at' => '2026-12-22 10:30:00' ); $rows[] = array( 'id' => 3, 'item_id' => 999, 'submission_id' => 3, 'reviewer_id' => 30, 'decision' => 'revision', 'comment' => 'OTHER LEARNER NOTE', 'created_at' => '2026-12-23 10:30:00' ); } return array_values( array_filter( $rows, function ( $r ) use ( $ids ) { return in_array( (int) $r['item_id'], $ids, true ); } ) ); } };
+spl_autoload_register( function ( $c ) { $p = 'Tangnest\\ThinkingQuest\\'; if ( 0 === strpos( $c, $p ) ) { require TQ_PLUGIN_DIR . 'src/' . str_replace( '\\', '/', substr( $c, strlen( $p ) ) ) . '.php'; } } );
+use Tangnest\ThinkingQuest\Frontend\ChapterShortcode; use Tangnest\ThinkingQuest\Domain\WorkService;
+$content = require TQ_PLUGIN_DIR . 'content/chapter-01/v2.php';
+$content3 = require TQ_PLUGIN_DIR . 'content/chapter-01/v3.php';
+$prop = function ( $obj, $p, $v ) { $x = new ReflectionProperty( $obj, $p ); $x->setAccessible( true ); $x->setValue( $obj, $v ); };
+$work = ( new ReflectionClass( WorkService::class ) )->newInstanceWithoutConstructor();
+$prop( $work, 'content', new class( $content, $content3 ) { private $c; private $c3; function __construct( $c, $c3 ) { $this->c = $c; $this->c3 = $c3; } function published_for() { return array( 'id' => 9, 'chapter_id' => 1, 'version_no' => 2, 'schema_version' => 2, 'content' => $this->c ); } function activity_version_for() { return in_array( $GLOBALS['world'], array( 'v3', 'v7' ), true ) ? array( 'id' => 13, 'chapter_id' => 1, 'version_no' => 3, 'schema_version' => 3, 'content' => $this->c3 ) : null; } function version( $ch, $id ) { return 13 === (int) $id ? $this->activity_version_for() : ( 9 === (int) $id ? $this->published_for() : null ); } } );
+$GLOBALS['mode'] = $mode;
+$prop( $work, 'items', new class { function ensure( $course, $user, $ch, $keys ) { $out = array(); foreach ( $keys as $i => $k ) { $out[ $k ] = array( 'id' => 15 + $i, 'course_id' => 5, 'user_id' => 10, 'chapter_id' => 1, 'item_key' => $k, 'status' => ( 'unlocked' === $GLOBALS['mode'] && 0 === strpos( $k, 'activity-' ) ) ? 'verified' : ( getenv( 'TQ_HOME' ) === 'progress' ? ( array( 'activity-1' => 'verified', 'activity-2' => 'revision' )[ $k ] ?? 'draft' ) : 'draft' ), 'draft' => ( getenv( 'TQ_HOME' ) === 'progress' && in_array( $k, array( 'activity-3', 'stage-1' ), true ) ) ? array( 'text' => 'synthetic' ) : null, 'current_submission_id' => 0, 'file_id' => 0, 'content_version_id' => 0, 'lock_version' => 0, 'created_at' => '', 'updated_at' => '2026-12-23 10:00:00' ); } return $out; } } );
+$prop( $work, 'access', null );
+$sc = ( new ReflectionClass( ChapterShortcode::class ) )->newInstanceWithoutConstructor();
+$prop( $sc, 'chapters', new class { function programme_title() { return 'Foundation Programme 2027'; } function find_by_slug() { return array( 'id' => 1, 'slug' => 'chapter-01', 'position' => 1, 'title' => 'I Can Control a Robot', 'programme_id' => 1, 'tutor_course_id' => 5, 'tutor_lesson_id' => 77, 'published_version_id' => 9, 'status' => 'published' ); } function all() { $out = array( array( 'id' => 1, 'slug' => 'chapter-01', 'position' => 1, 'title' => 'I Can Control a Robot', 'programme_id' => 1, 'status' => 'published' ) ); for ( $n = 2; $n <= 6; $n++ ) { $out[] = array( 'id' => $n, 'slug' => 'chapter-0' . $n, 'position' => $n, 'title' => 'Chapter ' . $n, 'programme_id' => 1, 'status' => 'unpublished' ); } return $out; } } );
+$prop( $sc, 'access', new class { function can_view_chapter() { return true; } function subject_for_chapter() { if ( 'teacher' === $GLOBALS['mode'] ) { return new Tangnest\ThinkingQuest\Access\Subject( 30, false, false, false, true, true ); } return new Tangnest\ThinkingQuest\Access\Subject( 10, 'preview' === $GLOBALS['mode'], false, 'preview' !== $GLOBALS['mode'], false, true ); } function can_review_chapter() { return 'teacher' === $GLOBALS['mode']; } function role_label() { return 'preview' === $GLOBALS['mode'] ? 'Administrator' : ( 'teacher' === $GLOBALS['mode'] ? 'Instructor' : 'Learner' ); } } );
+$GLOBALS['preview_js'] = ( in_array( $GLOBALS['world'], array( 'v3', 'v7' ), true ) ? '<script>window.__V3=true;window.__CONTENT3=' . json_encode( $content3, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ) . ';</script>' : '' ) . ( 'teacher' === $mode ? '<script>window.__previewMode=true;window.__teacher=true;</script>' : '' ) . ( 'feedback' === $mode ? '<script>window.__fb=true;</script>' : '' ) . ( 'preview' === $mode ? '<script>window.__previewMode=true;</script>' : '' ) . ( 'unlocked' === $mode ? '<script>window.__unlock=true;</script>' : '' );
+$GLOBALS['preview_js'] .= ( getenv( 'TQ_HOME' ) === 'progress' ? '<script>window.__prog=true;</script>' : '' ) . ( getenv( 'TQ_LONGFB' ) ? '<script>window.__longfb=true;</script>' : '' );
+$prop( $sc, 'progress', new class { function create_if_missing() { return array( 'id' => 12 ); } function position() { $p = getenv( 'TQ_POS' ); if ( ! $p ) { return null; } $x = explode( ':', $p ); return array( 'resume_kind' => $x[0], 'resume_key' => $x[1] ?? '', 'resume_step' => $x[2] ?? '', 'resume_field' => $x[3] ?? '', 'resume_content_version_id' => (int) ( $x[4] ?? 13 ), 'resume_at' => '2026-12-24 10:00:00' ); } } );
+$prop( $sc, 'normalizer', new class { function recover_named( $a ) { return $a; } function clean_value( $v ) { return $v; } } );
+$prop( $sc, 'work', $work );
+$prop( $sc, 'home', new Tangnest\ThinkingQuest\Frontend\ChapterHome() );
+$prop( $sc, 'adapter', new class { function course_url( $id ) { return 5 === (int) $id ? 'https://example.test/courses/computer-science/' : ''; } function ajax_nonce() { return 'n0nce'; } } );
+$html = $sc->render( array( 'chapter' => 'chapter-01' ) );
+$base = 'file:///' . str_replace( '\\', '/', TQ_PLUGIN_DIR );
+$json = json_encode( $content, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
+$head = "<!DOCTYPE html><html lang=\"en-GB\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">";
+$hostile = "button,input,textarea,select,a{color:red;background:yellow;border-radius:0;font-family:serif} h2,h3,h4{font-size:9px;text-transform:uppercase;font-family:serif;letter-spacing:.3em} ul,ol{margin:40px;padding:40px} li{margin:20px}";
+$ours = "<link rel=\"stylesheet\" href=\"{$base}assets/src/styles/chapter.css\"><link rel=\"stylesheet\" href=\"{$base}assets/src/styles/work.css\"><link rel=\"stylesheet\" href=\"{$base}assets/src/styles/workspace.css\">";
+$scripts = "<script src=\"{$base}assets/src/shared/route-math.js\"></script><script src=\"{$base}assets/src/shared/castle-map.js\"></script><script src=\"{$base}assets/src/learner/project.js\"></script><script src=\"{$base}assets/src/teacher/review.js\"></script><script src=\"{$base}assets/src/learner/activity3.js\"></script><script src=\"{$base}assets/src/learner/workspace.js\"></script><script src=\"{$base}assets/src/learner/work.js\"></script>";
+if ( 'plain' === $page ) {
+	echo $head . $ours
+		. "<style>body{margin:0;background:#eef6fb;font-family:sans-serif} .page{max-width:1000px;margin:0 auto;padding:16px} $hostile</style>"
+		. "<script>window.__CONTENT=$json;</script>" . $GLOBALS['preview_js'] . "<script src=\"mock.js\"></script><script src=\"mockreview.js\"></script></head><body><div class=\"page\">$html</div>"
+		. $scripts . "<script src=\"" . ( $GLOBALS['argv'][4] ?? 'drive.js' ) . "\"></script></body></html>";
+	return;
+}
+// Tutor 4.2.5 learning-area structure (templates/learning-area/index.php, components/header.php,
+// components/sidebar.php, lesson/content.php) with Tutor's real CSS from the local copy.
+$tutor = 'file:///' . str_replace( '\\', '/', __DIR__ ) . '/tutor-4.2.5/tutor/assets/css/';
+$items = '';
+foreach ( array( 'Welcome', 'Chapter 1: I Can Control a Robot', 'Chapter 2: Loops', 'Chapter 3: Sensors', 'Chapter 4: Decisions', 'Chapter 5: Debugging', 'Chapter 6: Final project' ) as $i => $t ) {
+	$items .= '<a class="tutor-learning-nav-item' . ( 1 === $i ? ' active' : '' ) . '" href="#">' . esc_html( $t ) . '</a>';
+}
+$body_class = 'lesson' === $page ? 'tq-chapter-lesson admin-bar' . ( 'v7' === $GLOBALS['world'] ? ' tq-ws' : '' ) : 'admin-bar';
+echo $head . "<link rel=\"stylesheet\" href=\"{$tutor}tutor-core.min.css\"><link rel=\"stylesheet\" href=\"{$tutor}tutor-learning-area.min.css\">" . $ours
+	. "<style>html{margin-top:32px} #wpadminbar{position:fixed;top:0;left:0;right:0;height:32px;z-index:99999;background:#1d2327;color:#fff;font:13px sans-serif;line-height:32px;padding-left:12px}"
+	. "@media screen and (max-width:782px){html{margin-top:46px} #wpadminbar{height:46px;line-height:46px}} @media screen and (max-width:600px){#wpadminbar{position:absolute}}"
+	. "body{margin:0;font-family:sans-serif} .tutor-learning-sidebar{transition:none!important} $hostile" . ( 'theme' === ( $GLOBALS['argv'][4] ?? '' ) ? ' .tutor-learning-area-content{transform:translateZ(0)}' : '' ) . "</style>"
+	. "<script>window.__CONTENT=$json;</script>" . $GLOBALS['preview_js'] . "<script src=\"mock.js\"></script><script src=\"mockreview.js\"></script></head>"
+	. "<body class=\"$body_class\"><div id=\"wpadminbar\">Admin bar (mock)</div>"
+	. "<div class=\"tutor-learning-page\"><div class=\"tutor-learning-area tutor-has-admin-bar\" id=\"tutorArea\">"
+	. "<div class=\"tutor-learning-header\"><div class=\"tutor-learning-header-inner\"><div class=\"tutor-learning-header-content\"><div class=\"tutor-learning-header-back\"><a class=\"tutor-btn\" href=\"https://example.test/dashboard/\" aria-label=\"Back to dashboard\">&larr;</a></div><h5 class=\"tutor-learning-header-title tutor-my-none\">Computer Science &amp; Virtual Robotics</h5></div>"
+	. "<div class=\"tutor-learning-header-toggle-mobile\"><button class=\"tutor-btn\" id=\"tutorToggle\" type=\"button\" aria-label=\"Toggle course sidebar\">=</button></div></div></div>"
+	. "<div class=\"tutor-learning-area-body\"><div class=\"tutor-learning-sidebar\" id=\"tutorSidebar\"><div class=\"tutor-learning-sidebar-curriculum\"><div class=\"tutor-learning-progress\"><div class=\"tutor-learning-progress-text\"><span>14%</span> complete</div></div><div class=\"tutor-learning-nav\">$items</div></div>"
+	. "<button class=\"tutor-btn tutor-expand-btn\" id=\"tutorExpand\" type=\"button\" aria-label=\"Enter fullscreen\">&laquo;</button></div>"
+	. "<div class=\"tutor-learning-area-content\" role=\"main\"><div class=\"tutor-learning-area-container\"><div class=\"tutor-lesson-content\"><div class=\"tutor-lesson-content-tab\"><div class=\"tutor-tabs-content\"><div class=\"tutor-tab-panel\">$html</div></div></div></div></div></div>"
+	. "</div></div></div>"
+	// Stands in for Tutor's Alpine handlers: @toggle-sidebar.window, @click.outside, the fullscreen button.
+	. "<script>(function(){var s=document.getElementById('tutorSidebar'),a=document.getElementById('tutorArea');"
+	. "window.addEventListener('toggle-sidebar',function(){s.classList.toggle('is-open');});"
+	. "document.addEventListener('click',function(e){if(!s.contains(e.target)){s.classList.remove('is-open');}});"
+	. "document.getElementById('tutorToggle').addEventListener('click',function(e){e.stopPropagation();window.dispatchEvent(new CustomEvent('toggle-sidebar'));});"
+	. "document.getElementById('tutorExpand').addEventListener('click',function(){a.classList.toggle('is-fullscreen');});"
+	. "if(/closed/.test(location.search)){a.classList.add('is-fullscreen');}}());</script>"
+	. $scripts . "<script src=\"" . ( getenv( 'TQ_DRIVER' ) ?: 'lesson.js' ) . "\"></script></body></html>";
