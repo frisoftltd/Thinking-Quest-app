@@ -97,6 +97,18 @@ final class Tables {
 		return $wpdb->prefix . 'tq_places';
 	}
 
+	/** @return string Planned live classes (0.10.0, schema 15). */
+	public static function sessions() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_sessions';
+	}
+
+	/** @return string In-app notifications (0.10.0, schema 15). */
+	public static function notifications() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_notifications';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

@@ -27,6 +27,7 @@ namespace Tangnest\ThinkingQuest\Frontend\Teacher;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
 use Tangnest\ThinkingQuest\Frontend\LearnerMenu;
+use Tangnest\ThinkingQuest\Frontend\NotificationBell;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -352,7 +353,7 @@ final class TeacherShell {
 				: sprintf( __( 'Chapter %d · Not published yet', 'tangnest-thinking-quest' ), (int) $chapter['position'] );
 			$h .= '<option value="' . esc_attr( (string) $chapter['id'] ) . '"' . ( $is_this ? ' selected' : '' ) . ( $published ? '' : ' disabled' ) . '>' . esc_html( $label ) . '</option>';
 		}
-		$h .= '</select></div></header>';
+		$h .= '</select>' . NotificationBell::html( 'teacher' ) . '</div></header>'; // 0.10.0: '' when live classes are off.
 		echo $h; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
 	}
 }

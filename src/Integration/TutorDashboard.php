@@ -48,11 +48,13 @@
 namespace Tangnest\ThinkingQuest\Integration;
 
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
+use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\MenuRules;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
 use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeView;
+use Tangnest\ThinkingQuest\Frontend\NotificationBell;
 use Tangnest\ThinkingQuest\Frontend\Teacher\StaffMenu;
 use Tangnest\ThinkingQuest\Frontend\Teacher\TeacherShell;
 use Tangnest\ThinkingQuest\Rest\RestController;
@@ -395,6 +397,7 @@ final class TutorDashboard {
 			wp_enqueue_style( self::STEPS_HANDLE, TQ_PLUGIN_URL . self::STEPS_CSS, array( self::LS_HANDLE ), TQ_VERSION );
 			wp_enqueue_style( self::STAFF_HANDLE, TQ_PLUGIN_URL . self::STAFF_CSS, array( self::STEPS_HANDLE ), TQ_VERSION );
 			wp_enqueue_script( self::STAFF_HANDLE, TQ_PLUGIN_URL . self::STAFF_JS, array(), TQ_VERSION, true );
+			NotificationBell::enqueue(); // 0.10.0: nothing when live classes are off.
 			return;
 		}
 		$demo = $this->on_demo();
@@ -409,6 +412,7 @@ final class TutorDashboard {
 		}
 		wp_enqueue_style( self::HANDLE, TQ_PLUGIN_URL . self::CSS, array(), TQ_VERSION );
 		wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
+		NotificationBell::enqueue(); // 0.10.0: nothing when live classes are off.
 	}
 
 	/**
@@ -467,6 +471,7 @@ final class TutorDashboard {
 		}
 		echo $view->header( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome.
 			$extra + array(
+				'bell'     => NotificationBell::html( 'dash' ), // 0.10.0: '' when live classes are off.
 				'home'     => $home,
 				'title'    => $home ? __( 'My learning', 'tangnest-thinking-quest' ) : $this->adapter->dashboard_page_title(),
 				'name'     => self::first_name( $user_id ),
@@ -540,6 +545,7 @@ final class TutorDashboard {
 		echo $view->header( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in DashboardChrome.
 			array(
 				'demo'     => '' !== $demo ? TeacherShell::demo_link( $demo ) : '',
+				'bell'     => NotificationBell::html( 'dash' ), // 0.10.0: '' when live classes are off.
 				'home'     => false,
 				'title'    => $this->adapter->dashboard_page_title(),
 				'name'     => self::first_name( $user_id ),
@@ -629,6 +635,8 @@ final class TutorDashboard {
 		foreach ( $entries as $i => $e ) {
 			if ( 'tq-tool-vault' === $e['key'] ) {
 				$entries[ $i ]['url'] = '#tq-vault';
+			} elseif ( 'live-classes' === $e['key'] && 'ours' === $e['kind'] ) {
+				$entries[ $i ]['url'] = '#tq-live'; // 0.10.0
 			} elseif ( $preview && 'index' === $e['key'] ) {
 				$entries[ $i ]['url'] = '#tq-home';
 			}
@@ -643,7 +651,7 @@ final class TutorDashboard {
 	 * @return array
 	 */
 	private function preview_menu() {
-		return $this->demo_items( '#tq-vault' );
+		return $this->demo_items( '#tq-vault', '', LiveService::active() ? '#tq-live' : '' );
 	}
 
 	/**
@@ -653,9 +661,10 @@ final class TutorDashboard {
 	 *
 	 * @param string $vault Tool Vault address ('' = left out).
 	 * @param string $home  Home address ('' = Tutor's, with the flag).
+	 * @param string $live  0.10.0: our Live classes page ('' = as 0.9.3).
 	 * @return array MenuRules::menu() result.
 	 */
-	private function demo_items( $vault, $home = '' ) {
+	private function demo_items( $vault, $home = '', $live = '' ) {
 		$items = array();
 		foreach ( $this->adapter->learner_nav_items() as $key => $item ) {
 			if ( is_array( $item ) && isset( $item['url'] ) && '' !== (string) $item['url'] ) {
@@ -677,6 +686,7 @@ final class TutorDashboard {
 		return MenuRules::menu(
 			$items,
 			array(
+				'live'     => $live,
 				'explore'  => $this->adapter->course_archive_url(),
 				'profile'  => self::demo_arg( (string) $this->adapter->account_url( 'profile' ) ),
 				'settings' => self::demo_arg( (string) $this->adapter->account_url( 'settings' ) ),
@@ -695,7 +705,7 @@ final class TutorDashboard {
 	private function demo_menu() {
 		if ( null === $this->demo_menu ) {
 			$lesson          = $this->staff->nav()->demo_url();
-			$this->demo_menu = $this->demo_items( '' !== $lesson ? $lesson . '#tq-vault' : '', '' !== $lesson ? $lesson . '#tq-home' : '' );
+			$this->demo_menu = $this->demo_items( '' !== $lesson ? $lesson . '#tq-vault' : '', '' !== $lesson ? $lesson . '#tq-home' : '', ( '' !== $lesson && LiveService::active() ) ? $lesson . '#tq-live' : '' );
 		}
 		return $this->demo_menu;
 	}
@@ -879,6 +889,7 @@ final class TutorDashboard {
 			$this->menu = MenuRules::menu(
 				$this->adapter->dashboard_nav_items(),
 				array(
+					'live'     => $this->home->live_url(), // 0.10.0: '' when live classes are off.
 					'explore'  => $this->adapter->course_archive_url(),
 					'profile'  => $this->adapter->account_url( 'profile' ),
 					'settings' => $this->adapter->account_url( 'settings' ),

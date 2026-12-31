@@ -77,8 +77,10 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 14 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 14', 14, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 15 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 15', 15, Migrator::target_version() );
+tq_check( 'migration 15 is the live classes (0.10.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration015LiveClasses', Migrator::migrations()[15] );
+tq_check( 'live classes need schema 15', 15, Migrator::LIVE_SCHEMA );
 tq_check( 'migration 14 is the step reviews (0.9.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration014StepReviews', Migrator::migrations()[14] );
 tq_check( 'step reviews need schema 14', 14, Migrator::STEPS_SCHEMA );
 tq_check( 'migration 13 is the saved places (0.8.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration013Places', Migrator::migrations()[13] );
@@ -169,6 +171,14 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 13 (0.8.4)' =
 }
 $tq_options = array( Migrator::OPTION => 14 );
 tq_check( 'schema 14: places_ready too', true, Migrator::places_ready() );
+
+echo '--- Live classes guard (0.10.0)' . PHP_EOL;
+foreach ( array( 'option missing' => array( null, false ), 'schema 14 (0.9.3)' => array( 14, false ), 'schema 15' => array( 15, true ), 'string "15"' => array( '15', true ), 'junk value' => array( 'abc', false ), 'schema 16 (later)' => array( 16, true ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': live_ready', $case[1], Migrator::live_ready() );
+}
+$tq_options = array( Migrator::OPTION => 15 );
+tq_check( 'schema 15: steps_ready too', true, Migrator::steps_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

@@ -1255,6 +1255,49 @@ final class TutorAdapter {
 		);
 	}
 
+	/* ---------------- 0.10.0: live classes (Tutor Pro Google Meet mirror) ---------------- */
+
+	/** Tutor Pro's Google Meet post type (TutorPro\GoogleMeet\Models\EventsModel::POST_TYPE). */
+	const MEET_POST_TYPE = 'tutor-google-meet';
+
+	/** Tutor Pro's meta keys for a Google Meet event, in the order Tutor Pro writes them. */
+	const MEET_META_START   = 'tutor-google-meet-start-datetime';
+	const MEET_META_END     = 'tutor-google-meet-end-datetime';
+	const MEET_META_DETAILS = 'tutor-google-meet-event-details';
+	const MEET_META_LINK    = 'tutor-google-meet-link';
+
+	/**
+	 * True when Tutor Pro's Google Meet add-on is on: only then does Tutor's Calendar list
+	 * meet posts (TUTOR_PRO_C\Tutor_Calendar::get_calendar_materials checks the same).
+	 * Nothing here talks to Google.
+	 *
+	 * @return bool
+	 */
+	public function meet_addon_enabled() {
+		$class = '\TutorPro\GoogleMeet\Validator\Validator';
+		if ( ! $this->is_available() || ! class_exists( $class ) || ! method_exists( $class, 'is_addon_enabled' ) ) {
+			return false;
+		}
+		try {
+			return (bool) call_user_func( array( $class, 'is_addon_enabled' ) );
+		} catch ( \Throwable $e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Next curriculum order under a course or topic (tutor_utils()->get_next_course_content_order_id).
+	 *
+	 * @param int $parent_id Course or topic id.
+	 * @return int
+	 */
+	public function next_content_order( $parent_id ) {
+		if ( ! $this->is_available() || ! method_exists( tutor_utils(), 'get_next_course_content_order_id' ) ) {
+			return 0;
+		}
+		return (int) tutor_utils()->get_next_course_content_order_id( (int) $parent_id );
+	}
+
 	/**
 	 * @param string $message Message.
 	 */

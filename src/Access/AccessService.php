@@ -232,6 +232,27 @@ final class AccessService {
 	}
 
 	/**
+	 * 0.10.0: may the current user manage the course's live classes? (The caller checks that the
+	 * course has a mapped, published chapter.)
+	 *
+	 * @param int $course_id Course.
+	 * @return bool
+	 */
+	public function can_manage_sessions( $course_id ) {
+		return (int) $course_id > 0 && $this->policy->can_manage_sessions( $this->subject_for_course( (int) $course_id ) );
+	}
+
+	/**
+	 * 0.10.0: may the current user see the course's live classes?
+	 *
+	 * @param int $course_id Course.
+	 * @return bool
+	 */
+	public function can_view_sessions( $course_id ) {
+		return (int) $course_id > 0 && $this->policy->can_view_sessions( $this->subject_for_course( (int) $course_id ) );
+	}
+
+	/**
 	 * Translated role label, e.g. "Administrator, Course instructor".
 	 *
 	 * @param Subject $subject Subject.

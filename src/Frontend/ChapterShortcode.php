@@ -20,6 +20,7 @@ use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
+use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
 use Tangnest\ThinkingQuest\Domain\StepService;
@@ -80,6 +81,10 @@ final class ChapterShortcode {
 	const STEPS_CSS    = 'assets/src/styles/steps.css';
 
 	/** 0.8.4: the learner dashboard's Home styles, for Home inside the lesson in staff preview. */
+	/** 0.10.0: live classes (loaded only while live classes are on). */
+	const LIVE_HANDLE = 'tq-live';
+	const LIVE_JS     = 'assets/src/learner/live.js';
+
 	const DASH_CSS    = 'assets/src/styles/dashboard.css';
 	const DASH_HANDLE = 'tq-dashboard';
 
@@ -121,6 +126,18 @@ final class ChapterShortcode {
 
 	/** @var callable|null 0.8.3: TutorDashboard::lesson_menu() (the Home learner's menu), or null. */
 	private $lesson_menu;
+
+	/** @var LiveService|null 0.10.0 */
+	private $live = null;
+
+	/**
+	 * 0.10.0: live classes.
+	 *
+	 * @param LiveService $live Live classes.
+	 */
+	public function set_live( LiveService $live ) {
+		$this->live = $live;
+	}
 
 	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ProgressRepository $progress, AccessService $access, WorkService $work, ?HomeService $dash = null, ?PlaceRepository $places = null, ?callable $lesson_menu = null ) {
 		$this->adapter    = $adapter;
@@ -275,7 +292,14 @@ final class ChapterShortcode {
 			$deps = wp_style_is( self::LS_HANDLE, 'enqueued' ) ? array( self::WS_HANDLE, self::LS_HANDLE ) : array( self::WS_HANDLE );
 			wp_enqueue_style( self::STEPS_HANDLE, TQ_PLUGIN_URL . self::STEPS_CSS, $deps, TQ_VERSION );
 		}
-		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE, self::ACT3_HANDLE, self::WS_HANDLE ), TQ_VERSION, true );
+		$work_deps = array( self::ROUTE_HANDLE, self::PROJECT_HANDLE, self::REVIEW_HANDLE, self::ACT3_HANDLE, self::WS_HANDLE );
+		if ( LiveService::active() ) {
+			// 0.10.0: only while live classes are on (setting on, schema 15).
+			wp_enqueue_script( self::LIVE_HANDLE, TQ_PLUGIN_URL . self::LIVE_JS, array(), TQ_VERSION, true );
+			$work_deps[] = self::LIVE_HANDLE;
+			NotificationBell::enqueue();
+		}
+		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, $work_deps, TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
@@ -867,6 +891,34 @@ final class ChapterShortcode {
 			$config['i18n']['steps']      = StepStrings::all();
 			// The teacher's history and the learner's earlier comments name a question too.
 			$config['i18n']['decisionNames']['clarify'] = __( 'Question', 'tangnest-thinking-quest' );
+		}
+		// 0.10.0: live classes (absent with the setting off or below schema 15, as in 0.9.3).
+		if ( $ws && $this->live && LiveService::active() && ChapterRepository::is_mapped( $chapter ) ) {
+			$course = (int) $chapter['tutor_course_id'];
+			$manage = $this->live->can_manage( $course );
+			$view   = $manage || $this->live->can_view( $course );
+			if ( $view ) {
+				$courses = array();
+				if ( $manage ) {
+					foreach ( $this->live->managed_courses() as $c ) {
+						$courses[] = array(
+							'id'           => (int) $c['id'],
+							'title'        => (string) $c['title'],
+							'chapterTitle' => (string) $c['chapter_title'],
+						);
+					}
+				}
+				$config['live']         = array(
+					'course'       => $course,
+					'view'         => true,
+					'manage'       => $manage,
+					'preview'      => (bool) $preview,
+					'courses'      => $courses,
+					'chapterTitle' => (string) $chapter['title'],
+					'mirrorNote'   => $manage,
+				);
+				$config['i18n']['live'] = LiveStrings::all();
+			}
 		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
 	}

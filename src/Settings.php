@@ -95,6 +95,26 @@ final class Settings {
 	}
 
 	/**
+	 * 0.10.0: notification types that are also sent to the learner by e-mail (none by default).
+	 *
+	 * @return string[]
+	 */
+	public static function notify_email() {
+		$all   = self::all();
+		$types = isset( $all['notify_email'] ) && is_array( $all['notify_email'] ) ? $all['notify_email'] : array();
+		return array_values( array_intersect( array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today' ), array_map( 'strval', $types ) ) );
+	}
+
+	/**
+	 * @param string[] $types Types to e-mail.
+	 */
+	public static function set_notify_email( $types ) {
+		$all                 = self::all();
+		$all['notify_email'] = array_values( array_intersect( array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today' ), array_map( 'strval', (array) $types ) ) );
+		update_option( self::OPTION, $all, false );
+	}
+
+	/**
 	 * @param int[] $ids Course ids.
 	 */
 	public static function set_home_courses( $ids ) {

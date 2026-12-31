@@ -13,6 +13,7 @@ namespace Tangnest\ThinkingQuest\Frontend\Home;
 use Tangnest\ThinkingQuest\Access\Capabilities;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
+use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Settings;
@@ -41,9 +42,53 @@ final class HomeService {
 	/** @var bool Inside qualifies(): Tutor's own preference reads must not call us again. */
 	private $busy = false;
 
+	/** @var LiveService|null 0.10.0: the "Next class" card. */
+	private $live = null;
+
 	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters ) {
 		$this->adapter  = $adapter;
 		$this->chapters = $chapters;
+	}
+
+	/**
+	 * 0.10.0.
+	 *
+	 * @param LiveService $live Live classes.
+	 */
+	public function set_live( LiveService $live ) {
+		$this->live = $live;
+	}
+
+	/**
+	 * 0.10.0: puts the "Next class" card first when the course has a planned live class in the
+	 * next 14 days (live classes on). Otherwise the panel is unchanged.
+	 *
+	 * @param array $p       Panel.
+	 * @param int   $course  Course.
+	 * @param bool  $preview Staff preview or Student demo (read-only: no Join link).
+	 * @return array
+	 */
+	private function with_live( $p, $course, $preview ) {
+		if ( ! $this->live || ! LiveService::active() || ! isset( $p['state'] ) || in_array( $p['state'], array( 'error', 'empty' ), true ) ) {
+			return $p;
+		}
+		try {
+			$next = $this->live->next_for( array( (int) $course ) );
+		} catch ( \Throwable $e ) {
+			$next = null;
+		}
+		if ( $next ) {
+			array_unshift(
+				$p['cards'],
+				array(
+					'type'    => 'live',
+					'session' => $next,
+					'page'    => $this->live->learner_url( (int) $course ),
+					'preview' => (bool) $preview,
+				)
+			);
+		}
+		return $p;
 	}
 
 	/**
@@ -171,7 +216,7 @@ final class HomeService {
 		try {
 			foreach ( $this->providers as $provider ) {
 				if ( $provider->supports( (int) $course_id ) ) {
-					return $provider->panel( $course, $this->cache['user'], (int) $chapter_id );
+					return $this->with_live( $provider->panel( $course, $this->cache['user'], (int) $chapter_id ), (int) $course_id, false );
 				}
 			}
 		} catch ( \Throwable $e ) {
@@ -202,7 +247,7 @@ final class HomeService {
 		try {
 			foreach ( $this->providers as $provider ) {
 				if ( $provider->supports( (int) $course_id ) ) {
-					return $provider->panel( $course, 0, (int) $chapter_id );
+					return $this->with_live( $provider->panel( $course, 0, (int) $chapter_id ), (int) $course_id, true );
 				}
 			}
 		} catch ( \Throwable $e ) {
@@ -233,6 +278,30 @@ final class HomeService {
 	 * @return string
 	 */
 	public function vault_url() {
+		$base = $this->default_lesson_url();
+		return '' !== $base ? $base . '#tq-vault' : '';
+	}
+
+	/**
+	 * 0.10.0: address of the Live classes page of the learner's default chapter ('' = none or
+	 * live classes off).
+	 *
+	 * @return string
+	 */
+	public function live_url() {
+		if ( ! LiveService::active() ) {
+			return '';
+		}
+		$base = $this->default_lesson_url();
+		return '' !== $base ? $base . '#tq-live' : '';
+	}
+
+	/**
+	 * Lesson address of the learner's default Thinking Quest chapter ('' = none).
+	 *
+	 * @return string
+	 */
+	private function default_lesson_url() {
 		$this->load();
 		$quest = array_intersect_key( $this->cache['quest'], $this->cache['enrolled'] );
 		if ( ! $quest ) {
@@ -245,8 +314,7 @@ final class HomeService {
 				$best = $chapter;
 			}
 		}
-		$url = $best ? $this->adapter->lesson_url( (int) $best['tutor_lesson_id'] ) : '';
-		return '' !== $url ? $url . '#tq-vault' : '';
+		return $best ? (string) $this->adapter->lesson_url( (int) $best['tutor_lesson_id'] ) : '';
 	}
 
 	/**

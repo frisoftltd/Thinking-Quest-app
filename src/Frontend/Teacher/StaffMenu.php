@@ -17,6 +17,7 @@
 
 namespace Tangnest\ThinkingQuest\Frontend\Teacher;
 
+use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\MenuRules;
 use Tangnest\ThinkingQuest\Integration\StaffLanding;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -69,12 +70,18 @@ final class StaffMenu {
 				'activities' => '' !== $base ? $base . '#tq-t-activities' : '',
 				'projects'   => ( $project && '' !== $base ) ? $base . '#tq-t-projects' : '',
 			);
+			if ( LiveService::active() && '' !== $base ) {
+				$urls['live'] = $base . '#tq-t-live'; // 0.10.0
+			}
 		} else {
 			$urls = array(
 				'overview'   => '#tq-teacher',
 				'activities' => '#tq-t-activities',
 				'projects'   => $project ? '#tq-t-projects' : '',
 			);
+			if ( LiveService::active() ) {
+				$urls['live'] = '#tq-t-live'; // 0.10.0
+			}
 		}
 		$switch = $this->adapter->switch_view_request();
 		$urls  += array(

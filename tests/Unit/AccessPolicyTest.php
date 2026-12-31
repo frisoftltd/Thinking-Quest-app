@@ -188,5 +188,23 @@ tq_check( 'private content: learner', false, $policy->can_manage_private_content
 tq_check( 'private content: private cap without administrator', false, $policy->can_manage_private_content( $priv_only ) );
 tq_check( 'private content: guest', false, $policy->can_manage_private_content( $guest ) );
 
+echo '--- Live classes (0.10.0)' . PHP_EOL;
+$no_tutor = new Subject( $me, false, false, true, true, false );
+tq_check( 'manage classes: course instructor', true, $policy->can_manage_sessions( $instructor ) );
+tq_check( 'manage classes: administrator with private access', true, $policy->can_manage_sessions( $admin_priv ) );
+tq_check( 'manage classes: administrator without private access', false, $policy->can_manage_sessions( $admin ) );
+tq_check( 'manage classes: enrolled learner', false, $policy->can_manage_sessions( $learner ) );
+tq_check( 'manage classes: instructor of another course', false, $policy->can_manage_sessions( $unrelated ) );
+tq_check( 'manage classes: guest', false, $policy->can_manage_sessions( $guest ) );
+tq_check( 'manage classes: Tutor missing', false, $policy->can_manage_sessions( $no_tutor ) );
+tq_check( 'see classes: enrolled learner', true, $policy->can_view_sessions( $learner ) );
+tq_check( 'see classes: not enrolled user', false, $policy->can_view_sessions( $not_enrolled ) );
+tq_check( 'see classes: course instructor', true, $policy->can_view_sessions( $instructor ) );
+tq_check( 'see classes: administrator with private access', true, $policy->can_view_sessions( $admin_priv ) );
+tq_check( 'see classes: administrator without private access, not enrolled', false, $policy->can_view_sessions( $admin ) );
+tq_check( 'see classes: administrator enrolled', true, $policy->can_view_sessions( $admin_learn ) );
+tq_check( 'see classes: guest', false, $policy->can_view_sessions( $guest ) );
+tq_check( 'see classes: Tutor missing', false, $policy->can_view_sessions( $no_tutor ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

@@ -316,6 +316,25 @@ final class SettingsPage {
 					</ul>
 				<?php endif; ?>
 			</fieldset>
+			<?php if ( Migrator::live_ready() ) : ?>
+				<?php $mailed = Settings::notify_email(); ?>
+				<fieldset class="tq-notify-email">
+					<legend><strong><?php esc_html_e( 'Live classes: e-mail copies', 'tangnest-thinking-quest' ); ?></strong></legend>
+					<p class="description"><?php esc_html_e( 'Learners always see live class notifications under the bell. Tick a type to also send it to the learner by e-mail (off by default). Teachers and administrators get no notifications.', 'tangnest-thinking-quest' ); ?></p>
+					<input type="hidden" name="tq_notify_present" value="1">
+					<?php
+					$types = array(
+						'session_planned'   => __( 'A new live class is planned', 'tangnest-thinking-quest' ),
+						'session_changed'   => __( 'The time or the link of a live class changed', 'tangnest-thinking-quest' ),
+						'session_cancelled' => __( 'A live class is cancelled', 'tangnest-thinking-quest' ),
+						'session_today'     => __( 'Reminder on the day of the class (07:00 site time)', 'tangnest-thinking-quest' ),
+					);
+					?>
+					<?php foreach ( $types as $type => $label ) : ?>
+						<label style="display:block;margin:4px 0"><input type="checkbox" name="notify_email[]" value="<?php echo esc_attr( $type ); ?>" <?php checked( in_array( $type, $mailed, true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+					<?php endforeach; ?>
+				</fieldset>
+			<?php endif; ?>
 			<?php submit_button( __( 'Save Home settings', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
 		</form>
 		<?php
@@ -670,6 +689,15 @@ final class SettingsPage {
 		if ( $before !== $keep ) {
 			Settings::set_home_courses( $keep );
 			$this->audit->log( get_current_user_id(), 'home_courses_changed', 'setting', 0, implode( ',', $before ), implode( ',', $keep ) );
+		}
+		// 0.10.0: e-mail copies of live class notifications (only when the fieldset was shown).
+		if ( Migrator::live_ready() && ! empty( $_POST['tq_notify_present'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- guard() checked the nonce.
+			$types  = isset( $_POST['notify_email'] ) && is_array( $_POST['notify_email'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['notify_email'] ) ) : array(); // phpcs:ignore WordPress.Security.NonceVerification.Missing
+			$before = Settings::notify_email();
+			Settings::set_notify_email( $types );
+			if ( Settings::notify_email() !== $before ) {
+				$this->audit->log( get_current_user_id(), 'notify_email_changed', 'setting', 0, implode( ',', $before ), implode( ',', Settings::notify_email() ) );
+			}
 		}
 		$this->finish( 'success', __( 'Home settings saved.', 'tangnest-thinking-quest' ) );
 	}

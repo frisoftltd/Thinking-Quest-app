@@ -62,6 +62,9 @@
 		if (key === 't-projects' || /^t-item-stage-\d+$/.test(key)) {
 			return 't-projects';
 		}
+		if (key === 'live' || key === 't-live') {
+			return key; // 0.10.0
+		}
 		return key === 'vault' ? 'vault' : 'home';
 	}
 

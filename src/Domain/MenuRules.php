@@ -53,7 +53,8 @@ final class MenuRules {
 	 * The menu.
 	 *
 	 * @param array $tutor  Tutor's items: key => array( 'title', 'url', 'icon', 'active_icon' ).
-	 * @param array $urls   'explore', 'profile', 'settings', 'logout' ('' = left out).
+	 * @param array $urls   'explore', 'profile', 'settings', 'logout' ('' = left out); 0.10.0:
+	 *                      'live' = our Live classes page (missing or '' = as 0.9.3).
 	 * @param array $labels 'badges', 'messages', 'live', 'explore', 'profile', 'settings', 'logout'.
 	 * @return array array( 'main' => entry[], 'account' => entry[], 'extra' => string[] ).
 	 *               An entry: array( 'key', 'title', 'url', 'kind' (tutor = Tutor icon, ours = our
@@ -116,7 +117,13 @@ final class MenuRules {
 				break;
 			}
 		}
-		if ( $live ) {
+		if ( ! empty( $urls['live'] ) ) {
+			// 0.10.0: our Live classes page (live classes on). Tutor's own live pages are not listed.
+			foreach ( self::LIVE_KEYS as $key ) {
+				$used[] = $key;
+			}
+			$main[] = self::entry( 'live-classes', self::label( $labels, 'live' ), (string) $urls['live'], 'ours', 'video' );
+		} elseif ( $live ) {
 			$live['key']   = 'live-classes';
 			$live['title'] = self::label( $labels, 'live' );
 			$main[]        = $live;
@@ -179,7 +186,8 @@ final class MenuRules {
 	 * remaining instructor items, in Tutor's order; left out when empty) and Account.
 	 *
 	 * @param array $tutor  Tutor's instructor items: key => array( 'title', 'url', 'icon', 'active_icon' ).
-	 * @param array $urls   'overview', 'activities', 'projects' ('' = soon), 'profile',
+	 * @param array $urls   'overview', 'activities', 'projects' ('' = soon), 0.10.0: 'live' (our
+	 *                      Live classes screen, missing or '' = as 0.9.3), 'profile',
 	 *                      'settings', 'logout', 'switch', 'tutor_home' ('' = left out).
 	 *                      'tutor_home' ("Tutor statistics") is the last Course tools entry.
 	 * @param array $labels 'overview', 'learners', 'activities', 'projects', 'exams', 'badges',
@@ -225,6 +233,11 @@ final class MenuRules {
 			$ours( 'overview', 'overview', $url( 'overview' ), 'overview' ),
 			$ours( 'learners', 'learners', '', 'learners' ),
 		);
+		// 0.10.0: our Live classes screen under Classroom (live classes on, a chapter to teach).
+		$ours_live = ! $locked && '' !== $url( 'live' );
+		if ( $ours_live ) {
+			$classroom[] = $ours( 'live-classes', 'live', $url( 'live' ), 'video' );
+		}
 		$assessment = array(
 			$ours( 'activities', 'activities', $url( 'activities' ), 'activity' ),
 			$ours( 'projects', 'projects', $url( 'projects' ), 'project' ),
@@ -243,13 +256,15 @@ final class MenuRules {
 		}
 		$live = null;
 		foreach ( self::LIVE_KEYS as $key ) {
-			if ( isset( $items[ $key ] ) && '' !== $items[ $key ]['url'] ) {
+			if ( ! $ours_live && isset( $items[ $key ] ) && '' !== $items[ $key ]['url'] ) {
 				$live   = $items[ $key ];
 				$used[] = $key;
 				break;
 			}
 		}
-		if ( $live ) {
+		if ( $ours_live ) {
+			// 0.10.0: Tutor's own Zoom / Google Meet pages stay under Course tools.
+		} elseif ( $live ) {
 			$live['key']     = 'live-classes';
 			$live['title']   = self::label( $labels, 'live' );
 			$communication[] = $live;
@@ -258,7 +273,7 @@ final class MenuRules {
 		}
 		$tools = array();
 		foreach ( $items as $key => $item ) {
-			if ( ! in_array( $key, $used, true ) && ! in_array( $key, self::LIVE_KEYS, true ) ) {
+			if ( ! in_array( $key, $used, true ) && ( $ours_live || ! in_array( $key, self::LIVE_KEYS, true ) ) ) {
 				$tools[] = $item;
 			}
 		}

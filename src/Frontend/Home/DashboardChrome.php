@@ -59,7 +59,8 @@ final class DashboardChrome {
 	 * The slim top bar: page title, first name, initials disc.
 	 *
 	 * @param array $d 'title', 'name', 'initials', 'home' (bool); 0.9.3: 'demo' (link HTML from
-	 *                 TeacherShell::demo_link()) and 'note' (bool: the Student demo note).
+	 *                 TeacherShell::demo_link()) and 'note' (bool: the Student demo note);
+	 *                 0.10.0: 'bell' (NotificationBell::html(), '' when live classes are off).
 	 * @return string
 	 */
 	public function header( array $d ) {
@@ -70,6 +71,9 @@ final class DashboardChrome {
 		$h       .= '<p class="tq-topbar__title">' . esc_html( $title ) . '</p>';
 		if ( isset( $d['demo'] ) && '' !== (string) $d['demo'] ) {
 			$h .= (string) $d['demo']; // 0.9.3: TeacherShell::demo_link(), escaped there.
+		}
+		if ( isset( $d['bell'] ) && '' !== (string) $d['bell'] ) {
+			$h .= (string) $d['bell']; // 0.10.0: NotificationBell::html(), escaped there.
 		}
 		if ( '' !== $name || '' !== $initials ) {
 			$h .= '<div class="tq-topbar__user">';

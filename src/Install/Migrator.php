@@ -25,6 +25,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration011ActivitiesV3;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration012Workspace;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration013Places;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration014StepReviews;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration015LiveClasses;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -60,6 +61,9 @@ final class Migrator {
 	/** 0.9.0: step-level reviews (tq_reviews.step) and learner replies (tq_replies). */
 	const STEPS_SCHEMA = 14;
 
+	/** Schema with live classes and notifications (0.10.0). */
+	const LIVE_SCHEMA = 15;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -81,6 +85,7 @@ final class Migrator {
 			12 => Migration012Workspace::class,
 			13 => Migration013Places::class,
 			14 => Migration014StepReviews::class,
+			15 => Migration015LiveClasses::class,
 		);
 	}
 
@@ -169,6 +174,15 @@ final class Migrator {
 	 */
 	public static function steps_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::STEPS_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has live classes and notifications (0.10.0).
+	 *
+	 * @return bool
+	 */
+	public static function live_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::LIVE_SCHEMA;
 	}
 
 	/**

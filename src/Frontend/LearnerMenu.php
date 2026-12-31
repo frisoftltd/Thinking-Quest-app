@@ -42,6 +42,9 @@ final class LearnerMenu {
 		'back'      => 'M15 6l-6 6 6 6',
 		'chevron'   => 'M9 5l7 7-7 7',
 		'close'     => 'M6 6l12 12 M18 6L6 18',
+		'video'     => 'M3 7h12v10H3z M15 10.5l6-3.5v10l-6-3.5', // 0.10.0
+		'bell'      => 'M6 16V11a6 6 0 1 1 12 0v5l2 2H4z M10 20.5a2 2 0 0 0 4 0', // 0.10.0
+		'calendar'  => 'M4 6h16v15H4z M4 10h16 M8 3v5 M16 3v5', // 0.10.0
 	);
 
 	/**
@@ -342,7 +345,7 @@ final class LearnerMenu {
 <?php if ( '' !== $teacher ) : ?>
 					<?php echo TeacherShell::demo_link( $teacher, true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in TeacherShell. 0.9.3 ?>
 <?php endif; ?>
-				<span class="tq-tb__user"><b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b><?php if ( '' !== $initials ) : ?><span class="tq-tb__disc" aria-hidden="true"><?php echo esc_html( $initials ); ?></span><?php endif; ?></span>
+				<?php echo NotificationBell::html( 'lesson' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in NotificationBell; '' when live classes are off. ?><span class="tq-tb__user"><b class="tq-tb__name"><?php echo esc_html( $t['name'] ); ?></b><?php if ( '' !== $initials ) : ?><span class="tq-tb__disc" aria-hidden="true"><?php echo esc_html( $initials ); ?></span><?php endif; ?></span>
 			</div>
 		</header>
 <?php if ( $preview ) : ?>

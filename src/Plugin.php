@@ -18,11 +18,15 @@ use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Data\NotificationRepository;
+use Tangnest\ThinkingQuest\Data\SessionRepository;
 use Tangnest\ThinkingQuest\Data\PlaceRepository;
 use Tangnest\ThinkingQuest\Data\PrivateContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
+use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\MappingService;
+use Tangnest\ThinkingQuest\Domain\NotificationService;
 use Tangnest\ThinkingQuest\Domain\WorkService;
 use Tangnest\ThinkingQuest\Frontend\ChapterShortcode;
 use Tangnest\ThinkingQuest\Frontend\Home\CourseHomeProvider;
@@ -31,12 +35,14 @@ use Tangnest\ThinkingQuest\Frontend\Home\QuestHomeProvider;
 use Tangnest\ThinkingQuest\Frontend\LessonLayout;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\CompletionGuard;
+use Tangnest\ThinkingQuest\Integration\MeetMirror;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
 use Tangnest\ThinkingQuest\Integration\StaffLanding;
 use Tangnest\ThinkingQuest\Integration\TeacherNav;
 use Tangnest\ThinkingQuest\Integration\TutorDashboard;
 use Tangnest\ThinkingQuest\Rest\FileController;
 use Tangnest\ThinkingQuest\Rest\HomeController;
+use Tangnest\ThinkingQuest\Rest\LiveController;
 use Tangnest\ThinkingQuest\Rest\PositionController;
 use Tangnest\ThinkingQuest\Rest\RestController;
 use Tangnest\ThinkingQuest\Rest\ReviewController;
@@ -90,11 +96,17 @@ final class Plugin {
 		$home->add_provider( new QuestHomeProvider( $adapter, $chapters, $progress, $items, $content, $places, $access ) );
 		$home->add_provider( new CourseHomeProvider( $adapter ) );
 
+		// 0.10.0: live classes and notifications (setting on + schema 15; see LiveService::active()).
+		$notes = new NotificationService( new NotificationRepository() );
+		$live  = new LiveService( $adapter, $chapters, new SessionRepository(), $notes, new MeetMirror( $adapter ), $access );
+		$home->set_live( $live );
+
 		$staff     = new StaffLanding( $adapter, new TeacherNav( $adapter, $chapters, $access ) ); // 0.9.1
 		$dashboard = new TutorDashboard( $adapter, $home, $staff ); // 0.8.0; staff shell 0.9.1
 		// 0.8.3: the lesson page shows the dashboard's menu to a Home learner.
 		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work, $home, $places, array( $dashboard, 'lesson_menu' ) );
 
+		$shortcode->set_live( $live ); // 0.10.0
 		( new CompletionGuard( $adapter, $chapters, $audit ) )->register();
 		$shortcode->register();
 		( new LessonLayout( $chapters ) )->register();
@@ -106,6 +118,8 @@ final class Plugin {
 		$dashboard->register(); // 0.8.0
 		$staff->register(); // 0.9.1: staff land on the Class overview (the 0.9.0 menu item is gone).
 		( new HomeController( $adapter, $home ) )->register(); // 0.8.0
+		$live->register(); // 0.10.0: reminder cron + course builder filter.
+		( new LiveController( $live, $notes, $audit ) )->register(); // 0.10.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();

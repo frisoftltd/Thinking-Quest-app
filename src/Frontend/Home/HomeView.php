@@ -348,7 +348,70 @@ final class HomeView {
 			case 'topics':
 				$this->card_topics( $card, $p );
 				break;
+			case 'live':
+				$this->card_live( $card );
+				break;
 		}
+	}
+
+	/**
+	 * 0.10.0: the Join control of a live class. One <a>: a link only while the class is open
+	 * (10 minutes before the start until its end); otherwise "Opens at 16:50" or "Finished",
+	 * without href. live.js / bell.js update it while the page stays open.
+	 *
+	 * @param array  $s       LiveService DTO.
+	 * @param bool   $preview Read-only (staff preview, Student demo): never a link.
+	 * @param string $class   Button classes.
+	 * @return string Safe HTML.
+	 */
+	public static function join_button( $s, $preview, $class ) {
+		$open = 'open' === $s['state'] && 'planned' === $s['status'] && '' !== $s['url'] && ! $preview;
+		if ( 'cancelled' === $s['status'] ) {
+			$label = __( 'Cancelled', 'tangnest-thinking-quest' );
+		} elseif ( 'finished' === $s['state'] ) {
+			$label = __( 'Finished', 'tangnest-thinking-quest' );
+		} elseif ( 'before' === $s['state'] ) {
+			/* translators: %s: time, e.g. 16:50. */
+			$label = sprintf( __( 'Opens at %s', 'tangnest-thinking-quest' ), $s['opensAt'] );
+		} else {
+			$label = __( 'Join the class', 'tangnest-thinking-quest' );
+		}
+		$attrs = ' class="' . esc_attr( $class . ( $open ? '' : ' is-off' ) ) . '"';
+		if ( ! $preview && 'planned' === $s['status'] ) {
+			$attrs .= ' data-tq-join data-opens="' . esc_attr( (string) $s['opens'] ) . '" data-end="' . esc_attr( (string) $s['end'] ) . '" data-url="' . esc_attr( $s['url'] ) . '" data-opens-at="' . esc_attr( $s['opensAt'] ) . '"';
+		}
+		if ( $open ) {
+			$attrs .= ' href="' . esc_url( $s['url'] ) . '" target="_blank" rel="noopener"';
+		} else {
+			$attrs .= ' aria-disabled="true"';
+		}
+		return '<a' . $attrs . '>' . self::icon( 'video', 18 ) . '<span>' . esc_html( $label ) . '</span></a>';
+	}
+
+	/**
+	 * 0.10.0: "Next class" (a planned live class in the next 14 days).
+	 *
+	 * @param array $c Card: session (DTO), page (Live classes address), preview.
+	 */
+	private function card_live( $c ) {
+		$s = $c['session'];
+		/* translators: 1: weekday, 2: date, 3: start time, 4: end time. */
+		$when = sprintf( __( '%1$s %2$s, %3$s to %4$s', 'tangnest-thinking-quest' ), $s['day'], $s['dateText'], $s['time'], $s['endTime'] );
+		?>
+		<section class="tq-dash-card tq-dash-card--live" aria-labelledby="tq-dash-live-title">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-live-title"><?php echo self::icon( 'video', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Next class', 'tangnest-thinking-quest' ); ?></span></h3>
+			</header>
+			<p class="tq-dash-live__when"><?php echo esc_html( $when ); ?></p>
+			<p class="tq-dash-card__sub"><?php echo esc_html( $s['title'] ); ?></p>
+			<div class="tq-dash-live__actions">
+				<?php echo self::join_button( $s, ! empty( $c['preview'] ), 'tq-dash-btn' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in join_button(). ?>
+				<?php if ( '' !== (string) $c['page'] && empty( $c['preview'] ) ) : ?>
+					<a class="tq-dash-btn tq-dash-btn--line" href="<?php echo esc_url( $c['page'] ); ?>"><?php esc_html_e( 'All live classes', 'tangnest-thinking-quest' ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+				<?php endif; ?>
+			</div>
+		</section>
+		<?php
 	}
 
 	/**

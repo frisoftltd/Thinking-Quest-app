@@ -464,5 +464,33 @@ tq_check( 'statistics alone still makes Course tools', array( 'classroom', 'asse
 $tph = M::teacher_phone( $th, 'tutor' );
 tq_check( 'statistics: under More on the phone', true, in_array( 'tutor-home', array_column( $tph['more'], 'key' ), true ) );
 
+echo '--- 0.10.0: our Live classes' . PHP_EOL;
+$with_meet = $staging + array( 'google-meet' => tq_item( 'Google Meet', 'google-meet' ) );
+$lm        = M::menu( $with_meet, $urls + array( 'live' => 'https://example.test/lesson/x/#tq-live' ), $labels );
+$lv        = array_values( array_filter( $lm['main'], function ( $e ) { return 'live-classes' === $e['key']; } ) );
+tq_check( 'learner: one Live Classes entry', 1, count( $lv ) );
+tq_check( 'learner: ours, our page, video icon', array( 'ours', 'https://example.test/lesson/x/#tq-live', 'video', 'Live Classes' ), array( $lv[0]['kind'], $lv[0]['url'], $lv[0]['icon'], $lv[0]['title'] ) );
+tq_check( 'learner: Tutor Google Meet not listed', false, in_array( 'google-meet', tq_keys_arr( $lm['main'] ), true ) );
+tq_check( 'learner: Tutor Google Meet not in extra', false, in_array( 'google-meet', $lm['extra'], true ) );
+$lm0 = M::menu( $with_meet, $urls + array( 'live' => '' ), $labels );
+$lm1 = M::menu( $with_meet, $urls, $labels );
+tq_check( 'learner: empty live url = as 0.9.3', $lm1, $lm0 );
+$tgl = M::teacher( $tins, $turls + array( 'live' => '#tq-t-live' ), $tlab );
+$bl  = array();
+foreach ( $tgl as $g ) {
+	$bl[ $g['key'] ] = $g['entries'];
+}
+tq_check( 'teacher live: under Classroom', array( 'overview', 'learners', 'live-classes' ), array_column( $bl['classroom'], 'key' ) );
+tq_check( 'teacher live: ours, our screen', array( 'ours', '#tq-t-live', 'Live Classes' ), array( $bl['classroom'][2]['kind'], $bl['classroom'][2]['url'], $bl['classroom'][2]['title'] ) );
+tq_check( 'teacher live: not in Communication', array( 'messages', 'reports', 'discussions', 'announcements' ), array_column( $bl['communication'], 'key' ) );
+tq_check( 'teacher live: Tutor Zoom under Course tools', true, in_array( 'zoom', array_column( $bl['tools'], 'key' ), true ) );
+tq_check( 'teacher live: empty url = as 0.9.3', M::teacher( $tins, $turls, $tlab ), M::teacher( $tins, $turls + array( 'live' => '' ), $tlab ) );
+$tlk = M::teacher( $tins, $turls + array( 'live' => '#tq-t-live' ), $tlab, true );
+$all = array();
+foreach ( $tlk as $g ) {
+	$all = array_merge( $all, array_column( $g['entries'], 'key' ) );
+}
+tq_check( 'teacher live: locked = as 0.9.3 locked', M::teacher( $tins, $turls, $tlab, true ), $tlk );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures ? 1 : 0 );

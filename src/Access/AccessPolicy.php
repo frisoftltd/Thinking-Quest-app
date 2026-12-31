@@ -223,6 +223,31 @@ final class AccessPolicy {
 	}
 
 	/**
+	 * 0.10.0: may the subject plan, edit and cancel live classes of the course? Same rule as
+	 * reviews: an instructor of the course, or an administrator with private access.
+	 *
+	 * @param Subject $subject Subject for the course.
+	 * @return bool
+	 */
+	public function can_manage_sessions( Subject $subject ) {
+		return self::DENY !== $this->review_decision( $subject );
+	}
+
+	/**
+	 * 0.10.0: may the subject see the live classes of the course (and the Join link)? Enrolled
+	 * learners, and those who may manage them.
+	 *
+	 * @param Subject $subject Subject for the course.
+	 * @return bool
+	 */
+	public function can_view_sessions( Subject $subject ) {
+		if ( $subject->is_guest() || ! $subject->tutor_available ) {
+			return false;
+		}
+		return $subject->is_enrolled || $this->can_manage_sessions( $subject );
+	}
+
+	/**
 	 * Role label keys for display, e.g. array( 'admin', 'instructor' ).
 	 *
 	 * @param Subject $subject Subject.
