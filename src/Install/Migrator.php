@@ -26,6 +26,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration012Workspace;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration013Places;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration014StepReviews;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration015LiveClasses;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration016Messages;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -64,6 +65,9 @@ final class Migrator {
 	/** Schema with live classes and notifications (0.10.0). */
 	const LIVE_SCHEMA = 15;
 
+	/** Schema with private messages and class discussions (0.11.0). */
+	const COMMS_SCHEMA = 16;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -86,6 +90,7 @@ final class Migrator {
 			13 => Migration013Places::class,
 			14 => Migration014StepReviews::class,
 			15 => Migration015LiveClasses::class,
+			16 => Migration016Messages::class,
 		);
 	}
 
@@ -183,6 +188,15 @@ final class Migrator {
 	 */
 	public static function live_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::LIVE_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has messages and discussions (0.11.0).
+	 *
+	 * @return bool
+	 */
+	public static function comms_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::COMMS_SCHEMA;
 	}
 
 	/**

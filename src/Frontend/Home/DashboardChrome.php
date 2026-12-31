@@ -33,6 +33,7 @@ final class DashboardChrome {
 	const ICONS = array(
 		'badge'   => 'M12 3a6 6 0 1 0 0 12 6 6 0 1 0 0-12 M8.6 13.8L7 21l5-2.8 5 2.8-1.6-7.2',
 		'message' => 'M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5',
+		'discuss' => 'M3 5h12v8H8l-5 4z M17 9h4v9l-3-2.5h-6v-2.5', // 0.11.0
 		'video'   => 'M3 7h12v10H3z M15 10.5l6-3.5v10l-6-3.5',
 		'user'    => 'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8 M4.5 20c1.4-3.8 4.2-5.6 7.5-5.6s6.1 1.8 7.5 5.6',
 		'gear'    => 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6 M12 2.5v3 M12 18.5v3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M2.5 12h3 M18.5 12h3 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1',
@@ -195,6 +196,23 @@ final class DashboardChrome {
 	}
 
 	/**
+	 * 0.11.0: unread / waiting count on a menu entry ('' when the entry has none). Always printed
+	 * for such an entry (hidden at 0) so the page can update it.
+	 *
+	 * @param array $e Entry.
+	 * @return string
+	 */
+	public static function count_badge( array $e ) {
+		if ( ! isset( $e['count'] ) ) {
+			return '';
+		}
+		$n = max( 0, (int) $e['count'] );
+		/* translators: %d: number of new items. */
+		$sr = sprintf( __( '%d new', 'tangnest-thinking-quest' ), $n );
+		return '<span class="tq-dash-navcount" data-tq-dash-navcount="' . esc_attr( (string) $e['key'] ) . '"' . ( $n > 0 ? '' : ' hidden' ) . '><span aria-hidden="true">' . esc_html( $n > 99 ? '99+' : (string) $n ) . '</span><span class="tq-dash-sr">, ' . esc_html( $sr ) . '</span></span>';
+	}
+
+	/**
 	 * 0.8.3: href and data attributes of a lesson-page link (never current from the server:
 	 * workspace.js marks Tool Vault while it is open).
 	 *
@@ -234,7 +252,7 @@ final class DashboardChrome {
 		if ( 'logout' === $e['key'] ) {
 			$attrs .= ' data-no-instant';
 		}
-		return '<li class="tutor-dashboard-menu-' . $key . '"><a' . $attrs . '>' . $e['svg'] . '<span>' . esc_html( (string) $e['title'] ) . '</span>' . $after . '</a></li>';
+		return '<li class="tutor-dashboard-menu-' . $key . '"><a' . $attrs . '>' . $e['svg'] . '<span>' . esc_html( (string) $e['title'] ) . '</span>' . self::count_badge( $e ) . $after . '</a></li>';
 	}
 
 	/**
@@ -258,6 +276,6 @@ final class DashboardChrome {
 		if ( 'logout' === $e['key'] ) {
 			$attrs .= ' data-no-instant';
 		}
-		return '<li role="none"><a' . $attrs . '>' . $e['svg'] . '<span class="tutor-tiny">' . esc_html( (string) $e['title'] ) . '</span>' . $after . '</a></li>';
+		return '<li role="none"><a' . $attrs . '>' . $e['svg'] . '<span class="tutor-tiny">' . esc_html( (string) $e['title'] ) . '</span>' . self::count_badge( $e ) . $after . '</a></li>';
 	}
 }

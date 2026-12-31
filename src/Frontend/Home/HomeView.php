@@ -259,6 +259,15 @@ final class HomeView {
 						</p>
 					<?php endif; ?>
 				</div>
+				<?php if ( ! empty( $p['messages']['count'] ) ) : ?>
+					<p class="tq-dash-hero__msgs"><a href="<?php echo esc_url( $p['messages']['url'] ); ?>" data-tq-hero-msgs><?php echo self::icon( 'mail', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span>
+					<?php
+					$n = (int) $p['messages']['count'];
+					/* translators: %d: number of new messages. */
+					echo esc_html( sprintf( _n( 'You have %d new message', 'You have %d new messages', $n, 'tangnest-thinking-quest' ), $n ) );
+					?>
+					</span></a></p>
+				<?php endif; ?>
 				<?php if ( '' !== $note ) : ?>
 					<p class="tq-dash-hero__note" role="status"><?php echo self::icon( 'star', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php echo esc_html( $note ); ?></span></p>
 				<?php endif; ?>

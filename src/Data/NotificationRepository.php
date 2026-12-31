@@ -129,4 +129,40 @@ final class NotificationRepository {
 		$in = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET read_at = %s WHERE user_id = %d AND read_at IS NULL AND id IN ({$in})", array_merge( array( Tables::now(), (int) $user_id ), $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
+
+	/**
+	 * 0.11.0: users among $user_ids who still have an unread notification of this type and
+	 * reference (coalesced types get no second one until it is read).
+	 *
+	 * @param int[]  $user_ids Users.
+	 * @param string $type     Type.
+	 * @param string $ref_type Reference type.
+	 * @param int    $ref_id   Reference id.
+	 * @return int[]
+	 */
+	public function unread_holders( $user_ids, $type, $ref_type, $ref_id ) {
+		global $wpdb;
+		$users = NotificationRules::to_create( $user_ids, array() );
+		if ( ! $users ) {
+			return array();
+		}
+		$table = Tables::notifications();
+		$in    = implode( ',', array_fill( 0, count( $users ), '%d' ) );
+		$args  = array_merge( array( (string) $type, (string) $ref_type, (int) $ref_id ), $users );
+		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT user_id FROM {$table} WHERE type = %s AND ref_type = %s AND ref_id = %d AND read_at IS NULL AND user_id IN ({$in})", $args ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * 0.11.0: marks the user's notifications about one reference read (opening a conversation).
+	 *
+	 * @param int    $user_id  User.
+	 * @param string $ref_type Reference type.
+	 * @param int    $ref_id   Reference id.
+	 * @return int Rows changed.
+	 */
+	public function mark_read_ref( $user_id, $ref_type, $ref_id ) {
+		global $wpdb;
+		$table = Tables::notifications();
+		return (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET read_at = %s WHERE user_id = %d AND ref_type = %s AND ref_id = %d AND read_at IS NULL", Tables::now(), (int) $user_id, (string) $ref_type, (int) $ref_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
 }

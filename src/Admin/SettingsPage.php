@@ -334,6 +334,23 @@ final class SettingsPage {
 						<label style="display:block;margin:4px 0"><input type="checkbox" name="notify_email[]" value="<?php echo esc_attr( $type ); ?>" <?php checked( in_array( $type, $mailed, true ) ); ?>> <?php echo esc_html( $label ); ?></label>
 					<?php endforeach; ?>
 				</fieldset>
+				<?php if ( Migrator::comms_ready() ) : ?>
+					<fieldset class="tq-notify-email">
+						<legend><strong><?php esc_html_e( 'Messages and discussions: e-mail copies', 'tangnest-thinking-quest' ); ?></strong></legend>
+						<p class="description"><?php esc_html_e( 'These notifications always appear under the bell. Tick a type to also send it by e-mail (off by default).', 'tangnest-thinking-quest' ); ?></p>
+						<?php
+						$types = array(
+							'message_new'   => __( 'A new private message (to the learner or the teacher)', 'tangnest-thinking-quest' ),
+							'post_waiting'  => __( 'A learner\'s discussion post is waiting for approval (to the course teachers)', 'tangnest-thinking-quest' ),
+							'post_approved' => __( 'A discussion post was approved (to its author)', 'tangnest-thinking-quest' ),
+							'post_reply'    => __( 'A new reply to a discussion post (to the author and earlier repliers)', 'tangnest-thinking-quest' ),
+						);
+						?>
+						<?php foreach ( $types as $type => $label ) : ?>
+							<label style="display:block;margin:4px 0"><input type="checkbox" name="notify_email[]" value="<?php echo esc_attr( $type ); ?>" <?php checked( in_array( $type, $mailed, true ) ); ?>> <?php echo esc_html( $label ); ?></label>
+						<?php endforeach; ?>
+					</fieldset>
+				<?php endif; ?>
 			<?php endif; ?>
 			<?php submit_button( __( 'Save Home settings', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
 		</form>

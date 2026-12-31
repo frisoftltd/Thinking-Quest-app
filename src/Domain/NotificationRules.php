@@ -21,7 +21,15 @@ final class NotificationRules {
 	const CANCELLED = 'session_cancelled';
 	const TODAY     = 'session_today';
 
+	/** 0.11.0: messages and discussions. */
+	const MESSAGE       = 'message_new';
+	const POST_WAITING  = 'post_waiting';
+	const POST_APPROVED = 'post_approved';
+	const POST_REPLY    = 'post_reply';
+
 	const REF_SESSION = 'session';
+	const REF_THREAD  = 'thread';
+	const REF_POST    = 'post';
 
 	const PAGE = 20;
 
@@ -33,7 +41,17 @@ final class NotificationRules {
 	 * @return string[]
 	 */
 	public static function types() {
-		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY );
+		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY, self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY );
+	}
+
+	/**
+	 * 0.11.0: types that are "coalesced": a user gets a new one only when they have no unread
+	 * notification of the same type and reference (one per conversation or post until read).
+	 *
+	 * @return string[]
+	 */
+	public static function coalesced() {
+		return array( self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY );
 	}
 
 	/**

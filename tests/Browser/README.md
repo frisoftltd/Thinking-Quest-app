@@ -6,7 +6,7 @@ Not shipped: the release zip leaves out `tests/`.
 
 ## What is here, and what is not
 
-- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.10.0 suites, the keyboard
+- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.11.0 suites, the keyboard
   checks, the menu suite, the picture script, the DB flow and rollback tests (`t080/`), and the
   setting-off comparison.
 - All learner names, notes, feedback and class data are made up (`synthetic-…@example.test`, "Bring
@@ -59,6 +59,21 @@ bash $R off             # setting off: 20 pages of the checkout vs <work>\prev
 bash $R proj            # 0.7.1 job proj-1024 (+ every result line in proj-full.txt)
 bash $R lesson          # lesson job l-act2-390
 bash $R menu            # 0.8.2 menu suite (or menu-subset)
+```
+
+0.11.0 (messages and class discussions; `<work>\prev` = 0.10.0):
+
+```
+R11=$W/v0110/run-browser-0110.sh
+bash $R11 db-start
+bash $R11 flow          # DB flow incl. migration 16, messages, discussions, security, "1141 of 1141"
+bash $R11 rollback      # 0.10.0 on the schema-16 database, then this checkout again (15 + 6 checks)
+bash $R11 db-stop
+bash $R11 regen         # 0.11.0 pages (no database needed)
+bash $R11 pages         # 19 jobs at 1440/1024/390
+bash $R11 kb            # real-keyboard checks
+bash $R11 off           # setting off: 20 pages of the checkout vs <work>\prev
+bash $R11 pictures <output folder>
 ```
 
 Older suites (pages first, then the jobs; MariaDB running for the generators that render Home):

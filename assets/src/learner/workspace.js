@@ -65,6 +65,16 @@
 		if (key === 'live' || key === 't-live') {
 			return key; // 0.10.0
 		}
+		// 0.11.0: messages and discussions.
+		if (key === 'messages' || /^msg-\d+$/.test(key)) {
+			return 'messages';
+		}
+		if (key === 't-messages' || /^t-msg-\d+$/.test(key)) {
+			return 't-messages';
+		}
+		if (key === 'discussions' || key === 't-discussions') {
+			return key;
+		}
 		return key === 'vault' ? 'vault' : 'home';
 	}
 

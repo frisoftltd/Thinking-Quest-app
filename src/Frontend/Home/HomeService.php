@@ -13,6 +13,7 @@ namespace Tangnest\ThinkingQuest\Frontend\Home;
 use Tangnest\ThinkingQuest\Access\Capabilities;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
+use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -86,6 +87,27 @@ final class HomeService {
 					'page'    => $this->live->learner_url( (int) $course ),
 					'preview' => (bool) $preview,
 				)
+			);
+		}
+		return $p;
+	}
+
+	/**
+	 * 0.11.0: unread messages for the hero line "You have N new messages" (only when N > 0).
+	 *
+	 * @param array $p Panel.
+	 * @return array
+	 */
+	private function with_comms( $p ) {
+		if ( ! CommsState::active() || ! isset( $p['state'] ) || in_array( $p['state'], array( 'error', 'empty' ), true ) ) {
+			return $p;
+		}
+		$n   = CommsState::counts()['messages'];
+		$url = $this->comms_url( '#tq-messages' );
+		if ( $n > 0 && '' !== $url ) {
+			$p['messages'] = array(
+				'count' => $n,
+				'url'   => $url,
 			);
 		}
 		return $p;
@@ -216,7 +238,7 @@ final class HomeService {
 		try {
 			foreach ( $this->providers as $provider ) {
 				if ( $provider->supports( (int) $course_id ) ) {
-					return $this->with_live( $provider->panel( $course, $this->cache['user'], (int) $chapter_id ), (int) $course_id, false );
+					return $this->with_comms( $this->with_live( $provider->panel( $course, $this->cache['user'], (int) $chapter_id ), (int) $course_id, false ) );
 				}
 			}
 		} catch ( \Throwable $e ) {
@@ -294,6 +316,20 @@ final class HomeService {
 		}
 		$base = $this->default_lesson_url();
 		return '' !== $base ? $base . '#tq-live' : '';
+	}
+
+	/**
+	 * 0.11.0: the learner's Messages or Discussions page on the default chapter ('' = off or none).
+	 *
+	 * @param string $hash '#tq-messages' or '#tq-discussions'.
+	 * @return string
+	 */
+	public function comms_url( $hash ) {
+		if ( ! CommsState::active() ) {
+			return '';
+		}
+		$base = $this->default_lesson_url();
+		return '' !== $base ? $base . $hash : '';
 	}
 
 	/**

@@ -107,7 +107,14 @@ final class MenuRules {
 			$used[] = $notes; // 0.9.3: not listed; the page still opens by its address.
 		}
 		$main[] = self::soon( 'my-badges', self::label( $labels, 'badges' ), 'badge' );
-		$main[] = self::soon( 'messages', self::label( $labels, 'messages' ), 'message' );
+		if ( ! empty( $urls['messages'] ) ) {
+			// 0.11.0: our Messages page, with the unread count.
+			$entry          = self::entry( 'messages', self::label( $labels, 'messages' ), (string) $urls['messages'], 'ours', 'message' );
+			$entry['count'] = isset( $urls['messages_count'] ) ? max( 0, (int) $urls['messages_count'] ) : 0;
+			$main[]         = $entry;
+		} else {
+			$main[] = self::soon( 'messages', self::label( $labels, 'messages' ), 'message' );
+		}
 
 		$live = null;
 		foreach ( self::LIVE_KEYS as $key ) {
@@ -132,6 +139,12 @@ final class MenuRules {
 		}
 
 		foreach ( self::PLACED_AFTER_LIVE as $key ) {
+			if ( 'discussions' === $key && ! empty( $urls['discussions'] ) ) {
+				// 0.11.0: our class discussions replace the link to Tutor's Q&A.
+				$main[] = self::entry( 'discussions', self::label( $labels, 'discussions' ), (string) $urls['discussions'], 'ours', 'discuss' );
+				$used[] = $key;
+				continue;
+			}
 			if ( isset( $items[ $key ] ) ) {
 				$main[] = $items[ $key ];
 				$used[] = $key;
@@ -244,11 +257,24 @@ final class MenuRules {
 			$ours( 'exams', 'exams', '', 'exam' ),
 			$ours( 'badges', 'badges', '', 'badge' ),
 		);
+		$messages = $ours( 'messages', 'messages', $url( 'messages' ), 'message' );
+		if ( 'ours' === $messages['kind'] ) {
+			$messages['count'] = isset( $urls['messages_count'] ) ? max( 0, (int) $urls['messages_count'] ) : 0; // 0.11.0
+		}
 		$communication = array(
-			$ours( 'messages', 'messages', '', 'message' ),
+			$messages,
 			$ours( 'reports', 'reports', '', 'report' ),
 		);
 		foreach ( self::TUTOR_GROUPS as $key => $group ) {
+			if ( 'discussions' === $key && '' !== $url( 'discussions' ) ) {
+				// 0.11.0: our class discussions; Tutor's Q&A stays under Course tools.
+				$entry = $ours( 'discussions', 'discussions', $url( 'discussions' ), 'discuss' );
+				if ( 'ours' === $entry['kind'] ) {
+					$entry['count'] = isset( $urls['discussions_count'] ) ? max( 0, (int) $urls['discussions_count'] ) : 0;
+				}
+				$communication[] = $entry;
+				continue;
+			}
 			if ( 'communication' === $group && isset( $items[ $key ] ) ) {
 				$communication[] = $items[ $key ];
 				$used[]          = $key;

@@ -118,6 +118,31 @@ final class TutorAdapter {
 	}
 
 	/**
+	 * 0.11.0: approved instructors (and co-instructors) of the course: the course author and the
+	 * users Tutor links to it (user meta _tutor_instructor_course_id), each checked again with
+	 * is_course_instructor(). Read only.
+	 *
+	 * @param int $course_id Course id.
+	 * @return int[]
+	 */
+	public function instructor_ids( $course_id ) {
+		$course_id = (int) $course_id;
+		if ( $course_id <= 0 || ! $this->is_available() ) {
+			return array();
+		}
+		global $wpdb;
+		$ids   = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT user_id FROM {$wpdb->usermeta} WHERE meta_key = %s AND meta_value = %s", '_tutor_instructor_course_id', (string) $course_id ) ) );
+		$ids[] = (int) get_post_field( 'post_author', $course_id );
+		$out   = array();
+		foreach ( array_unique( array_filter( $ids ) ) as $id ) {
+			if ( $this->is_course_instructor( $id, $course_id ) ) {
+				$out[] = (int) $id;
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * @param int $course_id Post id.
 	 * @return bool
 	 */

@@ -357,7 +357,7 @@
 	if (typeof module !== 'undefined' && module.exports) {
 		module.exports = { Pure: Pure };
 	} else {
-		window.TQBell = { Pure: Pure };
+		window.TQBell = { Pure: Pure, setCount: setCount }; // 0.11.0: comms.js updates the count after reading.
 		if (document.readyState === 'loading') {
 			document.addEventListener('DOMContentLoaded', init);
 		} else {

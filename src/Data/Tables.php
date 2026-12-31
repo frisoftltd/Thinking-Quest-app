@@ -109,6 +109,36 @@ final class Tables {
 		return $wpdb->prefix . 'tq_notifications';
 	}
 
+	/** 0.11.0 */
+	public static function threads() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_threads';
+	}
+
+	/** 0.11.0 */
+	public static function messages() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_messages';
+	}
+
+	/** 0.11.0 */
+	public static function thread_reads() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_thread_reads';
+	}
+
+	/** 0.11.0 */
+	public static function posts() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_posts';
+	}
+
+	/** 0.11.0 */
+	public static function post_replies() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_post_replies';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

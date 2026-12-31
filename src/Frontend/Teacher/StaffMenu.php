@@ -17,6 +17,7 @@
 
 namespace Tangnest\ThinkingQuest\Frontend\Teacher;
 
+use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\MenuRules;
 use Tangnest\ThinkingQuest\Integration\StaffLanding;
@@ -73,6 +74,10 @@ final class StaffMenu {
 			if ( LiveService::active() && '' !== $base ) {
 				$urls['live'] = $base . '#tq-t-live'; // 0.10.0
 			}
+			if ( CommsState::active() && '' !== $base ) {
+				$urls['messages']    = $base . '#tq-t-messages'; // 0.11.0
+				$urls['discussions'] = $base . '#tq-t-discussions';
+			}
 		} else {
 			$urls = array(
 				'overview'   => '#tq-teacher',
@@ -82,6 +87,15 @@ final class StaffMenu {
 			if ( LiveService::active() ) {
 				$urls['live'] = '#tq-t-live'; // 0.10.0
 			}
+			if ( CommsState::active() ) {
+				$urls['messages']    = '#tq-t-messages'; // 0.11.0
+				$urls['discussions'] = '#tq-t-discussions';
+			}
+		}
+		if ( isset( $urls['messages'] ) ) {
+			$counts                    = CommsState::counts(); // 0.11.0: unread messages; waiting posts.
+			$urls['messages_count']    = $counts['teacher'];
+			$urls['discussions_count'] = $counts['waiting'];
 		}
 		$switch = $this->adapter->switch_view_request();
 		$urls  += array(

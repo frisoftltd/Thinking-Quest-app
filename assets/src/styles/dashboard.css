@@ -850,6 +850,34 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	color: var(--tq-yellow);
 }
 
+/* 0.11.0: "You have N new messages" under the progress. */
+[data-tutor-ui="kids"] .tq-dash-hero__msgs {
+	margin: 0;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__msgs a {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 44px;
+	padding: 6px 14px;
+	border-radius: 12px;
+	background: rgba(6, 213, 217, 0.16);
+	color: #ffffff;
+	font-size: 1rem;
+	font-weight: 700;
+	text-decoration: none;
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__msgs a:hover {
+	background: rgba(6, 213, 217, 0.28);
+}
+
+[data-tutor-ui="kids"] .tq-dash-hero__msgs a:focus-visible {
+	outline: 3px solid var(--tq-yellow);
+	outline-offset: 2px;
+}
+
 [data-tutor-ui="kids"] .tq-dash-hero__btn {
 	display: inline-flex;
 	align-items: center;

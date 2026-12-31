@@ -94,6 +94,9 @@ final class Settings {
 		return $ids;
 	}
 
+	/** Notification types that may get an e-mail copy (0.10.0; 0.11.0 adds messages and discussions). */
+	const EMAIL_TYPES = array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today', 'message_new', 'post_waiting', 'post_approved', 'post_reply' );
+
 	/**
 	 * 0.10.0: notification types that are also sent to the learner by e-mail (none by default).
 	 *
@@ -102,7 +105,7 @@ final class Settings {
 	public static function notify_email() {
 		$all   = self::all();
 		$types = isset( $all['notify_email'] ) && is_array( $all['notify_email'] ) ? $all['notify_email'] : array();
-		return array_values( array_intersect( array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today' ), array_map( 'strval', $types ) ) );
+		return array_values( array_intersect( self::EMAIL_TYPES, array_map( 'strval', $types ) ) );
 	}
 
 	/**
@@ -110,7 +113,7 @@ final class Settings {
 	 */
 	public static function set_notify_email( $types ) {
 		$all                 = self::all();
-		$all['notify_email'] = array_values( array_intersect( array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today' ), array_map( 'strval', (array) $types ) ) );
+		$all['notify_email'] = array_values( array_intersect( self::EMAIL_TYPES, array_map( 'strval', (array) $types ) ) );
 		update_option( self::OPTION, $all, false );
 	}
 

@@ -83,6 +83,7 @@ final class TeacherShell {
 			'exams'      => __( 'Examinations', 'tangnest-thinking-quest' ),
 			'badges'     => __( 'Thinking badges', 'tangnest-thinking-quest' ),
 			'messages'   => __( 'Messages', 'tangnest-thinking-quest' ),
+			'discussions' => __( 'Discussions', 'tangnest-thinking-quest' ), // 0.11.0
 			'reports'    => __( 'Progress reports', 'tangnest-thinking-quest' ),
 			'live'       => __( 'Live Classes', 'tangnest-thinking-quest' ),
 			'profile'    => __( 'Profile', 'tangnest-thinking-quest' ),
@@ -232,7 +233,7 @@ final class TeacherShell {
 			$cur = ! empty( $e['current'] );
 			$h  .= '<li><a class="' . ( $cur ? 'active' : '' ) . '"' . $this->link_attrs( $e, $context, $switch ) . ( $cur ? ' aria-current="page"' : '' ) . '>'
 				. '<span class="tutor-dashboard-nav-mobile-icon">' . self::entry_icon( $e, 20 ) . '</span>'
-				. '<span class="tutor-tiny tutor-dashboard-nav-mobile-text">' . esc_html( (string) $e['title'] ) . '</span></a></li>';
+				. '<span class="tutor-tiny tutor-dashboard-nav-mobile-text">' . esc_html( (string) $e['title'] ) . '</span>' . DashboardChrome::count_badge( $e ) . '</a></li>';
 		}
 		$h .= '<li class="tq-ls-more">'
 			. '<button type="button" data-tq-more aria-controls="' . esc_attr( $list ) . '" aria-expanded="false" aria-haspopup="true">'
@@ -301,7 +302,7 @@ final class TeacherShell {
 				. '<span class="tq-nav-soon__tag"><span class="tq-dash-sr">, </span>' . esc_html( $soon ) . '</span></span></li>';
 		}
 		$cur = ! empty( $e['current'] );
-		return '<li class="tq-ts-item-' . $key . '"><a' . $this->link_attrs( $e, $context, $switch ) . ' class="' . ( $cur ? 'active' : '' ) . '"' . ( $cur ? ' aria-current="page"' : '' ) . '>' . $svg . '<span>' . esc_html( (string) $e['title'] ) . '</span></a></li>';
+		return '<li class="tq-ts-item-' . $key . '"><a' . $this->link_attrs( $e, $context, $switch ) . ' class="' . ( $cur ? 'active' : '' ) . '"' . ( $cur ? ' aria-current="page"' : '' ) . '>' . $svg . '<span>' . esc_html( (string) $e['title'] ) . '</span>' . DashboardChrome::count_badge( $e ) . '</a></li>';
 	}
 
 	/**
@@ -323,7 +324,7 @@ final class TeacherShell {
 				. '<span class="tq-nav-soon__tag"><span class="tq-dash-sr">, </span>' . esc_html( $soon ) . '</span></span></li>';
 		}
 		$cur = ! empty( $e['current'] );
-		return '<li role="none"><a role="menuitem" class="' . ( $cur ? 'active' : '' ) . '"' . $this->link_attrs( $e, $context, $switch ) . ( $cur ? ' aria-current="page"' : '' ) . '>' . $svg . '<span class="tutor-tiny">' . esc_html( (string) $e['title'] ) . '</span></a></li>';
+		return '<li role="none"><a role="menuitem" class="' . ( $cur ? 'active' : '' ) . '"' . $this->link_attrs( $e, $context, $switch ) . ( $cur ? ' aria-current="page"' : '' ) . '>' . $svg . '<span class="tutor-tiny">' . esc_html( (string) $e['title'] ) . '</span>' . DashboardChrome::count_badge( $e ) . '</a></li>';
 	}
 
 	/**

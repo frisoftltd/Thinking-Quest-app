@@ -19,12 +19,17 @@ use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Data\NotificationRepository;
+use Tangnest\ThinkingQuest\Data\PostRepository;
+use Tangnest\ThinkingQuest\Data\ThreadRepository;
 use Tangnest\ThinkingQuest\Data\SessionRepository;
 use Tangnest\ThinkingQuest\Data\PlaceRepository;
 use Tangnest\ThinkingQuest\Data\PrivateContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
+use Tangnest\ThinkingQuest\Domain\CommsState;
+use Tangnest\ThinkingQuest\Domain\DiscussionService;
 use Tangnest\ThinkingQuest\Domain\LiveService;
+use Tangnest\ThinkingQuest\Domain\MessageService;
 use Tangnest\ThinkingQuest\Domain\MappingService;
 use Tangnest\ThinkingQuest\Domain\NotificationService;
 use Tangnest\ThinkingQuest\Domain\WorkService;
@@ -42,6 +47,7 @@ use Tangnest\ThinkingQuest\Integration\TeacherNav;
 use Tangnest\ThinkingQuest\Integration\TutorDashboard;
 use Tangnest\ThinkingQuest\Rest\FileController;
 use Tangnest\ThinkingQuest\Rest\HomeController;
+use Tangnest\ThinkingQuest\Rest\CommsController;
 use Tangnest\ThinkingQuest\Rest\LiveController;
 use Tangnest\ThinkingQuest\Rest\PositionController;
 use Tangnest\ThinkingQuest\Rest\RestController;
@@ -100,6 +106,10 @@ final class Plugin {
 		$notes = new NotificationService( new NotificationRepository() );
 		$live  = new LiveService( $adapter, $chapters, new SessionRepository(), $notes, new MeetMirror( $adapter ), $access );
 		$home->set_live( $live );
+		// 0.11.0: messages and discussions (setting on + schema 16; see MessageService::active()).
+		$msgs    = new MessageService( $adapter, $chapters, $items, new ThreadRepository(), $notes, $access );
+		$discuss = new DiscussionService( $adapter, new PostRepository(), $msgs, $notes, $access );
+		CommsState::init( $msgs, $discuss );
 
 		$staff     = new StaffLanding( $adapter, new TeacherNav( $adapter, $chapters, $access ) ); // 0.9.1
 		$dashboard = new TutorDashboard( $adapter, $home, $staff ); // 0.8.0; staff shell 0.9.1
@@ -120,6 +130,7 @@ final class Plugin {
 		( new HomeController( $adapter, $home ) )->register(); // 0.8.0
 		$live->register(); // 0.10.0: reminder cron + course builder filter.
 		( new LiveController( $live, $notes, $audit ) )->register(); // 0.10.0
+		( new CommsController( $msgs, $discuss, $audit ) )->register(); // 0.11.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();

@@ -832,12 +832,19 @@
 		// 0.8.0: vault-<tool> (#tq-vault-start, -drive, -turn) opens the Tool Vault at that tool.
 		// 0.9.0: t-activities, t-projects, t-written and t-item-<key> are teacher workspace screens.
 		// 0.10.0: live (learner Live classes) and t-live (teacher), only while live classes are on.
-		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live)$/.exec(window.location.hash || '');
+		// 0.11.0: messages, msg-N, discussions, t-messages, t-msg-N, t-discussions (while they are on).
+		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live|messages|msg-\d+|discussions|t-messages|t-msg-\d+|t-discussions)$/.exec(window.location.hash || '');
 		if (match && /^vault-/.test(match[1]) && !(this.wsDashOn && this.wsDashOn())) {
 			return null; // Only Home links to a tool; otherwise as 0.7.1.
 		}
 		if (match && /^(t-)?live$/.test(match[1]) && !(this.liveOn && this.liveOn(match[1]))) {
 			return null; // Live classes off: as 0.9.3.
+		}
+		if (match && this.isCommsKey && this.isCommsKey(match[1]) && !this.commsOn(match[1])) {
+			return null; // Messages and discussions off: as 0.10.0.
+		}
+		if (match && !this.isCommsKey && /^(t-)?(messages|msg-\d+|discussions)$/.test(match[1])) {
+			return null;
 		}
 		return match ? match[1] : null;
 	};
@@ -882,6 +889,10 @@
 		}
 		if (this.isLiveKey && this.isLiveKey(key)) {
 			this.open(key); // 0.10.0: hashKey() already checked liveOn().
+			return;
+		}
+		if (this.isCommsKey && this.isCommsKey(key)) {
+			this.open(key); // 0.11.0: hashKey() already checked commsOn().
 			return;
 		}
 		var isProject = this.isProjectKey && this.isProjectKey(key);
@@ -1056,8 +1067,11 @@
 		this.refs = {};
 		this.watchSaveBar(null);
 		var inner;
-		var isLive = !!(this.isLiveKey && this.isLiveKey(key));
-		if (isLive) {
+		var isComms = !!(this.isCommsKey && this.isCommsKey(key));
+		var isLive = !!(this.isLiveKey && this.isLiveKey(key)) || isComms;
+		if (isComms) {
+			inner = this.renderComms(key); // 0.11.0: needs no chapter content.
+		} else if (isLive) {
 			inner = this.renderLive(key); // 0.10.0: needs no chapter content.
 		} else if (!this.loaded) {
 			inner = this.renderMessage(this.loadFailed ? this.t.loadFailed : this.t.loading);
@@ -1078,12 +1092,12 @@
 		// 0.3.5: an activity screen has the V1.5 header alone; the Tool Vault keeps the top bar.
 		// 0.4.0: the project screens use the activity frame (V1.5 overlay) too.
 		// 0.5.0: the Teacher dashboard keeps the top bar, like the Tool Vault.
-		var isTeacher = !!(this.isTeacherKey && this.isTeacherKey(key)) || key === 't-live';
+		var isTeacher = !!(this.isTeacherKey && this.isTeacherKey(key)) || key === 't-live' || (isComms && /^t-/.test(key));
 		// 0.6.0: the version 3 activity screen keeps the Thinking Quest top bar (V4 layout).
 		var isAct3 = this.loaded && !isLive && !!(this.isV3Key && this.isV3Key(key));
 		var isActivity = key !== 'vault' && key !== 'activities' && !isTeacher && !isAct3 && !isLive;
 		var isProject = this.isProjectKey && this.isProjectKey(key);
-		this.screen.className = 'tq-work' + (isAct3 ? ' tq-work--act3' : (isActivity ? ' tq-work--activity' : (isTeacher ? ' tq-work--teacher' : (this.loaded || isLive ? ' tq-work--vault' : '')))) + (isProject ? ' tq-work--project' : '') + (isLive ? ' tq-work--live' : '');
+		this.screen.className = 'tq-work' + (isAct3 ? ' tq-work--act3' : (isActivity ? ' tq-work--activity' : (isTeacher ? ' tq-work--teacher' : (this.loaded || isLive ? ' tq-work--vault' : '')))) + (isProject ? ' tq-work--project' : '') + (isLive ? (isComms ? ' tq-work--comms' : ' tq-work--live') : '');
 		this.placeScreen();
 		var bar = isActivity ? this.activityHeader(key) : this.topbar(key);
 		if (bar) {
@@ -2456,6 +2470,18 @@
 			fmt: fmt,
 			svgEl: svgEl,
 			visible: visible
+		});
+	}
+
+	/* ---------------- Messages and discussions (0.11.0, learner/comms.js) ---------------- */
+
+	if (window.TQComms && typeof window.TQComms.install === 'function') {
+		window.TQComms.install(App, {
+			el: el,
+			fmt: fmt,
+			visible: visible,
+			localDate: localDate,
+			focusable: FOCUSABLE
 		});
 	}
 

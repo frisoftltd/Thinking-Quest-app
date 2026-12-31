@@ -77,8 +77,10 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 15 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 15', 15, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 16 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 16', 16, Migrator::target_version() );
+tq_check( 'migration 16 is messages and discussions (0.11.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration016Messages', Migrator::migrations()[16] );
+tq_check( 'messages and discussions need schema 16', 16, Migrator::COMMS_SCHEMA );
 tq_check( 'migration 15 is the live classes (0.10.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration015LiveClasses', Migrator::migrations()[15] );
 tq_check( 'live classes need schema 15', 15, Migrator::LIVE_SCHEMA );
 tq_check( 'migration 14 is the step reviews (0.9.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration014StepReviews', Migrator::migrations()[14] );
@@ -179,6 +181,14 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 14 (0.9.3)' =
 }
 $tq_options = array( Migrator::OPTION => 15 );
 tq_check( 'schema 15: steps_ready too', true, Migrator::steps_ready() );
+
+echo '--- Messages and discussions guard (0.11.0)' . PHP_EOL;
+foreach ( array( 'option missing' => array( null, false ), 'schema 15 (0.10.0)' => array( 15, false ), 'schema 16' => array( 16, true ), 'string "16"' => array( '16', true ), 'junk value' => array( 'abc', false ), 'schema 17 (later)' => array( 17, true ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': comms_ready', $case[1], Migrator::comms_ready() );
+}
+$tq_options = array( Migrator::OPTION => 16 );
+tq_check( 'schema 16: live_ready too', true, Migrator::live_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

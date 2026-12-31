@@ -20,6 +20,8 @@ use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\FileRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
+use Tangnest\ThinkingQuest\Domain\CommsRules;
+use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
@@ -84,6 +86,11 @@ final class ChapterShortcode {
 	/** 0.10.0: live classes (loaded only while live classes are on). */
 	const LIVE_HANDLE = 'tq-live';
 	const LIVE_JS     = 'assets/src/learner/live.js';
+
+	/** 0.11.0: messages and discussions (loaded only while they are on). */
+	const COMMS_HANDLE = 'tq-comms';
+	const COMMS_JS     = 'assets/src/learner/comms.js';
+	const COMMS_CSS    = 'assets/src/styles/comms.css';
 
 	const DASH_CSS    = 'assets/src/styles/dashboard.css';
 	const DASH_HANDLE = 'tq-dashboard';
@@ -297,6 +304,13 @@ final class ChapterShortcode {
 			// 0.10.0: only while live classes are on (setting on, schema 15).
 			wp_enqueue_script( self::LIVE_HANDLE, TQ_PLUGIN_URL . self::LIVE_JS, array(), TQ_VERSION, true );
 			$work_deps[] = self::LIVE_HANDLE;
+			NotificationBell::enqueue();
+		}
+		if ( CommsState::active() ) {
+			// 0.11.0: only while messages and discussions are on (setting on, schema 16).
+			wp_enqueue_style( self::COMMS_HANDLE, TQ_PLUGIN_URL . self::COMMS_CSS, array( self::WS_HANDLE ), TQ_VERSION );
+			wp_enqueue_script( self::COMMS_HANDLE, TQ_PLUGIN_URL . self::COMMS_JS, array(), TQ_VERSION, true );
+			$work_deps[] = self::COMMS_HANDLE;
 			NotificationBell::enqueue();
 		}
 		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, $work_deps, TQ_VERSION, true );
@@ -920,7 +934,67 @@ final class ChapterShortcode {
 				$config['i18n']['live'] = LiveStrings::all();
 			}
 		}
+		// 0.11.0: messages and discussions (absent with the setting off or below schema 16, as in 0.10.0).
+		if ( $ws && CommsState::active() && ChapterRepository::is_mapped( $chapter ) ) {
+			$comms = $this->comms_config( $chapter, (bool) $preview );
+			if ( $comms ) {
+				$config['comms']         = $comms;
+				$config['i18n']['comms'] = CommsStrings::all();
+			}
+		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
+	}
+
+	/**
+	 * 0.11.0: what the chapter page needs for Messages and Discussions, or null when the user has
+	 * neither (not enrolled and not a teacher of the course).
+	 *
+	 * @param array $chapter Chapter (mapped).
+	 * @param bool  $preview Staff preview / Student demo (read-only, sample empty states).
+	 * @return array|null
+	 */
+	private function comms_config( $chapter, $preview ) {
+		$msgs    = CommsState::messages();
+		$discuss = CommsState::discussions();
+		$course  = (int) $chapter['tutor_course_id'];
+		$subject = $this->access->subject_for_course( $course );
+		$learner = $subject->tutor_available && $subject->is_enrolled;
+		$managed = $msgs->managed_courses();
+		$teacher = isset( $managed[ $course ] );
+		if ( ! $learner && ! $teacher && ! $preview ) {
+			return null;
+		}
+		$courses = array();
+		foreach ( $this->chapters->published() as $c ) {
+			$cid = ChapterRepository::is_mapped( $c ) ? (int) $c['tutor_course_id'] : 0;
+			if ( $cid <= 0 || isset( $courses[ $cid ] ) ) {
+				continue;
+			}
+			if ( isset( $managed[ $cid ] ) || ( ! $preview && $discuss->can_read( $cid ) ) ) {
+				$courses[ $cid ] = array(
+					'id'     => $cid,
+					'title'  => (string) $this->adapter->course_title( $cid ),
+					'manage' => isset( $managed[ $cid ] ),
+				);
+			}
+		}
+		$counts = CommsState::counts();
+		return array(
+			'chapter'  => (int) $chapter['id'],
+			'course'   => $course,
+			'learner'  => $learner && ! $preview,
+			'teacher'  => (bool) $managed,
+			'preview'  => $preview,
+			'courses'  => array_values( $courses ),
+			'counts'   => $counts,
+			'steps'    => ( $learner && ! $preview ) ? (object) $msgs->learner_counts( (int) $chapter['id'] ) : new \stdClass(),
+			'max'      => array(
+				'message' => CommsRules::MESSAGE_MAX,
+				'post'    => CommsRules::POST_MAX,
+				'reply'   => CommsRules::REPLY_MAX,
+				'title'   => CommsRules::TITLE_MAX,
+			),
+		);
 	}
 
 	/**

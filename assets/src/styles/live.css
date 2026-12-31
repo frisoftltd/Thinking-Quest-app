@@ -735,3 +735,39 @@
 		padding: 16px 14px;
 	}
 }
+
+/* ---------------- 0.11.0: unread / waiting counts on menu entries ---------------- */
+
+.tq-dash-navcount {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 22px;
+	height: 22px;
+	margin-left: auto;
+	padding: 0 6px;
+	border-radius: 11px;
+	background: #c2410c;
+	color: #ffffff;
+	font-size: 0.75rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.tq-dash-navcount[hidden] {
+	display: none;
+}
+
+.tutor-dashboard-nav-mobile .tq-dash-navcount {
+	position: absolute;
+	top: 2px;
+	right: 50%;
+	margin: 0 -22px 0 0;
+	min-width: 18px;
+	height: 18px;
+	font-size: 0.6875rem;
+}
+
+.tutor-dashboard-nav-mobile li > a:has(.tq-dash-navcount) {
+	position: relative;
+}

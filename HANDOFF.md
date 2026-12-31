@@ -2,10 +2,13 @@
 
 ## Version
 
-- Released: 0.10.0 (live classes and notifications: teachers plan classes with a pasted Google Meet
+- Released: 0.11.0 (private messages and class discussions: "Ask your teacher" on every activity step
+  and project stage, a learner Messages screen, a teacher Messages inbox with the learner's work beside the
+  chat, a Message button on step reviews; class Discussions with teacher approval; bell items and menu counts).
+- Previous: 0.10.0 (live classes and notifications: teachers plan classes with a pasted Google Meet
   link, learners get a bell, a Live classes screen and a Next class card on Home; Join opens 10 minutes
-  before the start; mirrored to Tutor Pro's Calendar when the Google Meet add-on is on).
-- Previous: 0.9.3 (owner comments: "Student demo" button for staff, notice page for an instructor
+  before the start; mirrored to Tutor Pro's Calendar when the Google Meet add-on is on),
+  0.9.3 (owner comments: "Student demo" button for staff, notice page for an instructor
   without a course, big course cards on Courses, learner Calendar / Discussions / Settings in our
   colours, wider pages with no empty band, Notes item hidden),
   0.9.2 (staff dashboard completed: "Tutor statistics" opens Tutor's instructor Home once
@@ -38,7 +41,10 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 15 with 0.10.0 (migration 15: tables `tq_sessions` and `tq_notifications`, dbDelta only, no
+- Database schema: 16 with 0.11.0 (migration 16: tables `tq_threads`, `tq_messages`, `tq_thread_reads`, `tq_posts`,
+  `tq_post_replies`, dbDelta only, no existing row touched, no notification sent; runs on the first page load after
+  Update Now; used only while "New Home dashboard" is on);
+  15 with 0.10.0 (migration 15: tables `tq_sessions` and `tq_notifications`, dbDelta only, no
   existing row touched; runs on the first page load after Update Now; used only while "New Home dashboard" is on);
   14 with 0.9.0 to 0.9.3 (0.9.1 to 0.9.3 have no migration; migration 14: column `tq_reviews.step`, table `tq_replies`, index
   `tq_items.chapter_status`; it runs on the first page load after Update Now; step reviews are used only
@@ -70,7 +76,9 @@
   only with the setting on; not tested on staging.
 - Phase 8: live classes and in-app notifications — released (0.10.0); used only with the setting on;
   not tested on staging.
-- Not started (do not build yet): other file uploads, chat, exam, badges.
+- Phase 9: private messages and class discussions — released (0.11.0); used only with the setting on;
+  not tested on staging.
+- Not started (do not build yet): other file uploads, exam, badges.
 
 ## Decisions
 
@@ -1061,6 +1069,55 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Messages and class discussions (0.11.0)
+
+Brief (local, not in the repo): `briefs/0.11.0-messages-discussions.txt`. Built in one step; the simplest
+option that keeps the rules was taken each time:
+
+- On only when "New Home dashboard" is on AND schema 16 (`MessageService::active()`, `CommsState`); setting
+  off = exactly 0.10.0 (REST 404; schema below 16: 503; guest 401).
+- Our own tables, not Tutor's Q&A (`tq_threads`, `tq_messages`, `tq_thread_reads`, `tq_posts`,
+  `tq_post_replies`). Tutor Q&A stays under Course tools for teachers; nothing is copied from it.
+- One conversation per learner and context (UNIQUE key): an activity step (item + predict/test/check), a
+  project stage (item), or a general one per course (REST only, no screen opens it yet).
+- Who reads a conversation: its learner while enrolled, the course's instructors and administrators with
+  private access (the review rule); an administrator's opening is logged (ids only). Anyone else 403; a
+  missing conversation 404. Teacher inbox (`GET /me/threads?as=teacher`) 403 without a managed course.
+- Plain text only (`wp_kses` with no tags), limits checked on the server in characters: message 2000, post
+  2000, title 120, reply 1000. Each message carries a request id (8-40 letters, digits, hyphens): the same id
+  returns the first message once; an id used in another conversation or by another sender is refused.
+- Unread counts only messages from the other side; sending marks the conversation read for the sender.
+  No counter for assessment comments.
+- Notifications: `message_new` (teacher to learner "Your teacher replied"; learner to the course instructors
+  and other teacher senders "New message from <name>"), `post_waiting` (instructors), `post_approved`
+  (author), `post_reply` (author and earlier repliers). At most one unread item per person per conversation
+  or post. The body names the work ("Activity 2 · Predict", "Project stage 3") or the post title, never the
+  message text. Opening a conversation marks its bell items read. E-mail copies: four new checkboxes, off.
+- Learner: "Ask your teacher" on each activity step and project stage (side panel, `role=dialog`,
+  `aria-modal`, Esc, focus trap, focus back), step badge with the unread count; Messages screen (#tq-messages,
+  #tq-msg-N) as a tree chapter > My activities / My project > work > step, unread first, excerpt, "Go to my
+  work" (opens the exact step). Menu: Messages (was "Soon") with a count; Discussions (#tq-discussions)
+  replaces the Tutor Q&A link in the learner menu and the lesson shell. Home hero line "You have N new
+  messages" when N > 0.
+- Teacher: COMMUNICATION > Messages (#tq-t-messages, #tq-t-msg-N): inbox of mapped courses, unread first,
+  filters by learner and by activity/stage; chat on the left, the learner's work read-only on the right
+  (only for conversations in the open chapter; others link to their chapter). "Message" on each step review
+  opens the same side panel; the chat draft is separate from the review comment, and an unsent chat draft
+  stops the review save with "Send or clear your message first." Discussions (#tq-t-discussions): Waiting /
+  Published / Hidden tabs (arrow keys), Approve, Hide, Unhide, Hide reply; teachers' own posts are published
+  at once. Class overview gets Messages and Discussions cards.
+- Discussions: learners see the approved posts of courses they can read plus their own waiting post
+  ("Waiting for your teacher"); replies only on approved posts (learner 403, teacher 409) and shown at once;
+  hidden replies stay visible to teachers marked Hidden; newest 100 posts.
+- Drafts live in memory only (never in the browser's storage); an open conversation is polled every 30 s
+  while the tab is visible (no push).
+- Staff preview and Student demo: learner screens are read-only with sample empty states and send no request.
+- Audit: `message_sent`, `post_created`, `post_approve|hide|unhide`, `reply_hidden`, ids only.
+- REST (namespace v1): GET `/me/threads`, GET `/me/comms`, GET `/me/comms/chapter/{id}`, POST `/threads`,
+  GET `/threads/{id}` (pages of 50, `?before=`), POST `/threads/{id}/messages`, POST `/threads/{id}/read`,
+  GET/POST `/courses/{id}/posts`, POST `/posts/{id}/replies`, POST `/posts/{id}/approve|hide|unhide`,
+  POST `/replies/{id}/hide`.
+
 ### Live classes and notifications (0.10.0)
 
 Owner decision 2026-12-31: live classes run on our own table. The teacher pastes a Google Meet link; we
@@ -1159,6 +1216,21 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.11.0, outside the repo unless named: `php -l` on all 119 plugin PHP files, `node --check` on all 14 asset JS
+  files; unit tests 34 suites 2507 checks (PHP 25 suites 2004, new `CommsRulesTest` 68; JS 9 suites 503, new
+  `comms.test.js` 29). DB flow (`tests/Browser/t080/flow0110.php`, throwaway MariaDB) 1141 of 1141, both
+  channels (messages and discussions) incl. migration 16 run twice, no notification at migration, request-id
+  replay, coalescing, and the security checks: learner A cannot read learner B's conversation (403), a learner
+  cannot open the teacher inbox (403), an instructor of another course cannot read (403), an administrator
+  without private access cannot read (403), a waiting post is invisible to other learners, body limits on the
+  server, the same request id stores one message; 0.9.0 reviews, replies, items and submissions unchanged.
+  Rollback: 0.10.0 code on that schema-16 database 15 of 15 (no fatal, no error logged, bell lists the newer
+  items, new tables untouched); forward again with 0.11.0 code 6 of 6. Setting off compared with 0.10.0: 20 of
+  20 pages identical. Headless Edge: 0.11.0 page jobs 19 jobs 461 of 461 (learner Messages tree, step side
+  panel, Discussions, teacher inbox with the work beside the chat, teacher Discussions tabs, step-review Message
+  button and the unsent-draft guard, preview read-only, bell; 1440/1024/390); real-keyboard check 103 of 103
+  (rows and composer by keyboard, dialog focus trap and Esc, post form, tabs with arrow keys/Home/End, bell,
+  focus rings, contrast, reduced motion, no console errors). Leak check: 0 new overlaps (chapter JSON and pilot).
 - 0.10.0, outside the repo unless named: `php -l` on all 134 PHP files, `node --check` on all 13 asset JS
   files, unit tests 31 suites 2385 checks (PHP 23 suites 1911, `LiveRulesTest` 85; JS 8 suites 474,
   `live.test.js` 37). DB flow (throwaway MariaDB) 1008 of 1008, leaving schema 15. Rollback: 0.9.3 code
@@ -1551,6 +1623,28 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Messages and discussions (0.11.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
+made-up accounts only; report PASSED / FAILED per line, with the 0.10.0 list if still open):
+1. Update Now; plugin 0.11.0; `tq_db_version` = 16; the five `tq_threads` ... `tq_post_replies` tables exist;
+   no notification appeared from the update.
+2. Setting "New Home dashboard" OFF: learner and teacher pages exactly as 0.10.0 (Messages "Soon", Discussions
+   links to Tutor's Q&A, no new bell items).
+3. Setting ON, as a test learner: Activity 1, Predict step: "Ask your teacher" opens the side panel; send a
+   question. Esc closes it and focus returns to the button.
+4. As the course instructor: the bell shows "New message from ..."; Messages menu count; the inbox lists the
+   conversation first; opening it shows the learner's work on the right; reply.
+5. As the learner: the bell shows "Your teacher replied"; Messages lists it unread; opening it clears the
+   counts; "Go to my work" opens the Predict step.
+6. Instructor: open a step review, press Message, type without sending, then press Verify: "Send or clear your
+   message first." appears and nothing is saved; Clear, then Verify works.
+7. Learner: Discussions, New post: "Waiting for your teacher"; a second test learner cannot see it.
+8. Instructor: Discussions > Waiting: Approve; the author gets "Your post is now shared with your class";
+   another learner replies; Hide reply and Hide post work; Tutor Q&A is still under Course tools.
+9. Security: a second learner, a guest and an instructor of another course cannot open the first learner's
+   conversation (403/401); posting a 2001-character message is refused.
+10. Student demo and staff preview: Messages and Discussions show the read-only sample notes and nothing can
+    be sent; Class overview shows the Messages and Discussions cards.
+
 Live classes (0.10.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
 made-up accounts only; report PASSED / FAILED per line, with the 0.9.3 list if still open):
 1. Update Now; plugin 0.10.0; `tq_db_version` = 15; tables `tq_sessions` and `tq_notifications` exist.
@@ -1910,6 +2004,15 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Messages and discussions (0.11.0):
+
+- New messages arrive by polling (every 30 s while a conversation is open, the menu counts on page load);
+  there is no push.
+- The learner's work beside a teacher's conversation shows only for conversations in the chapter that is
+  open; others show a link to their chapter.
+- General (course-level) conversations exist in the REST API only; no screen starts one yet.
+- After a rollback to 0.10.0, message and discussion bell items stay and open the chapter page only.
+
 Live classes (0.10.0):
 
 - After a rollback to 0.9.3, mirrored Google Meet posts stay in Tutor's Calendar until deleted there or
@@ -2206,6 +2309,9 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.11.0 release: on staging, take a database backup, update, check `tq_db_version` = 16
+(migration 16), run the 0.11.0 NOT RUN list (made-up accounts only), then the 0.10.0 list if still open.
 
 After the 0.10.0 release: on staging, take a database backup, update, check `tq_db_version` = 15
 (migration 15), run the 0.10.0 NOT RUN list (made-up accounts only), then the 0.9.3 list if still open.

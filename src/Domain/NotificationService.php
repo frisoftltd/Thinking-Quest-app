@@ -2,7 +2,9 @@
 /**
  * 0.10.0: in-app notifications (the bell) and the optional e-mail copy.
  *
- * - Learners only: the caller passes learner ids; teachers and administrators get nothing.
+ * - Live classes: learners only (the caller passes learner ids).
+ * - 0.11.0: messages and discussions also reach teachers. These types are coalesced: no second
+ *   unread notification for the same user, type and reference.
  * - Idempotent per user, type and reference within the same minute (NotificationRepository).
  * - E-mail copy per type, off by default (Settings::notify_email()), sent with wp_mail().
  *   No learner text is logged.
@@ -54,6 +56,9 @@ final class NotificationService {
 		if ( ! in_array( $type, NotificationRules::types(), true ) ) {
 			return 0;
 		}
+		if ( in_array( $type, NotificationRules::coalesced(), true ) ) {
+			$user_ids = NotificationRules::to_create( $user_ids, $this->repo->unread_holders( $user_ids, $type, $ref_type, $ref_id ) );
+		}
 		$made = $this->repo->create( $user_ids, $type, $title, $body, $url, $ref_type, $ref_id );
 		if ( $made && in_array( $type, Settings::notify_email(), true ) && function_exists( 'wp_mail' ) ) {
 			foreach ( $made as $user_id ) {
@@ -93,6 +98,19 @@ final class NotificationService {
 	 */
 	public function mark_read( $user_id, $ids ) {
 		$this->repo->mark_read( $user_id, $ids );
+		return $this->repo->unread( $user_id );
+	}
+
+	/**
+	 * 0.11.0: the user's notifications about one reference are read (conversation opened).
+	 *
+	 * @param int    $user_id  User.
+	 * @param string $ref_type Reference type.
+	 * @param int    $ref_id   Reference id.
+	 * @return int Unread left.
+	 */
+	public function mark_read_ref( $user_id, $ref_type, $ref_id ) {
+		$this->repo->mark_read_ref( $user_id, $ref_type, $ref_id );
 		return $this->repo->unread( $user_id );
 	}
 }
