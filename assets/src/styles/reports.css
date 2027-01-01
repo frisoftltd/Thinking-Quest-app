@@ -1,0 +1,487 @@
+/**
+ * Tangnest Thinking Quest - 0.14.0 progress reports (teacher workspace) on the chapter page.
+ * Loaded only while progress reports are on (setting on, schema 19). Navy #132241, turquoise #06d5d9.
+ * The print stylesheet at the end prints the open report only (A4, white, no menu or buttons).
+ */
+
+.tq-rp {
+	color: #132241;
+}
+
+.tq-rp a,
+.tq-rp button,
+.tq-rp input,
+.tq-rp select,
+.tq-rp textarea {
+	font-family: inherit;
+}
+
+.tq-rp .tq-rp__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin-bottom: 16px;
+}
+
+.tq-rp .tq-rp__title {
+	margin: 0;
+}
+
+.tq-rp .tq-rp__sub {
+	flex: 1 1 auto;
+	margin: 0;
+	color: #3d4b63;
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+.tq-rp--one .tq-rp__title {
+	flex-basis: 100%;
+}
+
+.tq-rp .tq-rp__intro,
+.tq-rp .tq-rp__msg,
+.tq-rp .tq-rp__count,
+.tq-rp .tq-rp__help,
+.tq-rp .tq-rp__last {
+	margin: 0 0 14px;
+	color: #3d4b63;
+	font-size: 1rem;
+	line-height: 1.5;
+}
+
+.tq-rp .tq-rp__problem {
+	padding: 14px 16px;
+	border-radius: 14px;
+	background: #fff4f2;
+	color: #7a1d12;
+}
+
+.tq-rp .tq-rp__tools {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px 20px;
+	margin: 0 0 12px;
+}
+
+.tq-rp .tq-rp__tool {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 220px;
+}
+
+.tq-rp .tq-rp__label {
+	color: #132241;
+	font-size: 0.9375rem;
+	font-weight: 700;
+}
+
+.tq-rp .tq-rp__input {
+	min-height: 44px;
+	padding: 8px 12px;
+	border: 2px solid #c9d4e3;
+	border-radius: 10px;
+	background: #fff;
+	color: #132241;
+	font-size: 1rem;
+}
+
+.tq-rp .tq-rp__input:focus-visible,
+.tq-rp .tq-rp__area:focus-visible,
+.tq-rp a:focus-visible,
+.tq-rp button:focus-visible {
+	outline: 3px solid #06d5d9;
+	outline-offset: 2px;
+}
+
+.tq-rp .tq-rp__tablewrap {
+	overflow-x: auto;
+}
+
+.tq-rp .tq-rp__table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 1rem;
+}
+
+.tq-rp .tq-rp__table th,
+.tq-rp .tq-rp__table td {
+	padding: 10px 12px;
+	border-bottom: 1px solid #e3e9f2;
+	text-align: left;
+	vertical-align: middle;
+}
+
+.tq-rp .tq-rp__table thead th {
+	color: #3d4b63;
+	font-size: 0.875rem;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.tq-rp .tq-rp__table tbody th {
+	font-weight: 700;
+}
+
+.tq-rp .tq-rp__name {
+	white-space: nowrap;
+}
+
+.tq-rp .tq-rp__avatar {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	margin-right: 10px;
+	border-radius: 50%;
+	background: #e6fbfb;
+	color: #0b4f58;
+	font-weight: 800;
+	vertical-align: middle;
+}
+
+.tq-rp .tq-rp__cell-label {
+	display: none;
+}
+
+.tq-rp .tq-rp__action {
+	text-align: right;
+}
+
+.tq-rp .tq-rp__back,
+.tq-rp__learnerlink a,
+.tq-rp__rosterlink {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 0 4px;
+	border-radius: 8px;
+	background: transparent;
+	color: #0f6c78;
+	font-family: inherit;
+	font-size: 1rem;
+	font-style: normal;
+	font-weight: 700;
+	letter-spacing: normal;
+	text-decoration: underline;
+}
+
+.tq-rp .tq-rp__back {
+	margin: 0 0 8px;
+}
+
+.tq-rp__rosterlink:focus-visible,
+.tq-rp__learnerlink a:focus-visible {
+	outline: 3px solid #06d5d9;
+	outline-offset: 2px;
+}
+
+.tq-rp__learnerlink {
+	margin: 0 0 12px;
+}
+
+.tq-rp__learnerlink a.tq-work__btn {
+	text-decoration: none;
+}
+
+.tq-rp .tq-rp__card {
+	margin: 0 0 18px;
+	padding: 18px 20px;
+	border: 2px solid #e3e9f2;
+	border-radius: 18px;
+	background: #fff;
+}
+
+.tq-rp .tq-rp__h {
+	margin: 0 0 12px;
+	color: #132241;
+	font-size: 1.25rem;
+}
+
+.tq-rp .tq-rp__h--sub {
+	margin-top: 18px;
+	font-size: 1.125rem;
+}
+
+.tq-rp .tq-rp__line {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 12px;
+	margin: 0 0 10px;
+}
+
+.tq-rp .tq-rp__stat {
+	display: inline-block;
+	padding: 6px 14px;
+	border-radius: 999px;
+	background: #e6fbfb;
+	color: #0b4f58;
+	font-size: 1rem;
+	font-weight: 800;
+}
+
+.tq-rp .tq-rp__prog {
+	margin: 0;
+	font-size: 1rem;
+	font-weight: 700;
+}
+
+.tq-rp .tq-rp__prog--eligible {
+	color: #146c43;
+}
+
+.tq-rp .tq-rp__prog--not-yet {
+	color: #3d4b63;
+}
+
+.tq-rp .tq-rp__st {
+	font-weight: 700;
+}
+
+.tq-rp .tq-rp__st--verified {
+	color: #146c43;
+}
+
+.tq-rp .tq-rp__st--revise,
+.tq-rp .tq-rp__st--clarify,
+.tq-rp .tq-rp__st--waiting {
+	color: #7a3e00;
+}
+
+.tq-rp .tq-rp__st--not_started {
+	color: #4a5870;
+}
+
+.tq-rp .tq-rp__notes {
+	display: grid;
+	gap: 10px;
+}
+
+.tq-rp .tq-rp__note {
+	padding: 10px 14px;
+	border-radius: 12px;
+	background: #f3f6fa;
+}
+
+.tq-rp .tq-rp__note--badge {
+	background: #eaf7f0;
+}
+
+.tq-rp .tq-rp__note-h {
+	margin: 0 0 4px;
+	font-size: 0.9375rem;
+	font-weight: 800;
+}
+
+.tq-rp .tq-rp__note-text {
+	margin: 0;
+	font-size: 1rem;
+	line-height: 1.5;
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.tq-rp .tq-rp__area {
+	box-sizing: border-box;
+	width: 100%;
+	min-height: 140px;
+	padding: 10px 12px;
+	border: 2px solid #c9d4e3;
+	border-radius: 12px;
+	background: #fff;
+	color: #132241;
+	font-size: 1rem;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.tq-rp .tq-rp__saverow {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 14px;
+	margin: 10px 0 0;
+}
+
+.tq-rp .tq-rp__counter {
+	margin: 0;
+	color: #3d4b63;
+	font-size: 0.9375rem;
+}
+
+.tq-rp .tq-rp__counter.is-over,
+.tq-rp .tq-rp__flash.is-error {
+	color: #a4281a;
+	font-weight: 700;
+}
+
+.tq-rp .tq-rp__flash {
+	min-height: 1.5em;
+	margin: 8px 0 0;
+	color: #146c43;
+	font-size: 1rem;
+}
+
+.tq-rp .tq-rp__printed {
+	display: none;
+}
+
+@media (max-width: 700px) {
+	.tq-rp .tq-rp__card {
+		padding: 14px;
+	}
+
+	.tq-rp .tq-rp__tool {
+		flex: 1 1 100%;
+		min-width: 0;
+	}
+
+	.tq-rp .tq-rp__table--list thead {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+	}
+
+	.tq-rp .tq-rp__table--list,
+	.tq-rp .tq-rp__table--list tbody,
+	.tq-rp .tq-rp__table--list tr,
+	.tq-rp .tq-rp__table--list th,
+	.tq-rp .tq-rp__table--list td {
+		display: block;
+	}
+
+	.tq-rp .tq-rp__table--list tr {
+		margin: 0 0 12px;
+		padding: 8px 4px;
+		border: 2px solid #e3e9f2;
+		border-radius: 14px;
+	}
+
+	.tq-rp .tq-rp__table--list th,
+	.tq-rp .tq-rp__table--list td {
+		padding: 6px 10px;
+		border: 0;
+	}
+
+	.tq-rp .tq-rp__table--list .tq-rp__cell-label {
+		display: inline-block;
+		min-width: 110px;
+		color: #3d4b63;
+		font-weight: 700;
+	}
+
+	.tq-rp .tq-rp__action {
+		text-align: left;
+	}
+
+	.tq-rp .tq-rp__table--sections th,
+	.tq-rp .tq-rp__table--sections td,
+	.tq-rp .tq-rp__table--history th,
+	.tq-rp .tq-rp__table--history td {
+		padding: 8px 6px;
+		font-size: 0.9375rem;
+	}
+
+	.tq-rp .tq-rp__table--history thead th,
+	.tq-rp .tq-rp__table--sections thead th {
+		font-size: 0.8125rem;
+		letter-spacing: 0;
+	}
+}
+
+/* ---------------- Print / Save PDF: the open report only ---------------- */
+
+@page {
+	size: A4;
+	margin: 15mm;
+}
+
+@media print {
+	html.tq-rp-open,
+	html.tq-rp-open body {
+		background: #fff !important;
+		transition: none !important;
+	}
+
+	html.tq-rp-open body *:not(.tq-rp-path):not(.tq-rp):not(.tq-rp *) {
+		display: none !important;
+	}
+
+	html.tq-rp-open .tq-rp-path {
+		display: block !important;
+		position: static !important;
+		width: auto !important;
+		max-width: none !important;
+		height: auto !important;
+		min-height: 0 !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		overflow: visible !important;
+		border: 0 !important;
+		background: #fff !important;
+		box-shadow: none !important;
+		transform: none !important;
+	}
+
+	html.tq-rp-open .tq-rp {
+		max-width: none !important;
+		margin: 0 !important;
+		padding: 0 !important;
+		color: #000;
+	}
+
+	html.tq-rp-open .tq-rp .tq-rp__noprint,
+	html.tq-rp-open .tq-rp button,
+	html.tq-rp-open .tq-rp textarea {
+		display: none !important;
+	}
+
+	html.tq-rp-open .tq-rp .tq-rp__printed {
+		display: block !important;
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		font-size: 11pt;
+		line-height: 1.5;
+	}
+
+	html.tq-rp-open .tq-rp .tq-rp__card {
+		padding: 0 0 6mm;
+		border: 0;
+		border-radius: 0;
+	}
+
+	html.tq-rp-open .tq-rp .tq-rp__stat {
+		padding: 0;
+		background: none;
+		color: #000;
+	}
+
+	html.tq-rp-open .tq-rp .tq-rp__note,
+	html.tq-rp-open .tq-rp .tq-rp__note--badge {
+		background: none;
+		border-left: 3px solid #999;
+		border-radius: 0;
+	}
+
+	html.tq-rp-open .tq-rp table,
+	html.tq-rp-open .tq-rp tr,
+	html.tq-rp-open .tq-rp .tq-rp__note,
+	html.tq-rp-open .tq-rp .tq-rp__summary {
+		break-inside: avoid;
+		page-break-inside: avoid;
+	}
+
+	html.tq-rp-open .tq-rp thead {
+		display: table-header-group;
+	}
+
+	html.tq-rp-open .tq-rp .tq-rp__h {
+		break-after: avoid;
+		page-break-after: avoid;
+	}
+}

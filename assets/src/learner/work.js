@@ -835,7 +835,8 @@
 		// 0.11.0: messages, msg-N, discussions, t-messages, t-msg-N, t-discussions (while they are on).
 		// 0.12.0: badges (learner My badges), t-badges and t-learners (while badges are on).
 		// 0.13.0: exam (learner challenge), t-exams and t-exam-N (while the examination is on).
-		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live|messages|msg-\d+|discussions|t-messages|t-msg-\d+|t-discussions|badges|t-badges|t-learners|exam|t-exams|t-exam-\d+)$/.exec(window.location.hash || '');
+		// 0.14.0: t-reports and t-report-N (teachers, while progress reports are on).
+		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live|messages|msg-\d+|discussions|t-messages|t-msg-\d+|t-discussions|badges|t-badges|t-learners|exam|t-exams|t-exam-\d+|t-reports|t-report-\d+)$/.exec(window.location.hash || '');
 		if (match && /^vault-/.test(match[1]) && !(this.wsDashOn && this.wsDashOn())) {
 			return null; // Only Home links to a tool; otherwise as 0.7.1.
 		}
@@ -853,6 +854,9 @@
 		}
 		if (match && /^(exam|t-exams|t-exam-\d+)$/.test(match[1]) && !(this.isExamKey && this.examOn(match[1]))) {
 			return null; // Examination off: as 0.12.0.
+		}
+		if (match && /^(t-reports|t-report-\d+)$/.test(match[1]) && !(this.isReportKey && this.reportsOn(match[1]))) {
+			return null; // Progress reports off (or not a teacher of the course): as 0.13.0.
 		}
 		return match ? match[1] : null;
 	};
@@ -909,6 +913,10 @@
 		}
 		if (this.isExamKey && this.isExamKey(key)) {
 			this.open(key); // 0.13.0: hashKey() already checked examOn().
+			return;
+		}
+		if (this.isReportKey && this.isReportKey(key)) {
+			this.open(key); // 0.14.0: hashKey() already checked reportsOn().
 			return;
 		}
 		var isProject = this.isProjectKey && this.isProjectKey(key);
@@ -1083,11 +1091,14 @@
 		this.refs = {};
 		this.watchSaveBar(null);
 		var inner;
-		var isExam = !!(this.isExamKey && this.isExamKey(key));
+		var isReport = !!(this.isReportKey && this.isReportKey(key));
+		var isExam = !!(this.isExamKey && this.isExamKey(key)) || isReport;
 		var isBadges = !!(this.isBadgeKey && this.isBadgeKey(key)) || isExam;
 		var isComms = !!(this.isCommsKey && this.isCommsKey(key)) || isBadges;
 		var isLive = !!(this.isLiveKey && this.isLiveKey(key)) || isComms;
-		if (isExam) {
+		if (isReport) {
+			inner = this.renderReports(key); // 0.14.0: needs no chapter content.
+		} else if (isExam) {
 			inner = this.renderExam(key); // 0.13.0: needs no chapter content.
 		} else if (isBadges) {
 			inner = this.renderBadges(key); // 0.12.0: needs no chapter content.
@@ -2523,6 +2534,18 @@
 
 	if (window.TQExam && typeof window.TQExam.install === 'function') {
 		window.TQExam.install(App, {
+			el: el,
+			fmt: fmt,
+			visible: visible,
+			localDate: localDate,
+			focusable: FOCUSABLE
+		});
+	}
+
+	/* ---------------- Progress reports (0.14.0, learner/reports.js) ---------------- */
+
+	if (window.TQReports && typeof window.TQReports.install === 'function') {
+		window.TQReports.install(App, {
 			el: el,
 			fmt: fmt,
 			visible: visible,

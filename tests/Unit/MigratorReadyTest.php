@@ -77,10 +77,12 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 18 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 18', 18, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 19 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 19', 19, Migrator::target_version() );
 tq_check( 'migration 18 is the chapter examination (0.13.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration018Exam', Migrator::migrations()[18] );
 tq_check( 'the examination needs schema 18', 18, Migrator::EXAM_SCHEMA );
+tq_check( 'migration 19 is the report summaries (0.14.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration019ReportNotes', Migrator::migrations()[19] );
+tq_check( 'progress reports need schema 19', 19, Migrator::REPORTS_SCHEMA );
 tq_check( 'migration 16 is messages and discussions (0.11.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration016Messages', Migrator::migrations()[16] );
 tq_check( 'migration 17 is thinking badges (0.12.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration017Awards', Migrator::migrations()[17] );
 tq_check( 'messages and discussions need schema 16', 16, Migrator::COMMS_SCHEMA );
@@ -206,6 +208,12 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 17 (0.12.0)' 
 }
 $tq_options = array( Migrator::OPTION => 18 );
 tq_check( 'schema 18: badges_ready too', true, Migrator::badges_ready() );
+foreach ( array( 'option missing' => array( null, false ), 'schema 18 (0.13.0)' => array( 18, false ), 'schema 19' => array( 19, true ), 'string "19"' => array( '19', true ), 'junk value' => array( 'abc', false ), 'schema 20 (later)' => array( 20, true ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': reports_ready', $case[1], Migrator::reports_ready() );
+}
+$tq_options = array( Migrator::OPTION => 19 );
+tq_check( 'schema 19: exam_ready too', true, Migrator::exam_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

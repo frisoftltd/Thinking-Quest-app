@@ -86,6 +86,10 @@
 		if (key === 't-exams' || /^t-exam-\d+$/.test(key)) {
 			return 't-exams';
 		}
+		// 0.14.0: Progress reports (list and one report).
+		if (key === 't-reports' || /^t-report-\d+$/.test(key)) {
+			return 't-reports';
+		}
 		return key === 'vault' ? 'vault' : 'home';
 	}
 

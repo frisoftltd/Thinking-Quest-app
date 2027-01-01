@@ -15,6 +15,7 @@ use Tangnest\ThinkingQuest\Admin\SettingsPage;
 use Tangnest\ThinkingQuest\Data\AuditLog;
 use Tangnest\ThinkingQuest\Data\AwardRepository;
 use Tangnest\ThinkingQuest\Data\ExamRepository;
+use Tangnest\ThinkingQuest\Data\ReportNotesRepository;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
@@ -32,6 +33,8 @@ use Tangnest\ThinkingQuest\Domain\BadgeService;
 use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\ExamService;
 use Tangnest\ThinkingQuest\Domain\ExamState;
+use Tangnest\ThinkingQuest\Domain\ReportService;
+use Tangnest\ThinkingQuest\Domain\ReportState;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\DiscussionService;
 use Tangnest\ThinkingQuest\Domain\LiveService;
@@ -55,6 +58,7 @@ use Tangnest\ThinkingQuest\Rest\FileController;
 use Tangnest\ThinkingQuest\Rest\HomeController;
 use Tangnest\ThinkingQuest\Rest\BadgeController;
 use Tangnest\ThinkingQuest\Rest\ExamController;
+use Tangnest\ThinkingQuest\Rest\ReportController;
 use Tangnest\ThinkingQuest\Rest\CommsController;
 use Tangnest\ThinkingQuest\Rest\LiveController;
 use Tangnest\ThinkingQuest\Rest\PositionController;
@@ -120,11 +124,15 @@ final class Plugin {
 		CommsState::init( $msgs, $discuss );
 		// 0.12.0: thinking badges and My learners (setting on + schema 17; see BadgeService::active()).
 		$reviews = new ReviewRepository();
-		$badges  = new BadgeService( $adapter, $chapters, $content, $items, $reviews, new AwardRepository(), $notes, $access );
+		$awards  = new AwardRepository();
+		$badges  = new BadgeService( $adapter, $chapters, $content, $items, $reviews, $awards, $notes, $access );
 		BadgeState::init( $badges );
 		// 0.13.0: the chapter examination (setting on + schema 18; see ExamService::active()).
 		$exam = new ExamService( $adapter, $chapters, $items, $reviews, new ExamRepository(), new PrivateContentRepository(), $notes, $access );
 		ExamState::init( $exam );
+		// 0.14.0: progress reports (setting on + schema 19; see ReportService::active()).
+		$reports = new ReportService( $badges, $content, $items, $awards, new ReportNotesRepository() );
+		ReportState::init( $reports );
 
 		$staff     = new StaffLanding( $adapter, new TeacherNav( $adapter, $chapters, $access ) ); // 0.9.1
 		$dashboard = new TutorDashboard( $adapter, $home, $staff ); // 0.8.0; staff shell 0.9.1
@@ -148,6 +156,7 @@ final class Plugin {
 		( new CommsController( $msgs, $discuss, $audit ) )->register(); // 0.11.0
 		( new BadgeController( $badges, $audit ) )->register(); // 0.12.0
 		( new ExamController( $exam, $audit ) )->register(); // 0.13.0
+		( new ReportController( $reports, $audit ) )->register(); // 0.14.0
 		PrivateContentPage::register_purge(); // 0.7.0: WP-Cron deletes expired pending uploads.
 		// Both course builders (wp-admin and the Pro front-end dashboard), so not admin-only.
 		( new LessonEditorButton( $chapters, $shortcode ) )->register();

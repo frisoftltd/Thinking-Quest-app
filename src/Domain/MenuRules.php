@@ -270,7 +270,7 @@ final class MenuRules {
 		}
 		$communication = array(
 			$messages,
-			$ours( 'reports', 'reports', '', 'report' ),
+			$ours( 'reports', 'reports', $url( 'reports' ), 'report' ), // 0.14.0: '' = soon
 		);
 		foreach ( self::TUTOR_GROUPS as $key => $group ) {
 			if ( 'discussions' === $key && '' !== $url( 'discussions' ) ) {

@@ -6,7 +6,7 @@ Not shipped: the release zip leaves out `tests/`.
 
 ## What is here, and what is not
 
-- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.13.0 suites, the keyboard
+- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.14.0 suites, the keyboard
   checks, the menu suite, the picture script, the DB flow and rollback tests (`t080/`), and the
   setting-off comparison.
 - All learner names, notes, feedback and class data are made up (`synthetic-…@example.test`, "Bring
@@ -105,6 +105,23 @@ bash $R13 pages         # 30 jobs at 1440/1024/390
 bash $R13 kb            # real-keyboard checks
 bash $R13 off           # setting off: 20 pages of the checkout vs <work>\prev
 bash $R13 pictures <output folder>
+```
+
+0.14.0 (progress reports; `<work>\prev` = 0.13.0; the report routes in the pages are `harness/mockreports.js`,
+made-up learners only):
+
+```
+R14=$W/v0140/run-browser-0140.sh
+bash $R14 db-start
+bash $R14 flow          # DB flow incl. migration 19, reports list, one report, report summary, security + all of 0.13.0
+bash $R14 rollback      # 0.13.0 on the schema-19 database, then this checkout again (20 + 8 checks)
+bash $R14 regen         # 0.14.0 pages (the three Home pages need the database left by flow)
+bash $R14 db-stop
+bash $R14 pages         # 47 jobs at 1440/1024/390
+bash $R14 print         # print preview of one report (print media, A4 PDF)
+bash $R14 kb            # real-keyboard checks
+bash $R14 off           # setting off: 20 pages of the checkout vs <work>\prev
+bash $R14 pictures <output folder>
 ```
 
 Older suites (pages first, then the jobs; MariaDB running for the generators that render Home):

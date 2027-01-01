@@ -135,6 +135,22 @@ final class AwardRepository {
 	}
 
 	/**
+	 * 0.14.0: every award of one learner in one chapter, revoked ones too, oldest first (the
+	 * progress report history).
+	 *
+	 * @param int $course_id  Course.
+	 * @param int $chapter_id Chapter.
+	 * @param int $learner_id Learner.
+	 * @return array[]
+	 */
+	public function for_learner_chapter( $course_id, $chapter_id, $learner_id ) {
+		global $wpdb;
+		$table = Tables::awards();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE course_id = %d AND chapter_id = %d AND learner_id = %d ORDER BY id ASC", (int) $course_id, (int) $chapter_id, (int) $learner_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		return array_map( array( __CLASS__, 'normalise' ), (array) $rows );
+	}
+
+	/**
 	 * Active awards of one learner (every chapter).
 	 *
 	 * @param int $learner_id Learner.

@@ -2,11 +2,14 @@
 
 ## Version
 
-- Released: 0.13.0 (chapter examination, the "Level-Up Challenge": 10 questions from the checked private
+- Released: 0.14.0 (progress reports: a teacher list of every learner with verified steps, the
+  Level-Up Challenge, badges and progression; one printable report per learner with a section table,
+  history, teacher notes and a saved report summary).
+- Previous: 0.13.0 (chapter examination, the "Level-Up Challenge": 10 questions from the checked private
   file, drafts, submit, automatic marking of 8 choice questions, teacher marking of 2 written answers with
   release, results with reviewed answers, retries after a result below 70, progress of 18 items and "Ready for
-  Chapter 2").
-- Previous: 0.12.0 (thinking badges and My learners: five badges per chapter that a teacher awards on
+  Chapter 2"),
+  0.12.0 (thinking badges and My learners: five badges per chapter that a teacher awards on
   verified project work with an explanation, a learner My badges screen with history, diamonds on Home and a
   celebration card; a teacher grid of learners x badges with an award panel, revoke with a reason, "Award a
   badge" on the learner view; a My learners roster with progress, waiting steps, messages and badges),
@@ -49,7 +52,10 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 18 with 0.13.0 (migration 18: tables `tq_exam_attempts` and `tq_exam_answers`, dbDelta only, no
+- Database schema: 19 with 0.14.0 (migration 19: table `tq_report_notes`, dbDelta only, no existing row
+  touched, no notification sent; runs on the first page load after Update Now; used only while "New Home
+  dashboard" is on);
+  18 with 0.13.0 (migration 18: tables `tq_exam_attempts` and `tq_exam_answers`, dbDelta only, no
   existing row touched, no notification sent; runs on the first page load after Update Now; used only while "New
   Home dashboard" is on);
   17 with 0.12.0 (migration 17: table `tq_awards`, dbDelta only, no existing row touched, no
@@ -1084,6 +1090,45 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Progress reports (0.14.0)
+
+Brief (local, not in the repo): `briefs/0.13.0-exam-0.14.0-reports.txt`. Built in one step; where a choice was
+open, the simplest option that keeps the rules was taken:
+
+- On only when "New Home dashboard" is on AND schema 19 (`ReportService::active()`, `ReportState`); setting off =
+  exactly 0.13.0 (REST 404; schema below 19: 503; guest 401; 20 of 20 setting-off pages identical). Menu
+  "Progress reports" keeps its place and shows "Soon" while off.
+- Who: reviewers of the chapter only (the My learners rule, `BadgeService::can_teach()`); a learner or an
+  instructor of another course gets 403; an administrator without the review right too. Learners listed =
+  the My learners roster (enrolled, not staff); any other learner id = 404. Staff preview and Student demo get
+  no reports.
+- List (#tq-t-reports): Verified N/18 (N/16 without an examination), Level-Up Challenge = best released total,
+  else "Pending" while an attempt waits for marks, else "—"; Badges n/5; Progression; Report button. Search by
+  name; sort by name (default) or "Verified (most first)".
+- One report (#tq-t-report-N): display name only (no ids, no e-mail); "Chapter 1 · Progress report"; summary
+  line (verified, challenge, badges, progression); table Section / Status / Evidence level:
+  - status from the item state: verified = Verified, revise = Needs revision, clarify = Needs clarification,
+    ready / replied = Waiting, in_progress / not started = Not started; the two written examination rows are
+    Verified once any attempt is released, Waiting while one is submitted, Not started otherwise;
+  - evidence level = the independence of the earliest active badge award on that project stage (reviews
+    store no independence); "—" otherwise, activity rows always "—";
+  - labels numbered ("Activity 1 · Predict", "Project stage N", "Level-Up Challenge · Written answer N").
+- History: reviews (verified / clarify / revise / reopened) and badge awards and revokes, oldest first.
+  Teacher notes: the latest non-empty review comment per section and the active badge explanations.
+- Report summary: textarea, plain text, tags stripped, 0 to 2000 characters (over 2000 refused with 400
+  `tq_invalid`, never cut), saved when leaving the box and with Save; last save wins (one row per learner,
+  course and chapter, INSERT … ON DUPLICATE KEY UPDATE, time from `Tables::now()`); audit
+  `report_summary_saved` (ids only); no notification.
+- Print / Save PDF: `window.print()` with a print stylesheet (`assets/src/styles/reports.css`): only the
+  report prints (its ancestors are marked `.tq-rp-path`, everything else hidden), white, A4 with 15 mm margins,
+  buttons hidden, the summary printed as text, rows not split.
+- Links: Report column in My learners, "Progress report" on the learner view.
+- REST (namespace v1): GET `/chapters/{id}/reports`, GET `/chapters/{id}/reports/{learner}`, PUT
+  `/chapters/{id}/reports/{learner}/summary`.
+- Files: `Migration019ReportNotes`, `ReportNotesRepository`, `ReportRules` (pure), `ReportService`,
+  `ReportState`, `ReportController`, `ReportStrings`, `assets/src/learner/reports.js`,
+  `assets/src/styles/reports.css`; `AwardRepository::for_learner_chapter()` added.
+
 ### Chapter examination (0.13.0)
 
 Brief (local, not in the repo): `briefs/0.13.0-exam-0.14.0-reports.txt`. Built in one step; where a choice was
@@ -1342,6 +1387,21 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.14.0, outside the repo unless named: `php -l` on all 143 plugin PHP files, `node --check` on all 17 asset JS
+  files; unit tests 40 suites 2808 checks (PHP 28 suites 2219, new `ReportRulesTest` 50; JS 12 suites 589, new
+  `reports.test.js` 29). DB flow (`tests/Browser/t080/flow0140.php`, throwaway MariaDB) 1439 of 1439 incl. all
+  of 0.13.0, migration 19 run twice with no notification, the reports list and one report (status, evidence
+  level, exam cells, history, notes), summary save / empty / 2000 accepted / 2001 refused / tags stripped,
+  and security: a learner cannot read /reports or a report or save a summary (403), a guest 401, an instructor
+  of another course 403, a learner outside the roster 404, no ids or e-mail in the report. Rollback: 0.13.0
+  code (source and the extracted 0.13.0 release zip) on that schema-19 database 20 of 20 each (no fatal, no
+  error logged, report rows untouched); forward again with 0.14.0 code 8 of 8. Setting off compared with
+  0.13.0: 20 of 20 pages identical. Headless Edge: 0.14.0 page jobs 47 jobs 616 of 616 (the 0.13.0
+  examination jobs, reports list, one report, a report waiting for marks, My learners Report link, learner
+  view link, learner page without reports; 1440/1024/390); print preview 30 of 30 (3 widths, only the report
+  printed, white, A4 PDF of 1-4 pages); real-keyboard check 237 of 237 (search, sort, Report buttons, summary
+  save on leaving the box and with Save, focus kept, links; focus rings, contrast, reduced motion, no
+  console errors). Leak check: 0 new overlaps (chapter JSON and pilot); the zip has no HTML, JSON or tests.
 - 0.13.0, outside the repo unless named: `php -l` on all 136 plugin PHP files, `node --check` on all 16 asset JS
   files; unit tests 38 suites 2720 checks (PHP 27 suites 2160, new `ExamRulesTest` 74 on a synthetic private
   file; JS 11 suites 560, new `exam.test.js` 25). DB flow (`tests/Browser/t080/flow0130.php`, throwaway MariaDB)
@@ -1785,6 +1845,29 @@ Who gets what (only while "New Home dashboard" is on):
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Progress reports (0.14.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
+made-up accounts only; report PASSED / FAILED per line, with the 0.13.0 list if still open):
+1. Take a database backup. If the 0.13.0 list has not been run: on Thinking Quest > Private content, upload
+   the checked chapter file first and confirm "Stored as version N".
+2. Update Now; plugin 0.14.0; `tq_db_version` = 19; table `tq_report_notes` exists; no notification appeared
+   from the update.
+3. Learner path (0.13.0 list steps 4-8): examination locked -> unlocked -> Begin -> draft -> leave and return
+   -> Submit -> "waiting for marks"; teacher marks as draft -> Release; learner result and reviewed answers;
+   retry after a result below 70; progress N of 18; eligibility "Ready for Chapter 2".
+4. As the instructor: CLASSROOM > Progress reports lists every test learner with Verified N/18, the
+   challenge (a total, "Pending" or "—"), Badges n/5, Progression; search and sort work.
+5. Report opens one learner: name, "Chapter 1 · Progress report", the section table, history and teacher
+   notes match what was reviewed and awarded.
+6. Write a report summary, click outside the box: "Saved"; reload: still there. Paste more than 2000
+   characters: refused with a message, nothing cut.
+7. Print / Save PDF: the print preview shows only the report on white A4 pages, no menu or buttons, the
+   summary as text.
+8. My learners shows a Report link per learner; the learner view shows "Progress report".
+9. Security: as a test learner, open the chapter page with #tq-t-reports: no report; a guest and an
+   instructor of another course cannot read the reports (401/403).
+10. Setting "New Home dashboard" OFF: pages exactly as 0.13.0 (Progress reports "Soon", no Report links); ON
+    again: the saved summaries are still there.
 
 Chapter examination (0.13.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
 made-up accounts only; report PASSED / FAILED per line, with the 0.12.0 list if still open):

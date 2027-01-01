@@ -157,6 +157,12 @@ final class Tables {
 		return $wpdb->prefix . 'tq_exam_answers';
 	}
 
+	/** @return string Progress report summaries (0.14.0, schema 19). */
+	public static function report_notes() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_report_notes';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

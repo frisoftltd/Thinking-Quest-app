@@ -29,6 +29,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration015LiveClasses;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration016Messages;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration017Awards;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration018Exam;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration019ReportNotes;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -76,6 +77,9 @@ final class Migrator {
 	/** Schema with the chapter examination (0.13.0). */
 	const EXAM_SCHEMA = 18;
 
+	/** Schema with progress report summaries (0.14.0). */
+	const REPORTS_SCHEMA = 19;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -101,6 +105,7 @@ final class Migrator {
 			16 => Migration016Messages::class,
 			17 => Migration017Awards::class,
 			18 => Migration018Exam::class,
+			19 => Migration019ReportNotes::class,
 		);
 	}
 
@@ -225,6 +230,15 @@ final class Migrator {
 	 */
 	public static function exam_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::EXAM_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has the report summary table (0.14.0).
+	 *
+	 * @return bool
+	 */
+	public static function reports_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::REPORTS_SCHEMA;
 	}
 
 	/**

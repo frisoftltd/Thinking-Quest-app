@@ -991,11 +991,13 @@
 				cols.push(['colLast', function (r) {
 					return r.last_activity ? longDate(r.last_activity) : self.bgTT('never');
 				}]);
+				// 0.14.0: a "Report" column while progress reports are on (reports.js).
+				var report = !!(self.rpRosterCell && self.reportsOn && self.reportsOn());
 				listHost.appendChild(el('table', { className: 'tq-bg__roster' }, [
 					el('caption', { className: 'tq-work__sr', text: self.bgTT('rTitle') }),
 					el('thead', null, el('tr', null, [el('th', { scope: 'col', text: self.bgTT('learner') })].concat(cols.map(function (c) {
 						return el('th', { scope: 'col', text: self.bgTT(c[0]) });
-					})))),
+					})).concat(report ? [el('th', { scope: 'col', text: self.rpT('colReport') })] : []))),
 					el('tbody', null, rows.map(function (r) {
 						return el('tr', { className: Number(r.waiting) > 0 ? 'has-waiting' : null }, [
 							el('th', { scope: 'row', className: 'tq-bg__rname' }, el('a', { href: '#tq-learner-' + r.user_id, className: 'tq-bg__rlink', 'aria-label': fmt(self.bgTT('openLearner'), r.name) }, [
@@ -1004,7 +1006,7 @@
 							]))
 						].concat(cols.map(function (c) {
 							return el('td', { 'data-label': self.bgTT(c[0]) }, [el('span', { className: 'tq-bg__cell-label', 'aria-hidden': 'true', text: self.bgTT(c[0]) }), el('span', { className: 'tq-bg__cell-val', text: c[1](r) })]);
-						})));
+						})).concat(report ? [self.rpRosterCell(r)] : []));
 					}))
 				]));
 			};

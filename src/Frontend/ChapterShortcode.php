@@ -25,6 +25,8 @@ use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\CommsRules;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\ExamState;
+use Tangnest\ThinkingQuest\Domain\ReportState;
+use Tangnest\ThinkingQuest\Domain\ReportRules;
 use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
@@ -104,6 +106,11 @@ final class ChapterShortcode {
 	const EXAM_HANDLE = 'tq-exam';
 	const EXAM_JS     = 'assets/src/learner/exam.js';
 	const EXAM_CSS    = 'assets/src/styles/exam.css';
+
+	/** 0.14.0: progress reports (loaded only while they are on). */
+	const REPORTS_HANDLE = 'tq-reports';
+	const REPORTS_JS     = 'assets/src/learner/reports.js';
+	const REPORTS_CSS    = 'assets/src/styles/reports.css';
 
 	const DASH_CSS    = 'assets/src/styles/dashboard.css';
 	const DASH_HANDLE = 'tq-dashboard';
@@ -339,6 +346,12 @@ final class ChapterShortcode {
 			wp_enqueue_script( self::EXAM_HANDLE, TQ_PLUGIN_URL . self::EXAM_JS, array(), TQ_VERSION, true );
 			$work_deps[] = self::EXAM_HANDLE;
 			NotificationBell::enqueue();
+		}
+		if ( ReportState::active() ) {
+			// 0.14.0: only while progress reports are on (setting on, schema 19).
+			wp_enqueue_style( self::REPORTS_HANDLE, TQ_PLUGIN_URL . self::REPORTS_CSS, array( self::WS_HANDLE ), TQ_VERSION );
+			wp_enqueue_script( self::REPORTS_HANDLE, TQ_PLUGIN_URL . self::REPORTS_JS, array(), TQ_VERSION, true );
+			$work_deps[] = self::REPORTS_HANDLE;
 		}
 		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, $work_deps, TQ_VERSION, true );
 		if ( Settings::show_test_panel() ) {
@@ -994,6 +1007,16 @@ final class ChapterShortcode {
 					$config['i18n']['examTeacher'] = ExamStrings::teacher( (int) $chapter['position'] );
 				}
 			}
+		}
+		// 0.14.0: progress reports (reviewers only; absent with the setting off or below schema 19).
+		if ( $ws && ReportState::active() && ChapterRepository::is_mapped( $chapter ) && ReportState::service()->can_teach( $chapter ) ) {
+			$config['reports']         = array(
+				'chapter'  => (int) $chapter['id'],
+				'position' => (int) $chapter['position'],
+				'teacher'  => true,
+				'max'      => ReportRules::SUMMARY_MAX,
+			);
+			$config['i18n']['reports'] = ReportStrings::teacher( (int) $chapter['position'] );
 		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
 	}
