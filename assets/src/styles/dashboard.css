@@ -39,7 +39,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	background: #132241;
 	color: #e7efff;
 	color-scheme: dark;
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 @media (min-width: 769px) {
@@ -415,7 +415,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	border-bottom: 1px solid var(--tutor-border-idle, #d6dfeb);
 	background-color: var(--tutor-surface-base, #ffffff);
 	color: var(--tutor-text-primary, #132241);
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 [data-tutor-ui="kids"] body.tq-dash-learner:has(#wpadminbar) .tq-topbar {
@@ -565,7 +565,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	gap: 18px;
 	margin: 0 0 24px;
 	color: var(--tq-text);
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 	font-size: 1rem;
 	line-height: 1.5;
 	text-align: left;
@@ -1590,7 +1590,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	box-shadow: 0 4px 0 #dbe4f0;
 	color: #132241;
 	color-scheme: light;
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 [data-tutor-ui="kids"] body.tq-dash-learner .tq-ccard__cover {
@@ -1712,8 +1712,8 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 /* ---------------- Calendar, Discussions, Profile, Settings, Courses: Tutor's tokens ---------------- */
 /* The staff.css 0.9.1 token map, for learners (light theme without high contrast only). */
 [data-tutor-ui="kids"]:not([data-tutor-theme="dark"]):not([data-tutor-contrast="high"]) body.tq-dash-learner.tq-dash-restyle {
-	--tutor-font-family-body: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-	--tutor-font-family-heading: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	--tutor-font-family-body: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
+	--tutor-font-family-heading: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 	--tutor-surface-base: #f4f7fb;
 	--tutor-text-brand: #0b7a72;
 	--tutor-text-brand-hover: #085f59;
@@ -1782,7 +1782,7 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	border-radius: 10px;
 	background: #e7f1ff;
 	color: #205a9d;
-	font: 400 15px/1.45 Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font: 400 15px/1.45 var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 [data-tutor-ui="kids"] body.tq-dash-demo .tq-topbar-note b {
@@ -1798,13 +1798,13 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	border-radius: 16px;
 	background: #ffffff;
 	color: #132241;
-	font: 400 1rem/1.55 Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font: 400 1rem/1.55 var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 [data-tutor-ui="kids"] body.tq-dash-demo .tq-notice .tq-notice__title {
 	margin: 0 0 12px;
 	color: inherit;
-	font: 800 1.5rem/1.25 Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font: 800 1.5rem/1.25 var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 [data-tutor-ui="kids"] body.tq-dash-demo .tq-notice p {

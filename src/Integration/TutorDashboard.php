@@ -57,6 +57,7 @@ use Tangnest\ThinkingQuest\Domain\ShellRules;
 use Tangnest\ThinkingQuest\Frontend\Home\DashboardChrome;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeService;
 use Tangnest\ThinkingQuest\Frontend\Home\HomeView;
+use Tangnest\ThinkingQuest\Frontend\Fonts;
 use Tangnest\ThinkingQuest\Frontend\NotificationBell;
 use Tangnest\ThinkingQuest\Frontend\Teacher\StaffMenu;
 use Tangnest\ThinkingQuest\Frontend\Teacher\TeacherShell;
@@ -396,6 +397,7 @@ final class TutorDashboard {
 			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 				define( 'DONOTCACHEPAGE', true );
 			}
+			Fonts::enqueue(); // 0.14.2: one font in the shell.
 			wp_enqueue_style( self::LS_HANDLE, TQ_PLUGIN_URL . self::LS_CSS, array(), TQ_VERSION );
 			wp_enqueue_style( self::STEPS_HANDLE, TQ_PLUGIN_URL . self::STEPS_CSS, array( self::LS_HANDLE ), TQ_VERSION );
 			wp_enqueue_style( self::STAFF_HANDLE, TQ_PLUGIN_URL . self::STAFF_CSS, array( self::STEPS_HANDLE ), TQ_VERSION );
@@ -413,6 +415,7 @@ final class TutorDashboard {
 			}
 			nocache_headers();
 		}
+		Fonts::enqueue(); // 0.14.2: one font in the shell.
 		wp_enqueue_style( self::HANDLE, TQ_PLUGIN_URL . self::CSS, array(), TQ_VERSION );
 		wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		NotificationBell::enqueue(); // 0.10.0: nothing when live classes are off.
@@ -436,6 +439,7 @@ final class TutorDashboard {
 			$css = is_readable( TQ_PLUGIN_DIR . self::CSS ) ? (string) file_get_contents( TQ_PLUGIN_DIR . self::CSS ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 			$css = str_replace( '../../img/', esc_url_raw( TQ_PLUGIN_URL . 'assets/img/' ), $css ); // 0.8.1: the menu picture.
 			echo '<style id="tq-dashboard-inline-css">' . str_ireplace( '</style', '<\/style', $css ) . '</style>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
+			echo Fonts::inline(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- 0.14.2: our own file.
 			wp_enqueue_script( self::HANDLE, TQ_PLUGIN_URL . self::JS, array(), TQ_VERSION, true );
 		}
 		echo $this->markup( isset( $_GET['tq_course'] ) ? absint( wp_unslash( $_GET['tq_course'] ) ) : 0, isset( $_GET['tq_chapter'] ) ? absint( wp_unslash( $_GET['tq_chapter'] ) ) : 0 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped,WordPress.Security.NonceVerification.Recommended -- escaped in HomeView; a course id is checked against enrolment.

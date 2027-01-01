@@ -309,6 +309,10 @@ final class ChapterShortcode {
 		// 0.7.0: always loaded; it does nothing until the page says the workspace is on.
 		wp_enqueue_style( self::WS_HANDLE, TQ_PLUGIN_URL . self::WS_CSS, array( self::HANDLE, self::WORK_HANDLE ), TQ_VERSION );
 		wp_enqueue_script( self::WS_HANDLE, TQ_PLUGIN_URL . self::WS_JS, array(), TQ_VERSION, true );
+		// 0.14.2: one font (Nunito) in the shell; only while the setting is on.
+		if ( Settings::home_dashboard() ) {
+			Fonts::enqueue();
+		}
 		// 0.8.3: only for a learner who may get the lesson shell (nothing changes for anyone else).
 		if ( $this->lesson_menu && $this->dash && Settings::home_dashboard() && $this->dash->shows_home() ) {
 			wp_enqueue_style( self::LS_HANDLE, TQ_PLUGIN_URL . self::LS_CSS, array( self::WS_HANDLE ), TQ_VERSION );
@@ -458,6 +462,10 @@ final class ChapterShortcode {
 		if ( $workspace && ! empty( $workspace['tshell'] ) ) {
 			// 0.9.1: Course tools, the menu's scrolling and the learner-view switch (footer script).
 			wp_enqueue_script( TutorDashboard::STAFF_HANDLE, TQ_PLUGIN_URL . TutorDashboard::STAFF_JS, array(), TQ_VERSION, true );
+		}
+		if ( $workspace && ( '' !== $workspace['dash'] || ! empty( $workspace['preview'] ) || ! empty( $workspace['tshell'] ) ) ) {
+			// 0.14.2: the font rules, when the page was not recognised early enough ('' when enqueued).
+			echo Fonts::inline(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- our own file.
 		}
 		if ( $workspace && $workspace['shell'] && ! wp_style_is( self::LS_HANDLE, 'enqueued' ) && ! wp_style_is( self::LS_HANDLE, 'done' ) ) {
 			// 0.8.3: the page was not recognised early enough: print the shell's styles here.

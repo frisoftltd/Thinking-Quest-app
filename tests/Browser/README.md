@@ -6,7 +6,7 @@ Not shipped: the release zip leaves out `tests/`.
 
 ## What is here, and what is not
 
-- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.14.1 suites, the keyboard
+- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.14.2 suites, the keyboard
   checks, the menu suite, the picture script, the DB flow and rollback tests (`t080/`), and the
   setting-off comparison.
 - All learner names, notes, feedback and class data are made up (`synthetic-…@example.test`, "Bring
@@ -135,6 +135,21 @@ bash $R141 regen         # 0.14.1 pages (the three Home pages need the database 
 bash $R141 db-stop
 bash $R141 pages         # 12 Class overview jobs at 1440/1024/390
 bash $R141 off           # setting off: 20 pages of the checkout vs <work>\prev
+```
+
+0.14.2 (one font; `<work>\prev` = 0.14.1; every page gets a fake theme with Inter on body, headings and
+form controls; made-up data only):
+
+```
+R142=$W/v0142/run-browser-0142.sh
+bash $R142 db-start      # the Home / Courses / Student demo / staff pages need the flow database
+bash $R142 pages         # 0.14.2 pages and the same pages of <work>\prev
+bash $R142 db-stop
+bash $R142 font          # 103 jobs at 1440/1024/390: TQ Nunito everywhere (code apart), loaded from the plugin,
+                         # no new cut-off text, wrapped menu item or sideways scrolling vs <work>\prev
+bash $R142 kb            # real-keyboard checks
+bash $R142 off           # setting off: 20 pages of the checkout vs <work>\prev
+bash $R142 pictures <output folder>
 ```
 
 Older suites (pages first, then the jobs; MariaDB running for the generators that render Home):

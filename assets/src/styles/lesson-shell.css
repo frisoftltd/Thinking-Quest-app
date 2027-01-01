@@ -13,7 +13,7 @@
 /* ---------------- Layout ---------------- */
 body.tq-ws-shell .tq-chapter.tq-shell.tq-shell--ls {
 	color: #e7efff;
-	font: 400 16px/1.5 Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font: 400 16px/1.5 var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 body.tq-ws-shell .tq-chapter.tq-shell .tq-ls--side {
@@ -71,7 +71,7 @@ body.tq-ws-shell .tq-ls .tutor-dashboard-sidebar {
 	background: #132241;
 	color: #e7efff;
 	color-scheme: dark;
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 	font-size: 16px;
 	line-height: 1.5;
 	text-align: left;
@@ -330,7 +330,7 @@ body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile {
 	background: #132241;
 	color: #e7efff;
 	color-scheme: dark;
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list {
@@ -366,7 +366,7 @@ body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-list > li > button {
 	border-radius: 0;
 	background: transparent;
 	color: #e7efff;
-	font: 500 12px/20px Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font: 500 12px/20px var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 	text-decoration: none;
 	box-shadow: none;
 	cursor: pointer;
@@ -452,7 +452,7 @@ body.tq-ws-shell .tq-ls .tutor-dashboard-nav-mobile-more-popover li a {
 	border-radius: 0;
 	background: transparent;
 	color: #e7efff;
-	font: 400 0.875rem/20px Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font: 400 0.875rem/20px var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 	text-decoration: none;
 }
 
@@ -492,7 +492,7 @@ body.tq-ws-shell .tq-work .tq-tb.tq-tb--shell {
 	flex-wrap: nowrap;
 	min-height: 64px;
 	padding: 10px 24px;
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 body.tq-ws-shell .tq-tb--shell .tq-tb__who {
@@ -623,7 +623,7 @@ body.tq-ws-preview .tq-work .tq-ls-note {
 	border-radius: 10px;
 	background: #e7f1ff;
 	color: #205a9d;
-	font: 400 15px/1.45 Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font: 400 15px/1.45 var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 body.tq-ws-preview .tq-ls-note b {

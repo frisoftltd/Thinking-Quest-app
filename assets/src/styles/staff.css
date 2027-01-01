@@ -85,7 +85,7 @@ body.tq-staff-shell .tq-topbar {
 	border-bottom: 1px solid var(--tutor-border-idle, #e3e8f0);
 	background: var(--tutor-surface-l1, #ffffff);
 	color: var(--tutor-text-primary, #132241);
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 }
 
 body.tq-staff-shell .tq-topbar__inner {
@@ -153,8 +153,8 @@ body.tq-staff-shell .tq-topbar__disc {
 
 /* ---------------- Allow-listed Tutor pages: Tutor's tokens, our type and colours ---------------- */
 html:not([data-tutor-theme="dark"]):not([data-tutor-contrast="high"]) body.tq-staff-restyle {
-	--tutor-font-family-body: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-	--tutor-font-family-heading: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	--tutor-font-family-body: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
+	--tutor-font-family-heading: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 	--tutor-surface-base: #f4f7fb;
 	--tutor-text-brand: #0b7a72;
 	--tutor-text-brand-hover: #085f59;
@@ -283,7 +283,7 @@ body.tq-staff-shell .tq-notice {
 	border-radius: 16px;
 	background: #ffffff;
 	color: #132241;
-	font-family: Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+	font-family: var(--tq-font, "TQ Nunito", Nunito, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif);
 	font-size: 1rem;
 	line-height: 1.55;
 }

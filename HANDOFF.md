@@ -2,9 +2,10 @@
 
 ## Version
 
-- Released: 0.14.1 (Class overview fixes: "Badges awarded" counts learners with an active badge; the
-  "Eligible" ring counts learners ready for the next chapter when the chapter has an examination).
-- Previous: 0.14.0 (progress reports: a teacher list of every learner with verified steps, the
+- Released: 0.14.2 (one font: Nunito, shipped with the plugin, on every screen in our shell).
+- Previous: 0.14.1 (Class overview fixes: "Badges awarded" counts learners with an active badge; the
+  "Eligible" ring counts learners ready for the next chapter when the chapter has an examination),
+  0.14.0 (progress reports: a teacher list of every learner with verified steps, the
   Level-Up Challenge, badges and progression; one printable report per learner with a section table,
   history, teacher notes and a saved report summary),
   0.13.0 (chapter examination, the "Level-Up Challenge": 10 questions from the checked private
@@ -54,7 +55,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 19 with 0.14.0 and 0.14.1 (0.14.1 has no migration) (migration 19: table `tq_report_notes`, dbDelta only, no existing row
+- Database schema: 19 with 0.14.0 to 0.14.2 (0.14.1 and 0.14.2 have no migration) (migration 19: table `tq_report_notes`, dbDelta only, no existing row
   touched, no notification sent; runs on the first page load after Update Now; used only while "New Home
   dashboard" is on);
   18 with 0.13.0 (migration 18: tables `tq_exam_attempts` and `tq_exam_answers`, dbDelta only, no
@@ -1092,6 +1093,29 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### One font (0.14.2)
+
+Brief (pasted, not in the repo). No migration (schema 19). Setting off = exactly 0.14.1 (20 of 20 pages identical).
+
+- Font files: `assets/fonts/nunito-latin-wght-normal.woff2` and `nunito-latin-ext-wght-normal.woff2`, unchanged from
+  the npm package `@fontsource-variable/nunito` 6.0.2 (OFL-1.1); licence text `assets/fonts/OFL-Nunito.txt` (.txt
+  because the release zip drops *.md). Family name "TQ Nunito", weights 200-1000, `font-display: swap`, the
+  package's unicode ranges. No request to Google or any other host.
+- `assets/src/styles/fonts.css`: the two @font-face rules; `--tq-font: "TQ Nunito", Nunito, system-ui,
+  -apple-system, "Segoe UI", Roboto, Arial, sans-serif` plus `--tutor-font-family-body`, `--tutor-font-family-heading`
+  and `--tutor-toast-font` set to it, only under the shell's body classes `tq-ws-shell` (lesson shell, staff preview,
+  teacher workspace, staff Tutor pages), `tq-ws-dash` (Home learner on a lesson page) and `tq-dash-learner` (learner
+  Tutor pages, Student demo); and one rule `font-family: var(--tq-font) !important` on every element under those
+  classes except program code (`code`, `pre`, `kbd`, `samp`, `.tq-ex__block`, `.tq-test-panel__output`), Tutor's
+  icon font (`tutor-icon-*`, which uses !important itself), dashicons and the WordPress toolbar. Only the family
+  changes.
+- `Frontend\Fonts`: `enqueue()` (ChapterShortcode while the setting is on; TutorDashboard on staff, learner and
+  demo pages), `inline()` when a page prints its styles inline (lesson page not recognised early enough, dashboard
+  Home fallback) with `../../fonts/` made absolute, like the `../../img/` replacement.
+- `dashboard.css`, `lesson-shell.css`, `staff.css` (shell only): their Nunito lists now read
+  `var(--tq-font, <the same list>)`. `work.css` and `workspace.css` also load with the setting off, so their Inter,
+  "Segoe UI" and system lists stay for the setting-off pages; inside the shell fonts.css overrides them.
+
 ### Class overview fixes (0.14.1)
 
 Brief (pasted, not in the repo). No migration (schema 19). Only while "New Home dashboard" is on; setting off =
@@ -1406,6 +1430,19 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.14.2, outside the repo unless named: `php -l` on the touched PHP files; unit tests 41 suites 2847 checks
+  (PHP 29 suites 2258, new `FontsTest` 32: files, @font-face values, scope, exclusions, inline copy, shell-only
+  stylesheets; JS 12 suites 589). Headless Edge one-font check (`tests/Browser/v0142/font0142.py`) 103 jobs 721 of
+  721 at 1440/1024/390 with a fake theme (Inter on body, h1-h6, button, input, select, textarea): learner Courses
+  / Activities / Activity 1-3 / Stage 1 / Tool Vault / Examination (intro, locked, questions, waiting, result,
+  failed) / My badges / Messages / Live Classes / Discussions; teacher Class overview / My learners / Live Classes /
+  Activities / one review / My projects / Examinations / marking / Thinking badges / Messages / Progress reports /
+  one report / its print; Student demo (examination and Tutor Home/Courses); learner Tutor Home and Courses; a staff
+  Tutor page. Every visible text element and form control in TQ Nunito except the examination's code block
+  (monospace, on purpose) and the fake WordPress toolbar; TQ Nunito loaded from the plugin's assets/fonts only;
+  no new cut-off text, wrapped menu item or sideways scrolling compared with the same pages of 0.14.1. Keyboard
+  237 of 237. Setting off compared with 0.14.1: 20 of 20 pages identical. Leak check: 0 new overlaps; the zip
+  has no HTML, JSON or tests and holds the two woff2 files and the licence.
 - 0.14.1, outside the repo unless named: `php -l` on the touched PHP files, `node --check` on `review.js`; unit
   tests 40 suites 2815 checks (PHP 28 suites 2226: `ExamRulesTest` +4 ring checks, `BadgeRulesTest` +3 badge
   count checks; JS 12 suites 589). DB flow (`tests/Browser/t080/flow0141.php`) 1459 of 1459: all of 0.14.0 plus
@@ -1875,6 +1912,16 @@ Who gets what (only while "New Home dashboard" is on):
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+One font (0.14.2) — NOT RUN (owner, after the release; backup first):
+1. Update Now; plugin 0.14.2; `tq_db_version` stays 19.
+2. As a test learner: Home, Courses, an activity, Examination, My badges, Messages: menu, top bar, titles, cards,
+   buttons and fields all in Nunito (browser tools > Computed > font-family starts with "TQ Nunito"); Network
+   shows the font loaded from the plugin's assets/fonts and no request to fonts.googleapis.com.
+3. As the instructor: Class overview, My learners, Examinations, Progress reports, one report and its print
+   preview: all in Nunito; Tutor's icons still show.
+4. The public site, the course builder and wp-admin look as before. Setting "New Home dashboard" OFF: pages as
+   0.14.1.
 
 Class overview fixes (0.14.1) — NOT RUN (owner, after the release; backup first; made-up accounts only):
 1. Update Now; plugin 0.14.1; `tq_db_version` stays 19.
