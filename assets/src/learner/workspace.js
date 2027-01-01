@@ -79,6 +79,13 @@
 		if (key === 'badges' || key === 't-badges' || key === 't-learners') {
 			return key;
 		}
+		// 0.13.0: Examination (learner) and Examinations (teacher list, marking screen).
+		if (key === 'exam') {
+			return 'exam';
+		}
+		if (key === 't-exams' || /^t-exam-\d+$/.test(key)) {
+			return 't-exams';
+		}
 		return key === 'vault' ? 'vault' : 'home';
 	}
 

@@ -24,6 +24,7 @@ use Tangnest\ThinkingQuest\Domain\BadgeRules;
 use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\CommsRules;
 use Tangnest\ThinkingQuest\Domain\CommsState;
+use Tangnest\ThinkingQuest\Domain\ExamState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
 use Tangnest\ThinkingQuest\Domain\ShellRules;
@@ -98,6 +99,11 @@ final class ChapterShortcode {
 	const BADGES_HANDLE = 'tq-badges';
 	const BADGES_JS     = 'assets/src/learner/badges.js';
 	const BADGES_CSS    = 'assets/src/styles/badges.css';
+
+	/** 0.13.0: the chapter examination (loaded only while it is on). */
+	const EXAM_HANDLE = 'tq-exam';
+	const EXAM_JS     = 'assets/src/learner/exam.js';
+	const EXAM_CSS    = 'assets/src/styles/exam.css';
 
 	const DASH_CSS    = 'assets/src/styles/dashboard.css';
 	const DASH_HANDLE = 'tq-dashboard';
@@ -325,6 +331,13 @@ final class ChapterShortcode {
 			wp_enqueue_style( self::BADGES_HANDLE, TQ_PLUGIN_URL . self::BADGES_CSS, array( self::WS_HANDLE ), TQ_VERSION );
 			wp_enqueue_script( self::BADGES_HANDLE, TQ_PLUGIN_URL . self::BADGES_JS, array(), TQ_VERSION, true );
 			$work_deps[] = self::BADGES_HANDLE;
+			NotificationBell::enqueue();
+		}
+		if ( ExamState::active() ) {
+			// 0.13.0: only while the examination is on (setting on, schema 18).
+			wp_enqueue_style( self::EXAM_HANDLE, TQ_PLUGIN_URL . self::EXAM_CSS, array( self::WS_HANDLE ), TQ_VERSION );
+			wp_enqueue_script( self::EXAM_HANDLE, TQ_PLUGIN_URL . self::EXAM_JS, array(), TQ_VERSION, true );
+			$work_deps[] = self::EXAM_HANDLE;
 			NotificationBell::enqueue();
 		}
 		wp_enqueue_script( self::WORK_HANDLE, TQ_PLUGIN_URL . self::WORK_JS, $work_deps, TQ_VERSION, true );
@@ -666,6 +679,7 @@ final class ChapterShortcode {
 						'project'     => $project_on,
 						'teacher'     => (bool) $teacher,
 						'teacherOpen' => (bool) $open,
+						'exam'        => ExamState::active(), // 0.13.0
 					)
 				),
 				'back'    => $this->adapter->course_url( (int) $chapter['tutor_course_id'] ),
@@ -755,7 +769,7 @@ final class ChapterShortcode {
 				'mode'    => HomeSummary::hero( $resume, $preview ),
 				'resume'  => $preview ? '' : (string) $resume,
 			),
-			'counts'   => self::step_counts( HomeSummary::counts( $items, $keys, $project_on ), $items, $project_on ),
+			'counts'   => self::step_counts( HomeSummary::counts( $items, $keys, $project_on ), $items, $project_on, ExamState::progress_bits( $chapter, $preview ? 0 : (int) get_current_user_id() ) ),
 			'rows'     => $rows,
 			'project'  => array(
 				'open'   => (bool) $project_on,
@@ -767,7 +781,7 @@ final class ChapterShortcode {
 			'exam'     => array(
 				'title' => isset( $exam['title'] ) ? (string) $exam['title'] : __( 'Examination', 'tangnest-thinking-quest' ),
 				'text'  => isset( $exam['text'] ) ? (string) $exam['text'] : '',
-			),
+			) + ( ExamState::active() ? array( 'open' => true ) : array() ), // 0.13.0: the row opens #tq-exam.
 			'feedback' => HomeSummary::feedback( $reviews, $titles, $preview ),
 			'next'     => isset( $texts['next'] ) ? (string) $texts['next'] : '',
 		);
@@ -785,9 +799,10 @@ final class ChapterShortcode {
 	 * @param array $counts     HomeSummary::counts().
 	 * @param array $items      Items keyed by item key.
 	 * @param bool  $project_on Project available.
+	 * @param array|null $exam  0.13.0: ExamState::progress_bits() (null = 16 items).
 	 * @return array
 	 */
-	private static function step_counts( $counts, $items, $project_on ) {
+	private static function step_counts( $counts, $items, $project_on, $exam = null ) {
 		if ( ! StepService::active() || ! $project_on ) {
 			return $counts;
 		}
@@ -797,7 +812,7 @@ final class ChapterShortcode {
 				$ids[] = (int) $one['id'];
 			}
 		}
-		$steps              = StepService::progress( $items, StepService::load( $ids ) );
+		$steps              = StepService::progress( $items, StepService::load( $ids ), $exam );
 		$counts['verified'] = $steps['verified'];
 		$counts['total']    = $steps['total'];
 		return $counts;
@@ -968,6 +983,18 @@ final class ChapterShortcode {
 				}
 			}
 		}
+		// 0.13.0: the chapter examination (absent with the setting off or below schema 18).
+		if ( $ws && ExamState::active() && ChapterRepository::is_mapped( $chapter ) ) {
+			$exam = $this->exam_config( $chapter, (bool) $preview );
+			if ( $exam ) {
+				$config['exam']         = $exam;
+				$config['i18n']['exam'] = ExamStrings::learner( (int) $chapter['position'] );
+				if ( $exam['teacher'] ) {
+					// Marking texts: only for those who may review.
+					$config['i18n']['examTeacher'] = ExamStrings::teacher( (int) $chapter['position'] );
+				}
+			}
+		}
 		return ' data-tq-work="' . esc_attr( (string) wp_json_encode( $config ) ) . '"';
 	}
 
@@ -1007,6 +1034,33 @@ final class ChapterShortcode {
 			'preview'  => $preview,
 			'keys'     => BadgeRules::KEYS,
 			'unseen'   => $unseen,
+		);
+	}
+
+	/**
+	 * 0.13.0: what the chapter page needs for the examination, or null when the user is neither an
+	 * enrolled learner nor a teacher of the chapter (nor in preview). No question, answer or mark is
+	 * put on the page: the learner's screens ask GET /me/exam (learner view only).
+	 *
+	 * @param array $chapter Chapter (mapped).
+	 * @param bool  $preview Staff preview / Student demo (intro only, Begin disabled).
+	 * @return array|null
+	 */
+	private function exam_config( $chapter, $preview ) {
+		$service = ExamState::service();
+		$learner = ! $preview && $service->is_learner( $chapter );
+		$teacher = $service->can_teach( $chapter );
+		if ( ! $learner && ! $teacher && ! $preview ) {
+			return null;
+		}
+		return array(
+			'chapter'   => (int) $chapter['id'],
+			'position'  => (int) $chapter['position'],
+			'learner'   => $learner,
+			'teacher'   => $teacher,
+			'preview'   => $preview,
+			'available' => $service->exists( $chapter ),
+			'summary'   => $teacher ? $service->summary( $chapter ) : null,
 		);
 	}
 

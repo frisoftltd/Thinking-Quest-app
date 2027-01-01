@@ -982,6 +982,12 @@
 				cols.push(['colBadges', function (r) {
 					return r.badges + '/' + r.badges_total;
 				}]);
+				if (rows.length && typeof rows[0].progression === 'string') {
+					// 0.13.0: Eligible for the next chapter (9 steps + 7 stages + a passed challenge).
+					cols.push(['colProgression', function (r) {
+						return r.progression === 'eligible' ? self.bgTT('progEligible') : self.bgTT('progNotYet');
+					}]);
+				}
 				cols.push(['colLast', function (r) {
 					return r.last_activity ? longDate(r.last_activity) : self.bgTT('never');
 				}]);

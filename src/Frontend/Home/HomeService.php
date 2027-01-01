@@ -13,6 +13,7 @@ namespace Tangnest\ThinkingQuest\Frontend\Home;
 use Tangnest\ThinkingQuest\Access\Capabilities;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Domain\BadgeState;
+use Tangnest\ThinkingQuest\Domain\ExamState;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
@@ -393,6 +394,19 @@ final class HomeService {
 		}
 		$base = $this->default_lesson_url();
 		return '' !== $base ? $base . '#tq-badges' : '';
+	}
+
+	/**
+	 * 0.13.0: the learner's Examination page on the default chapter ('' = off or none).
+	 *
+	 * @return string
+	 */
+	public function exam_url() {
+		if ( ! ExamState::active() ) {
+			return '';
+		}
+		$base = $this->default_lesson_url();
+		return '' !== $base ? $base . '#tq-exam' : '';
 	}
 
 	/**

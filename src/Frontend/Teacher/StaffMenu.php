@@ -18,6 +18,7 @@
 namespace Tangnest\ThinkingQuest\Frontend\Teacher;
 
 use Tangnest\ThinkingQuest\Domain\BadgeState;
+use Tangnest\ThinkingQuest\Domain\ExamState;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\MenuRules;
@@ -83,6 +84,9 @@ final class StaffMenu {
 				$urls['learners'] = $base . '#tq-t-learners'; // 0.12.0
 				$urls['badges']   = $base . '#tq-t-badges';
 			}
+			if ( ExamState::active() && '' !== $base ) {
+				$urls['exams'] = $base . '#tq-t-exams'; // 0.13.0
+			}
 		} else {
 			$urls = array(
 				'overview'   => '#tq-teacher',
@@ -99,6 +103,9 @@ final class StaffMenu {
 			if ( BadgeState::active() ) {
 				$urls['learners'] = '#tq-t-learners'; // 0.12.0
 				$urls['badges']   = '#tq-t-badges';
+			}
+			if ( ExamState::active() ) {
+				$urls['exams'] = '#tq-t-exams'; // 0.13.0
 			}
 		}
 		if ( isset( $urls['messages'] ) ) {

@@ -161,7 +161,7 @@ tq_check( 'length changed', true, S::changed_for_learners( $old, array_merge( $o
 tq_check( 'link changed', true, S::changed_for_learners( $old, array_merge( $old, array( 'meet_url' => 'https://meet.google.com/xyz-defg-hij' ) ) ) );
 
 echo '--- Notifications' . PHP_EOL;
-tq_check( 'types: four live class types, the 0.11.0 message and discussion types, then the 0.12.0 badge type', array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today', 'message_new', 'post_waiting', 'post_approved', 'post_reply', 'badge_awarded' ), N::types() );
+tq_check( 'types: four live class types, the 0.11.0 message and discussion types, then the 0.12.0 badge type and the 0.13.0 examination types', array( 'session_planned', 'session_changed', 'session_cancelled', 'session_today', 'message_new', 'post_waiting', 'post_approved', 'post_reply', 'badge_awarded', 'exam_submitted', 'exam_released' ), N::types() );
 tq_check( 'coalesced: only the message and discussion types (not badge_awarded)', array( 'message_new', 'post_waiting', 'post_approved', 'post_reply' ), N::coalesced() );
 tq_check( 'minute start', '2027-01-15 15:04:00', N::minute_start( '2027-01-15 15:04:59' ) );
 tq_check( 'idempotent: already notified users skipped', array( 3, 5 ), N::to_create( array( 1, 3, 3, '5', 0, -2 ), array( 1 ) ) );

@@ -137,7 +137,7 @@ foreach ( $tq_kinds as $tq_i => $tq_kind ) {
 			$tq_base['model']    = 'SYNTH-PRIVATE model answer';
 		} else {
 			$tq_base['options'] = array( 'Made-up option A', 'Made-up option B', 'Made-up option C' );
-			$tq_base['a']       = 1;
+			$tq_base['a']       = ( $tq_i + $tq_v ) % 3; // 0.13.0: the correct option varies.
 			$tq_base['why']     = 'SYNTH-PRIVATE why';
 			if ( 'debug' === $tq_kind ) {
 				$tq_base['blocks'] = array( 'Made-up block line' );

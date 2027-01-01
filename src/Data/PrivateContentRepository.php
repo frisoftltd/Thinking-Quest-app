@@ -223,6 +223,62 @@ final class PrivateContentRepository {
 	}
 
 	/**
+	 * 0.13.0: id of the newest stored version of a chapter (0 = none). Cached per request.
+	 *
+	 * @param int $chapter_id Chapter.
+	 * @return int
+	 */
+	public function newest_stored_id( $chapter_id ) {
+		static $cache = array();
+		$chapter_id = (int) $chapter_id;
+		if ( ! isset( $cache[ $chapter_id ] ) ) {
+			global $wpdb;
+			$table                = Tables::private_content();
+			$cache[ $chapter_id ] = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$table} WHERE chapter_id = %d AND status = %s ORDER BY version_no DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$chapter_id,
+					self::STATUS_STORED
+				)
+			);
+		}
+		return $cache[ $chapter_id ];
+	}
+
+	/**
+	 * 0.13.0: one stored version with its file (the examination reads its questions from it).
+	 * Server side only: callers pass the content through ExamContent before anything leaves.
+	 *
+	 * @param int $id Stored row.
+	 * @return array|null id, chapter_id, version_no, content (decoded array).
+	 */
+	public function stored_content( $id ) {
+		global $wpdb;
+		$table = Tables::private_content();
+		$row   = $wpdb->get_row(
+			$wpdb->prepare(
+				"SELECT id, chapter_id, version_no, content FROM {$table} WHERE id = %d AND status = %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				(int) $id,
+				self::STATUS_STORED
+			),
+			ARRAY_A
+		);
+		if ( ! $row ) {
+			return null;
+		}
+		$data = json_decode( (string) $row['content'], true );
+		if ( ! is_array( $data ) ) {
+			return null;
+		}
+		return array(
+			'id'         => (int) $row['id'],
+			'chapter_id' => (int) $row['chapter_id'],
+			'version_no' => (int) $row['version_no'],
+			'content'    => $data,
+		);
+	}
+
+	/**
 	 * How many rows of later releases point at a stored version (0 in 0.7.0).
 	 *
 	 * @return int

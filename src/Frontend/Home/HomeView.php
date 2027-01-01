@@ -229,6 +229,8 @@ final class HomeView {
 			$note = __( 'You finished this course. Well done!', 'tangnest-thinking-quest' );
 		} elseif ( ! $quest && 'empty' === $h['mode'] ) {
 			$note = __( 'This course has no lessons yet.', 'tangnest-thinking-quest' );
+		} elseif ( $quest && ! empty( $h['eligible'] ) ) {
+			$note = __( 'Ready for Chapter 2! You have earned access to the Level 2 gateway.', 'tangnest-thinking-quest' ); // 0.13.0
 		} elseif ( $quest && ! empty( $h['complete'] ) ) {
 			$note = __( 'Every activity and project stage of this chapter is verified. Well done!', 'tangnest-thinking-quest' );
 		}
@@ -376,6 +378,8 @@ final class HomeView {
 			}
 		}
 		switch ( $h['mode'] ) {
+			case 'exam':
+				return __( 'Your challenge is waiting for you.', 'tangnest-thinking-quest' ); // 0.13.0
 			case DashboardRules::HERO_CONTINUE:
 				return __( 'Pick up where you left off.', 'tangnest-thinking-quest' );
 			case DashboardRules::HERO_REVIEW:
@@ -393,6 +397,8 @@ final class HomeView {
 	 */
 	public static function hero_button( $mode ) {
 		switch ( $mode ) {
+			case 'exam':
+				return __( 'Continue your challenge', 'tangnest-thinking-quest' ); // 0.13.0
 			case DashboardRules::HERO_CONTINUE:
 			case 'continue':
 				return __( 'Continue learning', 'tangnest-thinking-quest' );
@@ -626,6 +632,10 @@ final class HomeView {
 	 * @param array $c Card.
 	 */
 	private function card_exam( $c ) {
+		if ( isset( $c['exam'] ) && is_array( $c['exam'] ) && 'soon' !== $c['exam']['state'] ) {
+			$this->card_exam_open( $c['exam'] ); // 0.13.0
+			return;
+		}
 		$sub = implode( ' · ', array_filter( array( (string) $c['title'], (string) $c['text'] ), 'strlen' ) );
 		?>
 		<section class="tq-dash-card tq-dash-card--exam" aria-labelledby="tq-dash-exam-title">
@@ -637,6 +647,73 @@ final class HomeView {
 				<p class="tq-dash-card__sub"><?php echo esc_html( $sub ); ?></p>
 			<?php endif; ?>
 			<p class="tq-dash-card__text"><?php esc_html_e( 'The examination is not open yet.', 'tangnest-thinking-quest' ); ?></p>
+		</section>
+		<?php
+	}
+
+	/**
+	 * 0.13.0: the Examination card once the chapter has a challenge. Counts and the learner's own
+	 * result only; never a question or a mark of another learner.
+	 *
+	 * @param array $e home_state().
+	 */
+	private function card_exam_open( $e ) {
+		$state  = (string) $e['state'];
+		$pill   = array(
+			'preview'  => HomeSummary::START,
+			'locked'   => HomeSummary::LOCKED,
+			'ready'    => HomeSummary::START,
+			'draft'    => HomeSummary::CONTINUE,
+			'waiting'  => HomeSummary::SUBMITTED,
+			'released' => ! empty( $e['passed'] ) ? 'done' : HomeSummary::CONTINUE,
+		);
+		$text   = '';
+		$button = '';
+		switch ( $state ) {
+			case 'locked':
+				$left = isset( $e['left'] ) ? $e['left'] : array( 'steps' => 0, 'stages' => 0 );
+				/* translators: 1: activity steps still to be verified, 2: project stages still to be verified. */
+				$text   = sprintf( __( 'Your challenge opens when all your work is verified. Still to go: %1$d activity steps and %2$d project stages.', 'tangnest-thinking-quest' ), (int) $left['steps'], (int) $left['stages'] );
+				$button = __( 'How to unlock', 'tangnest-thinking-quest' );
+				break;
+			case 'ready':
+			case 'preview':
+				$text   = __( 'Your Level-Up Challenge is ready: 10 questions, 70/100 to pass.', 'tangnest-thinking-quest' );
+				$button = __( 'Open the challenge', 'tangnest-thinking-quest' );
+				break;
+			case 'draft':
+				$text   = __( 'Your answers are saved. Finish when you are ready.', 'tangnest-thinking-quest' );
+				$button = __( 'Continue your challenge', 'tangnest-thinking-quest' );
+				break;
+			case 'waiting':
+				$text   = __( 'Your challenge has been submitted! Your teacher will review your written answers.', 'tangnest-thinking-quest' );
+				$button = __( 'View submitted answers', 'tangnest-thinking-quest' );
+				break;
+			case 'released':
+				if ( ! empty( $e['passed'] ) ) {
+					/* translators: %d: best score out of 100. */
+					$text = sprintf( __( 'You passed the written challenge: %d/100.', 'tangnest-thinking-quest' ), (int) $e['best'] );
+				} else {
+					/* translators: %d: score out of 100. */
+					$text = sprintf( __( 'Not yet: %d/100. Practise, then take another challenge.', 'tangnest-thinking-quest' ), (int) $e['total'] );
+				}
+				$button = __( 'See my result', 'tangnest-thinking-quest' );
+				break;
+		}
+		?>
+		<section class="tq-dash-card tq-dash-card--exam" aria-labelledby="tq-dash-exam-title" data-tq-exam-state="<?php echo esc_attr( $state ); ?>">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-exam-title"><?php echo self::icon( 'clipboard', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Examination', 'tangnest-thinking-quest' ); ?></span></h3>
+				<?php echo self::pill( isset( $pill[ $state ] ) ? $pill[ $state ] : HomeSummary::START ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill(). ?>
+			</header>
+			<p class="tq-dash-card__sub"><?php esc_html_e( 'Level-Up Challenge', 'tangnest-thinking-quest' ); ?></p>
+			<p class="tq-dash-card__text"><?php echo esc_html( $text ); ?></p>
+			<?php if ( ! empty( $e['eligible'] ) ) : ?>
+				<p class="tq-dash-card__text tq-dash-card__ready"><?php echo self::icon( 'star', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?> <strong><?php esc_html_e( 'Ready for Chapter 2', 'tangnest-thinking-quest' ); ?></strong> · <?php esc_html_e( 'Chapter 2 is coming soon.', 'tangnest-thinking-quest' ); ?></p>
+			<?php endif; ?>
+			<?php if ( '' !== (string) $e['url'] && '' !== $button ) : ?>
+				<a class="tq-dash-btn<?php echo ( 'draft' === $state || 'ready' === $state ) ? '' : ' tq-dash-btn--line'; ?>" href="<?php echo esc_url( $e['url'] ); ?>" data-tq-exam-link><?php echo esc_html( $button ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+			<?php endif; ?>
 		</section>
 		<?php
 	}

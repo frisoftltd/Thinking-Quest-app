@@ -25,7 +25,7 @@ function check(name, expected, actual) {
 
 console.log('--- menuFor');
 [[null, 'home'], ['', 'home'], ['home', 'home'], ['vault', 'vault'], ['activities', 'activities'], ['activity-1', 'activities'], ['activity-12', 'activities'],
-	['project', 'project'], ['stage-7', 'project'], ['teacher', 'teacher'], ['learner-42', 'teacher'], ['exam', 'home'], ['activity-0', 'home'], ['stage-x', 'home']].forEach(function (c) {
+	['project', 'project'], ['stage-7', 'project'], ['teacher', 'teacher'], ['learner-42', 'teacher'], ['exam', 'exam'], ['t-exams', 't-exams'], ['t-exam-12', 't-exams'], ['activity-0', 'home'], ['stage-x', 'home']].forEach(function (c) {
 	check('menuFor(' + JSON.stringify(c[0]) + ')', c[1], W.menuFor(c[0]));
 });
 

@@ -31,6 +31,7 @@ final class DashboardChrome {
 
 	/** Original line drawings. */
 	const ICONS = array(
+		'exam'    => 'M6 3h12v18H6z M9 8h6 M9 12h6 M9 16h3', // 0.13.0
 		'badge'   => 'M12 3a6 6 0 1 0 0 12 6 6 0 1 0 0-12 M8.6 13.8L7 21l5-2.8 5 2.8-1.6-7.2',
 		'message' => 'M4 5h16v11H9l-5 4z M8 9.5h8 M8 12.5h5',
 		'discuss' => 'M3 5h12v8H8l-5 4z M17 9h4v9l-3-2.5h-6v-2.5', // 0.11.0

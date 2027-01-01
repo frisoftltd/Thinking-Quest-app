@@ -106,6 +106,9 @@ final class MenuRules {
 		if ( '' !== $notes ) {
 			$used[] = $notes; // 0.9.3: not listed; the page still opens by its address.
 		}
+		if ( ! empty( $urls['exam'] ) ) {
+			$main[] = self::entry( 'exam', self::label( $labels, 'exam' ), (string) $urls['exam'], 'ours', 'exam' ); // 0.13.0 (absent when off)
+		}
 		if ( ! empty( $urls['badges'] ) ) {
 			$main[] = self::entry( 'my-badges', self::label( $labels, 'badges' ), (string) $urls['badges'], 'ours', 'badge' ); // 0.12.0
 		} else {
@@ -258,7 +261,7 @@ final class MenuRules {
 		$assessment = array(
 			$ours( 'activities', 'activities', $url( 'activities' ), 'activity' ),
 			$ours( 'projects', 'projects', $url( 'projects' ), 'project' ),
-			$ours( 'exams', 'exams', '', 'exam' ),
+			$ours( 'exams', 'exams', $url( 'exams' ), 'exam' ), // 0.13.0: '' = soon
 			$ours( 'badges', 'badges', $url( 'badges' ), 'badge' ), // 0.12.0: '' = soon
 		);
 		$messages = $ours( 'messages', 'messages', $url( 'messages' ), 'message' );

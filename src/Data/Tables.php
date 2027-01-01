@@ -145,6 +145,18 @@ final class Tables {
 		return $wpdb->prefix . 'tq_awards';
 	}
 
+	/** @return string Examination attempts (0.13.0, schema 18). */
+	public static function exam_attempts() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_exam_attempts';
+	}
+
+	/** @return string Examination answers (0.13.0, schema 18). */
+	public static function exam_answers() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_exam_answers';
+	}
+
 	/**
 	 * UTC time in MySQL format.
 	 *

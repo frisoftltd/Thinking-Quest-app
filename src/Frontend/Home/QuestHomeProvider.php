@@ -18,6 +18,7 @@ use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Data\PlaceRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
+use Tangnest\ThinkingQuest\Domain\ExamState;
 use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
@@ -237,11 +238,17 @@ final class QuestHomeProvider implements HomeProvider {
 
 		// Examination card: not published in 0.8.0.
 		$exam             = isset( $texts['exam'] ) && is_array( $texts['exam'] ) ? $texts['exam'] : array();
-		$panel['cards'][] = array(
+		$exam_card        = array(
 			'type'  => 'exam',
 			'title' => isset( $exam['title'] ) ? (string) $exam['title'] : '',
 			'text'  => isset( $exam['text'] ) ? (string) $exam['text'] : '',
 		);
+		// 0.13.0: the examination's state (absent with the setting off or below schema 18).
+		$exam_state = ExamState::active() ? ExamState::service()->home_state( $chapter, (int) $user_id, (string) $lesson ) : null;
+		if ( null !== $exam_state ) {
+			$exam_card['exam'] = $exam_state;
+		}
+		$panel['cards'][] = $exam_card;
 
 		// Tool Vault card: the tool names of the published content, each a link to its block.
 		$vault  = isset( $content['tool_vault'] ) && is_array( $content['tool_vault'] ) ? $content['tool_vault'] : array();
@@ -276,7 +283,7 @@ final class QuestHomeProvider implements HomeProvider {
 			foreach ( $items as $one ) {
 				$ids[] = (int) $one['id'];
 			}
-			$steps   = StepService::progress( $items, StepService::load( $ids ) );
+			$steps   = StepService::progress( $items, StepService::load( $ids ), ExamState::progress_bits( $chapter, (int) $user_id ) ); // 0.13.0: 18 with an examination.
 			$counted = $steps['verified'];
 			$total   = $steps['total'];
 		}
@@ -315,6 +322,14 @@ final class QuestHomeProvider implements HomeProvider {
 			'url'            => '' !== $lesson ? $lesson . $hash : '',
 			'complete'       => $total > 0 && $counted === $total,
 		);
+		if ( null !== $exam_state && 'draft' === $exam_state['state'] && '' !== $exam_state['url'] ) {
+			// 0.13.0: an open challenge is what "Continue" opens.
+			$panel['hero']['mode'] = 'exam';
+			$panel['hero']['url']  = $exam_state['url'];
+		}
+		if ( null !== $exam_state && ! empty( $exam_state['eligible'] ) ) {
+			$panel['hero']['eligible'] = true; // 0.13.0: "Ready for Chapter 2".
+		}
 		return $panel;
 	}
 

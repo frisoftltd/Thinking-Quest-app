@@ -834,7 +834,8 @@
 		// 0.10.0: live (learner Live classes) and t-live (teacher), only while live classes are on.
 		// 0.11.0: messages, msg-N, discussions, t-messages, t-msg-N, t-discussions (while they are on).
 		// 0.12.0: badges (learner My badges), t-badges and t-learners (while badges are on).
-		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live|messages|msg-\d+|discussions|t-messages|t-msg-\d+|t-discussions|badges|t-badges|t-learners)$/.exec(window.location.hash || '');
+		// 0.13.0: exam (learner challenge), t-exams and t-exam-N (while the examination is on).
+		var match = /^#tq-(activity-\d+|vault|vault-[a-z]{1,16}|project|stage-\d+|teacher|learner-\d+|home|activities|t-activities|t-projects|t-written|t-item-(?:activity|stage)-\d+|live|t-live|messages|msg-\d+|discussions|t-messages|t-msg-\d+|t-discussions|badges|t-badges|t-learners|exam|t-exams|t-exam-\d+)$/.exec(window.location.hash || '');
 		if (match && /^vault-/.test(match[1]) && !(this.wsDashOn && this.wsDashOn())) {
 			return null; // Only Home links to a tool; otherwise as 0.7.1.
 		}
@@ -849,6 +850,9 @@
 		}
 		if (match && /^(badges|t-badges|t-learners)$/.test(match[1]) && !(this.isBadgeKey && this.badgesOn(match[1]))) {
 			return null; // Badges off: as 0.11.0.
+		}
+		if (match && /^(exam|t-exams|t-exam-\d+)$/.test(match[1]) && !(this.isExamKey && this.examOn(match[1]))) {
+			return null; // Examination off: as 0.12.0.
 		}
 		return match ? match[1] : null;
 	};
@@ -901,6 +905,10 @@
 		}
 		if (this.isBadgeKey && this.isBadgeKey(key)) {
 			this.open(key); // 0.12.0: hashKey() already checked badgesOn().
+			return;
+		}
+		if (this.isExamKey && this.isExamKey(key)) {
+			this.open(key); // 0.13.0: hashKey() already checked examOn().
 			return;
 		}
 		var isProject = this.isProjectKey && this.isProjectKey(key);
@@ -1075,10 +1083,13 @@
 		this.refs = {};
 		this.watchSaveBar(null);
 		var inner;
-		var isBadges = !!(this.isBadgeKey && this.isBadgeKey(key));
+		var isExam = !!(this.isExamKey && this.isExamKey(key));
+		var isBadges = !!(this.isBadgeKey && this.isBadgeKey(key)) || isExam;
 		var isComms = !!(this.isCommsKey && this.isCommsKey(key)) || isBadges;
 		var isLive = !!(this.isLiveKey && this.isLiveKey(key)) || isComms;
-		if (isBadges) {
+		if (isExam) {
+			inner = this.renderExam(key); // 0.13.0: needs no chapter content.
+		} else if (isBadges) {
 			inner = this.renderBadges(key); // 0.12.0: needs no chapter content.
 		} else if (isComms) {
 			inner = this.renderComms(key); // 0.11.0: needs no chapter content.
@@ -2500,6 +2511,18 @@
 
 	if (window.TQBadges && typeof window.TQBadges.install === 'function') {
 		window.TQBadges.install(App, {
+			el: el,
+			fmt: fmt,
+			visible: visible,
+			localDate: localDate,
+			focusable: FOCUSABLE
+		});
+	}
+
+	/* ---------------- Chapter examination (0.13.0, learner/exam.js) ---------------- */
+
+	if (window.TQExam && typeof window.TQExam.install === 'function') {
+		window.TQExam.install(App, {
 			el: el,
 			fmt: fmt,
 			visible: visible,

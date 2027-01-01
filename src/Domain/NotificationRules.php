@@ -30,10 +30,15 @@ final class NotificationRules {
 	/** 0.12.0: a thinking badge was awarded (to the learner). */
 	const BADGE = 'badge_awarded';
 
+	/* 0.13.0: the chapter examination. */
+	const EXAM_SUBMITTED = 'exam_submitted';
+	const EXAM_RELEASED  = 'exam_released';
+
 	const REF_SESSION = 'session';
 	const REF_THREAD  = 'thread';
 	const REF_POST    = 'post';
 	const REF_AWARD   = 'award';
+	const REF_EXAM    = 'exam_attempt';
 
 	const PAGE = 20;
 
@@ -45,7 +50,7 @@ final class NotificationRules {
 	 * @return string[]
 	 */
 	public static function types() {
-		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY, self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY, self::BADGE );
+		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY, self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY, self::BADGE, self::EXAM_SUBMITTED, self::EXAM_RELEASED );
 	}
 
 	/**

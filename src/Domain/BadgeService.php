@@ -466,9 +466,27 @@ final class BadgeService {
 			}
 		}
 		$last = $this->awards->last_activity( (int) $chapter['tutor_course_id'], (int) $chapter['id'], array_keys( $learners ) );
+		// 0.13.0: with an examination, progress counts 18 items and the roster shows Progression.
+		$exam     = ExamState::active() ? ExamState::service() : null;
+		$has_exam = $exam && $exam->exists( $chapter );
+		$states   = array();
+		$tries    = array();
+		if ( $exam ) {
+			$states = $exam->chapter_states( $chapter, $learners );
+			$tries  = $exam->chapter_attempts( $chapter );
+		}
 		$out  = array();
 		foreach ( BadgeRules::roster( $learners, $items, $acts, $stages, $unread, $badges, $last ) as $row ) {
 			$row['last_activity'] = self::iso( (string) $row['last_activity'] );
+			if ( $exam ) {
+				$uid      = (int) $row['user_id'];
+				$attempts = isset( $tries[ $uid ] ) ? $tries[ $uid ] : array();
+				if ( $has_exam ) {
+					$row['steps_total']   += 2;
+					$row['steps_verified'] += ExamRules::any_released( $attempts ) ? 2 : 0;
+				}
+				$row['progression'] = ProgressionRules::eligible( isset( $states[ $uid ] ) ? $states[ $uid ] : array(), $attempts ) ? 'eligible' : 'not_yet';
+			}
 			$out[]                = $row;
 		}
 		return array(

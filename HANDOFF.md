@@ -2,11 +2,15 @@
 
 ## Version
 
-- Released: 0.12.0 (thinking badges and My learners: five badges per chapter that a teacher awards on
+- Released: 0.13.0 (chapter examination, the "Level-Up Challenge": 10 questions from the checked private
+  file, drafts, submit, automatic marking of 8 choice questions, teacher marking of 2 written answers with
+  release, results with reviewed answers, retries after a result below 70, progress of 18 items and "Ready for
+  Chapter 2").
+- Previous: 0.12.0 (thinking badges and My learners: five badges per chapter that a teacher awards on
   verified project work with an explanation, a learner My badges screen with history, diamonds on Home and a
   celebration card; a teacher grid of learners x badges with an award panel, revoke with a reason, "Award a
-  badge" on the learner view; a My learners roster with progress, waiting steps, messages and badges).
-- Previous: 0.11.0 (private messages and class discussions: "Ask your teacher" on every activity step
+  badge" on the learner view; a My learners roster with progress, waiting steps, messages and badges),
+  0.11.0 (private messages and class discussions: "Ask your teacher" on every activity step
   and project stage, a learner Messages screen, a teacher Messages inbox with the learner's work beside the
   chat, a Message button on step reviews; class Discussions with teacher approval; bell items and menu counts),
   0.10.0 (live classes and notifications: teachers plan classes with a pasted Google Meet
@@ -45,7 +49,10 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 17 with 0.12.0 (migration 17: table `tq_awards`, dbDelta only, no existing row touched, no
+- Database schema: 18 with 0.13.0 (migration 18: tables `tq_exam_attempts` and `tq_exam_answers`, dbDelta only, no
+  existing row touched, no notification sent; runs on the first page load after Update Now; used only while "New
+  Home dashboard" is on);
+  17 with 0.12.0 (migration 17: table `tq_awards`, dbDelta only, no existing row touched, no
   notification sent; runs on the first page load after Update Now; used only while "New Home dashboard" is on);
   16 with 0.11.0 (migration 16: tables `tq_threads`, `tq_messages`, `tq_thread_reads`, `tq_posts`,
   `tq_post_replies`, dbDelta only, no existing row touched, no notification sent; runs on the first page load after
@@ -1077,6 +1084,61 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Chapter examination (0.13.0)
+
+Brief (local, not in the repo): `briefs/0.13.0-exam-0.14.0-reports.txt`. Built in one step; where a choice was
+open, the simplest option that keeps the rules was taken:
+
+- On only when "New Home dashboard" is on AND schema 18 (`ExamService::active()`, `ExamState`); setting off =
+  exactly 0.12.0 (REST 404; schema below 18: 503; guest 401; 20 of 20 setting-off pages identical).
+- Questions: the newest STORED version of the chapter on the Private content page
+  (`PrivateContentRepository::newest_stored_id()` / `stored_content()`), read on the server only; a file
+  without 10 slots x 3 versions (`ExamContent::slots()`) = "Coming soon". Each attempt keeps its version
+  (`private_version_id`); a newer upload changes only new attempts. Delete all private content is still
+  refused while an attempt uses a stored version (the 0.10.0 `USED_BY` rule).
+- The learner view of a question is built by `ExamContent::learner_question()` from a whitelist (q, kind,
+  pts, stem, options, blocks); the correct option, reason, criteria and model answer (`TEACHER_KEYS`) are
+  read only by `ExamContent::teacher_view()`, whose only caller is the marking screen
+  (`ExamService::marking()`: reviewer of the course, not the learner themself). Teacher strings
+  (`ExamStrings::teacher()`) reach the page only for users who may review the chapter.
+- Lock: the 9 activity steps and 7 project stages verified (`ProgressionRules::practical_done()`); the page
+  says how many are still to be verified. Begin (`POST /me/exam/begin`, request id checked) creates the
+  attempt under a MySQL named lock per learner and chapter, or returns the open one (a draft, or a submitted
+  attempt waiting for marks): one open attempt at a time. Versions: one random version per question
+  (`variants`, 10 digits 0-2).
+- Answers: option number or plain text up to 1500 characters, saved as a draft (2 s after a change, on
+  leaving a field, Save draft, and when the page is left); leave and return keeps them; the intro shows first
+  with "Continue your challenge". Submit needs every answer (422 `tq_unanswered` with the slots; the page lists
+  them and moves focus to the first) and a confirmation; it marks the choice questions (`auto_points`) and
+  locks the answers (409 afterwards). A second submit = 409.
+- Teacher: bell item `exam_submitted` to the course instructors (link to the marking screen); ASSESSMENT >
+  Examinations (#tq-t-exams): every enrolled learner with Locked / Ready / In progress / Waiting for marks /
+  Released, waiting first (oldest first), attempts, Progression; Mark / Open links. Marking screen
+  (#tq-t-exam-N): the choice answers with the learner's option, the correct option, the points and the reason;
+  each written answer with the model answer, 3 criteria (select 0-5, default "–") and a comment (up to 1000
+  characters); live final and "benchmark met / below". Save as draft keeps marks and comments unseen by the
+  learner; Release needs 3 marks and a comment for each written answer (refused otherwise), asks for
+  confirmation and is final (a second Release returns the same result; changing a released result = 409).
+  Class overview: Examinations card, "Exams · N waiting" chip in Needs my attention, "Exams marked" bar,
+  an Examination row on the learner view.
+- Learner result: "waiting for marks" with their own answers read-only; after release the total, automatic
+  and written parts, the teacher's comments, Correct / Not correct per choice question (never the correct
+  option), marks per written answer; earlier attempts open read-only. Pass = 70 of 100. Below 70: Take Another
+  Challenge (a new attempt with new random versions); after a pass no further attempt. "Go to Level 2" stays
+  disabled ("Chapter 2 is being prepared"). Bell item `exam_released` to the learner.
+- Progress: once the chapter has an examination, N of 18 (the two written items count as verified when any
+  attempt is released, so a retry draft does not lower it); below schema 18 or setting off = N of 16 as in
+  0.12.0. Eligibility "Ready for Chapter 2" = practical work verified + a passed released result: Home card
+  and hero line, My learners Progression column, Examinations list. Chapter 2 is not opened.
+- Home: Examination card states Coming soon / Locked / Ready / In progress (hero "Continue your challenge") /
+  Waiting for marks / Passed or Result; the chapter home row opens #tq-exam. Menu: Examination (learner, only
+  while on), Examinations (teacher, "Soon" while off).
+- Student demo and staff preview: the intro with Begin disabled and a note; nothing is sent.
+- REST (namespace v1): GET `/me/exam?chapter_id=`, POST `/me/exam/begin`, GET `/me/exam/attempts/{id}`, PUT
+  `/me/exam/attempts/{id}/answers`, POST `/me/exam/attempts/{id}/submit`, GET `/chapters/{id}/exams`, GET
+  `/chapters/{id}/exams/learners/{learner}`, GET `/exam-attempts/{id}`, POST `/exam-attempts/{id}/marks`.
+  Audit `exam_begun`, `exam_submitted`, `exam_released` (ids only). E-mail copies off by default (Settings).
+
 ### Thinking badges and My learners (0.12.0)
 
 Brief (local, not in the repo): `briefs/0.12.0-badges-my-learners.txt`. Built in one step; where a choice was
@@ -1280,6 +1342,27 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.13.0, outside the repo unless named: `php -l` on all 136 plugin PHP files, `node --check` on all 16 asset JS
+  files; unit tests 38 suites 2720 checks (PHP 27 suites 2160, new `ExamRulesTest` 74 on a synthetic private
+  file; JS 11 suites 560, new `exam.test.js` 25). DB flow (`tests/Browser/t080/flow0130.php`, throwaway MariaDB)
+  1361 of 1361 incl. migration 18 run twice with no notification, begin / answers / submit / marking / release /
+  retry, and the leak and security checks: no correct option, reason, criteria or model answer in any learner
+  answer (intro, questions, waiting, result, reviewed answers, earlier attempts, Home, roster), the marking
+  screen has them, an instructor of another course gets no marking payload (403); learner A cannot read, save
+  or submit B's attempt (404); Begin while locked 403; Begin with an open attempt returns it; answer after
+  submit 409; second submit 409; submit with an unanswered slot 422; a learner cannot mark or release (403);
+  marks outside 0-5, two marks or a missing comment refuse release; release twice = the same result and one
+  notification; progress 16 -> 18; items, submissions, reviews, replies and awards untouched. Rollback: 0.12.0
+  code (source and the extracted 0.12.0 release zip) on that schema-18 database 18 of 18 each (no fatal, no
+  error logged, bell lists the exam items, exam rows untouched); forward again with 0.13.0 code 8 of 8. Setting
+  off compared with 0.12.0: 20 of 20 pages identical. Headless Edge: 0.13.0 page jobs 30 jobs 387 of 387
+  (intro, locked, questions with Save draft and Submit, leave and return, waiting, result with reviewed
+  answers and an earlier attempt, retry, Student demo, teacher list, marking with draft and release, Class
+  overview card and chip; 1440/1024/390); real-keyboard check 139 of 139 (Begin, radios by arrow keys, written
+  answers, Save draft, Submit dialog with Esc and focus return, result toggle, earlier attempt, marking selects
+  and Release dialog; focus rings, contrast, reduced motion, no console errors). Home rendered for a passed
+  learner, a retry draft and a locked learner (no error, no sideways scrolling). Leak check: 0 new overlaps
+  (chapter JSON and pilot); the zip has no HTML, JSON or tests.
 - 0.12.0, outside the repo unless named: `php -l` on all 127 plugin PHP files, `node --check` on all 15 asset JS
   files; unit tests 36 suites 2610 checks (PHP 26 suites 2077, new `BadgeRulesTest` 65; JS 10 suites 533, new
   `badges.test.js` 30). DB flow (`tests/Browser/t080/flow0120.php`, throwaway MariaDB) 1235 of 1235 incl.
@@ -1703,6 +1786,36 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+Chapter examination (0.13.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
+made-up accounts only; report PASSED / FAILED per line, with the 0.12.0 list if still open):
+1. Take a database backup. On Thinking Quest > Private content, upload the checked chapter file (the one
+   checked with `briefs/check-exam-answers.php`) and confirm it: "Stored as version N".
+2. Update Now; plugin 0.13.0; `tq_db_version` = 18; tables `tq_exam_attempts` and `tq_exam_answers` exist; no
+   notification appeared from the update.
+3. Setting "New Home dashboard" OFF: learner and teacher pages exactly as 0.12.0 (Examination "Soon", progress
+   N of 16).
+4. Setting ON, as a test learner with open steps: Examination shows the lock and how many steps and stages
+   are still to be verified; Home card "Locked". Verify all 9 steps and 7 stages as the instructor: the
+   learner's Examination shows the intro and Begin; progress shows N of 18.
+5. Begin: 10 questions; answer some, wait 3 s, leave the page and come back: "Continue your challenge" and the
+   answers are still there. Submit with a gap: the missing questions are listed; answer all, Submit, confirm:
+   "waiting for marks".
+6. As the instructor: the bell shows the submission; Examinations lists the learner first as "Waiting for
+   marks"; Mark opens the marking screen with the correct options and the written answers. Save as draft with
+   some marks: the learner still sees "waiting". Release without all marks and comments: refused; with them:
+   released, read-only.
+7. As the learner: the bell shows "Your challenge result is ready"; the result shows the total, the teacher's
+   comments and Correct / Not correct; "View reviewed answers" shows no correct option. View the page source:
+   no correct options, reasons, criteria or model answers.
+8. With a second test learner, answer wrongly and release below 70: "Take Another Challenge" starts attempt 2;
+   attempt 1 stays under "My earlier attempts" and opens read-only; progress stays N of 18.
+9. Eligibility: the passed learner's Home shows "Ready for Chapter 2"; My learners shows Progression
+   "Eligible"; "Go to Level 2" is disabled with "Chapter 2 is being prepared".
+10. Security: the second learner cannot open the first learner's attempt; a guest and an instructor of another
+    course cannot open the Examinations list or the marking screen (401/403).
+11. Student demo and staff preview: the intro with Begin disabled and the note; nothing is sent.
+12. Setting OFF again: pages as 0.12.0; ON again: results are still there.
+
 Thinking badges and My learners (0.12.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 +
 Pro 4.2.5; made-up accounts only; report PASSED / FAILED per line, with the 0.11.0 list if still open):
 1. Update Now; plugin 0.12.0; `tq_db_version` = 17; table `tq_awards` exists; no notification appeared from
@@ -2109,6 +2222,16 @@ Phase 1 and earlier:
 
 ## Known issues
 
+Chapter examination (0.13.0):
+
+- The examination reads the newest stored private version of the chapter; uploading a new version changes
+  only attempts started afterwards.
+- A learner who passed cannot start another attempt; a released result cannot be changed (an administrator
+  would need to correct it in the database).
+- "Go to Level 2" stays disabled until Chapter 2 exists.
+- After a rollback to 0.12.0, examination bell items stay and open the chapter page only; attempts and marks
+  stay in the two tables untouched.
+
 Thinking badges and My learners (0.12.0):
 
 - Evidence is limited to verified project stages (as in the brief's Evidence column); activity steps cannot
@@ -2424,6 +2547,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+After the 0.13.0 release: on staging, take a database backup, upload the checked chapter file on the Private
+content page, update, check `tq_db_version` = 18 (migration 18), run the 0.13.0 NOT RUN list (made-up accounts
+only), then the 0.12.0 list if still open.
 
 After the 0.12.0 release: on staging, take a database backup, update, check `tq_db_version` = 17
 (migration 17), run the 0.12.0 NOT RUN list (made-up accounts only), then the 0.11.0 list if still open.

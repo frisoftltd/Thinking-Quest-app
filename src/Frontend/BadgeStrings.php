@@ -175,6 +175,9 @@ final class BadgeStrings {
 			'colWaiting'    => __( 'Waiting', 'tangnest-thinking-quest' ),
 			'colUnread'     => __( 'Unread messages', 'tangnest-thinking-quest' ),
 			'colBadges'     => __( 'Badges', 'tangnest-thinking-quest' ),
+			'colProgression' => __( 'Progression', 'tangnest-thinking-quest' ), // 0.13.0
+			'progEligible'  => __( 'Eligible', 'tangnest-thinking-quest' ),
+			'progNotYet'    => __( 'Not yet', 'tangnest-thinking-quest' ),
 			'colLast'       => __( 'Last activity', 'tangnest-thinking-quest' ),
 			/* translators: 1: done, 2: total. */
 			'nOf'           => __( '%1$s of %2$s', 'tangnest-thinking-quest' ),

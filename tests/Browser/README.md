@@ -6,7 +6,7 @@ Not shipped: the release zip leaves out `tests/`.
 
 ## What is here, and what is not
 
-- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.12.0 suites, the keyboard
+- Runners, job lists, page builders, drivers and mocks of the 0.7.1 to 0.13.0 suites, the keyboard
   checks, the menu suite, the picture script, the DB flow and rollback tests (`t080/`), and the
   setting-off comparison.
 - All learner names, notes, feedback and class data are made up (`synthetic-…@example.test`, "Bring
@@ -89,6 +89,22 @@ bash $R12 pages         # 24 jobs at 1440/1024/390
 bash $R12 kb            # real-keyboard checks
 bash $R12 off           # setting off: 20 pages of the checkout vs <work>\prev
 bash $R12 pictures <output folder>
+```
+
+0.13.0 (examination; `<work>\prev` = 0.12.0; the exam routes in the pages are `harness/mockexam.js`, made-up
+questions only; the DB flow stores the synthetic `tests/Unit/private-fixture.php` as the checked file):
+
+```
+R13=$W/v0130/run-browser-0130.sh
+bash $R13 db-start
+bash $R13 flow          # DB flow incl. migration 18, begin/answers/submit/marking/release/retry, leaks, security
+bash $R13 rollback      # 0.12.0 on the schema-18 database, then this checkout again (18 + 8 checks)
+bash $R13 regen         # 0.13.0 pages (the three Home pages need the database left by flow)
+bash $R13 db-stop
+bash $R13 pages         # 30 jobs at 1440/1024/390
+bash $R13 kb            # real-keyboard checks
+bash $R13 off           # setting off: 20 pages of the checkout vs <work>\prev
+bash $R13 pictures <output folder>
 ```
 
 Older suites (pages first, then the jobs; MariaDB running for the generators that render Home):

@@ -86,7 +86,7 @@ final class LearnerMenu {
 			array( 'id' => 'vault', 'group' => 'workspace', 'icon' => 'doc', 'label' => __( 'Tool Vault', 'tangnest-thinking-quest' ), 'href' => $o['content'] ? '#tq-vault' : '' ),
 			array( 'id' => 'activities', 'group' => 'learning', 'icon' => 'clipboard', 'label' => __( 'My activities', 'tangnest-thinking-quest' ), 'href' => $o['content'] ? '#tq-activities' : '' ),
 			array( 'id' => 'project', 'group' => 'learning', 'icon' => 'folder', 'label' => __( 'My project', 'tangnest-thinking-quest' ), 'href' => $o['project'] ? '#tq-project' : '' ),
-			array( 'id' => 'exam', 'group' => 'learning', 'icon' => 'chart', 'label' => __( 'Examination', 'tangnest-thinking-quest' ), 'href' => '' ),
+			array( 'id' => 'exam', 'group' => 'learning', 'icon' => 'chart', 'label' => __( 'Examination', 'tangnest-thinking-quest' ), 'href' => ! empty( $o['exam'] ) ? '#tq-exam' : '' ), // 0.13.0
 			array( 'id' => 'badges', 'group' => 'progress', 'icon' => 'medal', 'label' => __( 'My badges', 'tangnest-thinking-quest' ), 'href' => '' ),
 			array( 'id' => 'messages', 'group' => 'progress', 'icon' => 'mail', 'label' => __( 'Messages', 'tangnest-thinking-quest' ), 'href' => '' ),
 		);

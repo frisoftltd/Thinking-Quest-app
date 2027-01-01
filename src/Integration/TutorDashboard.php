@@ -49,6 +49,7 @@ namespace Tangnest\ThinkingQuest\Integration;
 
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\BadgeState;
+use Tangnest\ThinkingQuest\Domain\ExamState;
 use Tangnest\ThinkingQuest\Domain\CommsState;
 use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\MenuRules;
@@ -645,6 +646,8 @@ final class TutorDashboard {
 				$entries[ $i ]['url'] = '#tq-discussions'; // 0.11.0
 			} elseif ( 'my-badges' === $e['key'] && 'ours' === $e['kind'] ) {
 				$entries[ $i ]['url'] = '#tq-badges'; // 0.12.0
+			} elseif ( 'exam' === $e['key'] && 'ours' === $e['kind'] ) {
+				$entries[ $i ]['url'] = '#tq-exam'; // 0.13.0
 			} elseif ( $preview && 'index' === $e['key'] ) {
 				$entries[ $i ]['url'] = '#tq-home';
 			}
@@ -659,7 +662,7 @@ final class TutorDashboard {
 	 * @return array
 	 */
 	private function preview_menu() {
-		return $this->demo_items( '#tq-vault', '', LiveService::active() ? '#tq-live' : '', CommsState::active() ? '#tq-' : '', BadgeState::active() ? '#tq-badges' : '' );
+		return $this->demo_items( '#tq-vault', '', LiveService::active() ? '#tq-live' : '', CommsState::active() ? '#tq-' : '', BadgeState::active() ? '#tq-badges' : '', ExamState::active() ? '#tq-exam' : '' );
 	}
 
 	/**
@@ -672,9 +675,10 @@ final class TutorDashboard {
 	 * @param string $live  0.10.0: our Live classes page ('' = as 0.9.3).
 	 * @param string $comms 0.11.0: address prefix of Messages / Discussions ('…#tq-'; '' = off).
 	 * @param string $badges 0.12.0: My badges address ('' = off).
+	 * @param string $exam   0.13.0: Examination address ('' = off; the demo shows the intro only).
 	 * @return array MenuRules::menu() result.
 	 */
-	private function demo_items( $vault, $home = '', $live = '', $comms = '', $badges = '' ) {
+	private function demo_items( $vault, $home = '', $live = '', $comms = '', $badges = '', $exam = '' ) {
 		$items = array();
 		foreach ( $this->adapter->learner_nav_items() as $key => $item ) {
 			if ( is_array( $item ) && isset( $item['url'] ) && '' !== (string) $item['url'] ) {
@@ -700,6 +704,7 @@ final class TutorDashboard {
 				'messages'    => '' !== $comms ? $comms . 'messages' : '', // 0.11.0: read-only demo.
 				'discussions' => '' !== $comms ? $comms . 'discussions' : '',
 				'badges'      => $badges, // 0.12.0: read-only sample.
+				'exam'        => $exam, // 0.13.0: intro only.
 				'explore'     => $this->adapter->course_archive_url(),
 				'profile'     => self::demo_arg( (string) $this->adapter->account_url( 'profile' ) ),
 				'settings' => self::demo_arg( (string) $this->adapter->account_url( 'settings' ) ),
@@ -718,7 +723,7 @@ final class TutorDashboard {
 	private function demo_menu() {
 		if ( null === $this->demo_menu ) {
 			$lesson          = $this->staff->nav()->demo_url();
-			$this->demo_menu = $this->demo_items( '' !== $lesson ? $lesson . '#tq-vault' : '', '' !== $lesson ? $lesson . '#tq-home' : '', ( '' !== $lesson && LiveService::active() ) ? $lesson . '#tq-live' : '', ( '' !== $lesson && CommsState::active() ) ? $lesson . '#tq-' : '', ( '' !== $lesson && BadgeState::active() ) ? $lesson . '#tq-badges' : '' );
+			$this->demo_menu = $this->demo_items( '' !== $lesson ? $lesson . '#tq-vault' : '', '' !== $lesson ? $lesson . '#tq-home' : '', ( '' !== $lesson && LiveService::active() ) ? $lesson . '#tq-live' : '', ( '' !== $lesson && CommsState::active() ) ? $lesson . '#tq-' : '', ( '' !== $lesson && BadgeState::active() ) ? $lesson . '#tq-badges' : '', ( '' !== $lesson && ExamState::active() ) ? $lesson . '#tq-exam' : '' );
 		}
 		return $this->demo_menu;
 	}
@@ -907,6 +912,7 @@ final class TutorDashboard {
 					'messages_count' => CommsState::counts()['messages'],
 					'discussions' => $this->home->comms_url( '#tq-discussions' ),
 					'badges'   => $this->home->badges_url(), // 0.12.0: '' when off.
+					'exam'     => $this->home->exam_url(), // 0.13.0: '' when off.
 					'explore'  => $this->adapter->course_archive_url(),
 					'profile'  => $this->adapter->account_url( 'profile' ),
 					'settings' => $this->adapter->account_url( 'settings' ),
@@ -924,6 +930,7 @@ final class TutorDashboard {
 	private function menu_labels() {
 		return array(
 			'badges'   => __( 'My badges', 'tangnest-thinking-quest' ),
+			'exam'     => __( 'Examination', 'tangnest-thinking-quest' ), // 0.13.0
 			'messages' => __( 'Messages', 'tangnest-thinking-quest' ),
 			'discussions' => __( 'Discussions', 'tangnest-thinking-quest' ), // 0.11.0
 			'live'     => __( 'Live Classes', 'tangnest-thinking-quest' ),

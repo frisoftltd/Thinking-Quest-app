@@ -28,6 +28,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration014StepReviews;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration015LiveClasses;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration016Messages;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration017Awards;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration018Exam;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -72,6 +73,9 @@ final class Migrator {
 	/** Schema with thinking badges (0.12.0). */
 	const BADGES_SCHEMA = 17;
 
+	/** Schema with the chapter examination (0.13.0). */
+	const EXAM_SCHEMA = 18;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -96,6 +100,7 @@ final class Migrator {
 			15 => Migration015LiveClasses::class,
 			16 => Migration016Messages::class,
 			17 => Migration017Awards::class,
+			18 => Migration018Exam::class,
 		);
 	}
 
@@ -211,6 +216,15 @@ final class Migrator {
 	 */
 	public static function badges_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::BADGES_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has the examination tables (0.13.0).
+	 *
+	 * @return bool
+	 */
+	public static function exam_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::EXAM_SCHEMA;
 	}
 
 	/**

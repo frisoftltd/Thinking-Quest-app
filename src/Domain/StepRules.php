@@ -378,14 +378,16 @@ final class StepRules {
 	}
 
 	/**
-	 * Items counted in the chapter progress today (exists = true).
+	 * Items counted in the chapter progress (exists = true; 0.13.0: the two written examination
+	 * items count too when the chapter has an examination, so 16 becomes 18).
 	 *
+	 * @param bool $exam The chapter has a stored examination (0.13.0).
 	 * @return int
 	 */
-	public static function total() {
+	public static function total( $exam = false ) {
 		$n = 0;
 		foreach ( self::ITEMS as $row ) {
-			$n += $row['exists'] ? 1 : 0;
+			$n += ( $row['exists'] || ( $exam && self::is_exam_item( $row['item'] ) ) ) ? 1 : 0;
 		}
 		return $n;
 	}
@@ -393,17 +395,46 @@ final class StepRules {
 	/**
 	 * Verified progress items (existing ones only).
 	 *
-	 * @param array<string, array<string, string>> $states item key => step => state.
+	 * @param array<string, array<string, string>> $states item key => step => state; 0.13.0:
+	 *                                                     exam-q9 / exam-q10 => stage => verified
+	 *                                                     once an attempt is released.
+	 * @param bool                                 $exam   The chapter has a stored examination.
 	 * @return int
 	 */
-	public static function verified( $states ) {
+	public static function verified( $states, $exam = false ) {
 		$n = 0;
 		foreach ( self::ITEMS as $row ) {
-			if ( $row['exists'] && isset( $states[ $row['item'] ][ $row['step'] ] ) && self::S_VERIFIED === $states[ $row['item'] ][ $row['step'] ] ) {
+			$counted = $row['exists'] || ( $exam && self::is_exam_item( $row['item'] ) );
+			if ( $counted && isset( $states[ $row['item'] ][ $row['step'] ] ) && self::S_VERIFIED === $states[ $row['item'] ][ $row['step'] ] ) {
 				$n++;
 			}
 		}
 		return $n;
+	}
+
+	/**
+	 * 0.13.0: one of the two written examination progress items.
+	 *
+	 * @param string $item Item key.
+	 * @return bool
+	 */
+	public static function is_exam_item( $item ) {
+		return 'exam-q9' === $item || 'exam-q10' === $item;
+	}
+
+	/**
+	 * 0.13.0: the examination progress states (both written items verified once an attempt is
+	 * released, whatever the score).
+	 *
+	 * @param bool $released The learner has a released attempt.
+	 * @return array<string, array<string, string>>
+	 */
+	public static function exam_states( $released ) {
+		$state = $released ? self::S_VERIFIED : self::S_NOT_STARTED;
+		return array(
+			'exam-q9'  => array( self::STAGE => $state ),
+			'exam-q10' => array( self::STAGE => $state ),
+		);
 	}
 
 	/**

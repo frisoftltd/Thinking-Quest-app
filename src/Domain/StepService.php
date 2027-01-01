@@ -124,18 +124,41 @@ final class StepService {
 	 *
 	 * @param array<string, array> $items Items keyed by item key.
 	 * @param array                $data  load() result for those items.
+	 * @param array|null           $exam  0.13.0: null = no examination (16); else
+	 *                                    array( 'released' => bool ) (18).
 	 * @return array{verified: int, total: int}
 	 */
-	public static function progress( $items, $data ) {
+	public static function progress( $items, $data, $exam = null ) {
 		$states = array();
 		foreach ( (array) $items as $key => $item ) {
 			if ( is_array( $item ) && isset( $item['id'] ) ) {
 				$states[ (string) $key ] = self::states( $item, $data );
 			}
 		}
+		if ( is_array( $exam ) ) {
+			$states = array_merge( $states, StepRules::exam_states( ! empty( $exam['released'] ) ) );
+		}
 		return array(
-			'verified' => StepRules::verified( $states ),
-			'total'    => StepRules::total(),
+			'verified' => StepRules::verified( $states, is_array( $exam ) ),
+			'total'    => StepRules::total( is_array( $exam ) ),
 		);
+	}
+
+	/**
+	 * 0.13.0: step states of a learner's items keyed by item key (for the exam lock and
+	 * eligibility).
+	 *
+	 * @param array<string, array> $items Items keyed by item key.
+	 * @param array                $data  load() result for those items.
+	 * @return array<string, array<string, string>>
+	 */
+	public static function all_states( $items, $data ) {
+		$states = array();
+		foreach ( (array) $items as $key => $item ) {
+			if ( is_array( $item ) && isset( $item['id'] ) ) {
+				$states[ (string) $key ] = self::states( $item, $data );
+			}
+		}
+		return $states;
 	}
 }

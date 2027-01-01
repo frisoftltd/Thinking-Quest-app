@@ -165,11 +165,16 @@ final class WorkspaceHome {
 					<h3 class="tq-wh-h2 tq-wh-h2--gap"><?php esc_html_e( '03 · Examination', 'tangnest-thinking-quest' ); ?></h3>
 					<ul class="tq-wh-rows">
 						<li>
-							<span class="tq-wh-row tq-wh-row--off" aria-disabled="true" data-tq-row="exam">
+							<?php if ( empty( $h['exam']['open'] ) ) : ?><span class="tq-wh-row tq-wh-row--off" aria-disabled="true" data-tq-row="exam">
 								<span class="tq-wh-pic tq-wh-pic--red" aria-hidden="true"><?php echo LearnerMenu::icon( 'doc', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
 								<span class="tq-wh-label"><?php echo esc_html( $h['exam']['title'] ); ?><small><?php echo esc_html( $h['exam']['text'] ); ?></small></span>
 								<?php echo self::pill( HomeSummary::SOON ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in pill(). ?>
-							</span>
+							</span><?php else : ?><a class="tq-wh-row" href="#tq-exam" data-tq-row="exam">
+								<span class="tq-wh-pic tq-wh-pic--red" aria-hidden="true"><?php echo LearnerMenu::icon( 'doc', 18 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></span>
+								<span class="tq-wh-label"><?php echo esc_html( $h['exam']['title'] ); ?><small><?php esc_html_e( 'Level-Up Challenge', 'tangnest-thinking-quest' ); ?></small></span>
+								<?php echo LearnerMenu::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?>
+							</a><?php endif; // 0.13.0: a link while the examination is on; the 0.12.0 row (byte-identical) otherwise. ?>
+
 						</li>
 					</ul>
 				</section>
