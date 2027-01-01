@@ -216,6 +216,17 @@ final class ExamService {
 	}
 
 	/**
+	 * 0.14.1: eligible learners of the My learners roster (Class overview ring).
+	 *
+	 * @param array $chapter Chapter (access checked).
+	 * @return int
+	 */
+	public function eligible_count( $chapter ) {
+		$learners = $this->learners( $chapter );
+		return ProgressionRules::eligible_count( array_keys( $learners ), $this->chapter_states( $chapter, $learners ), $this->chapter_attempts( $chapter ) );
+	}
+
+	/**
 	 * Eligible for the next chapter (9 steps + 7 stages + a passed released attempt).
 	 *
 	 * @param array $chapter    Chapter.

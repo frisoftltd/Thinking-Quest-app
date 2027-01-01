@@ -309,4 +309,28 @@ final class BadgeRules {
 		$first = function_exists( 'mb_substr' ) ? mb_substr( $name, 0, 1, 'UTF-8' ) : substr( $name, 0, 1 );
 		return function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $first, 'UTF-8' ) : strtoupper( $first );
 	}
+
+	/**
+	 * 0.14.1: how many of the listed learners hold at least one active (not revoked) badge
+	 * (Class overview "Badges awarded").
+	 *
+	 * @param int[]   $learner_ids Learners (the My learners roster).
+	 * @param array[] $awards      Award rows of the chapter (any learner).
+	 * @return int
+	 */
+	public static function badged_count( $learner_ids, $awards ) {
+		$wanted = array_flip( array_map( 'intval', (array) $learner_ids ) );
+		$by     = array();
+		foreach ( (array) $awards as $a ) {
+			$id = isset( $a['learner_id'] ) ? (int) $a['learner_id'] : 0;
+			if ( isset( $wanted[ $id ] ) ) {
+				$by[ $id ][] = $a;
+			}
+		}
+		$n = 0;
+		foreach ( $by as $list ) {
+			$n += self::active_by_badge( $list ) ? 1 : 0;
+		}
+		return $n;
+	}
 }

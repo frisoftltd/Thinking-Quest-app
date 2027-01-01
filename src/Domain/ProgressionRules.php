@@ -65,4 +65,23 @@ final class ProgressionRules {
 	public static function eligible( $states, $attempts ) {
 		return self::practical_done( $states ) && ExamRules::any_passed( $attempts );
 	}
+
+	/**
+	 * 0.14.1: how many of the listed learners are eligible (Class overview ring).
+	 *
+	 * @param int[]                $learner_ids Learners (the My learners roster).
+	 * @param array<int, array>    $states      learner id => item key => step => state.
+	 * @param array<int, array[]>  $attempts    learner id => attempts.
+	 * @return int
+	 */
+	public static function eligible_count( $learner_ids, $states, $attempts ) {
+		$n = 0;
+		foreach ( (array) $learner_ids as $id ) {
+			$id = (int) $id;
+			if ( self::eligible( isset( $states[ $id ] ) ? (array) $states[ $id ] : array(), isset( $attempts[ $id ] ) ? (array) $attempts[ $id ] : array() ) ) {
+				++$n;
+			}
+		}
+		return $n;
+	}
 }

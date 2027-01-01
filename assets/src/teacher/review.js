@@ -1857,7 +1857,8 @@
 			if (o.has_project) {
 				bars.push([w.barProjects, o.projects_verified, false]);
 			}
-			bars.push([w.barExams, 0, true], [w.barBadges, 0, true]);
+			// 0.14.1: o.badges is sent only while badges are on; "Soon" otherwise.
+			bars.push([w.barExams, 0, true], typeof o.badges === 'number' ? [w.barBadges, o.badges, false] : [w.barBadges, 0, true]);
 			host.appendChild(el('section', { className: 'tq-ts-panel tq-ts-panel--progress', 'aria-labelledby': 'tq-ts-prog' }, [
 				el('h3', { id: 'tq-ts-prog', className: 'tq-ts-h3', text: w.progress }),
 				el('p', { className: 'tq-ts-meeting' }, w.meeting),

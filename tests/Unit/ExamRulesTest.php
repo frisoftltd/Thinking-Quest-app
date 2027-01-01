@@ -181,6 +181,15 @@ tq_check( 'locked when a stage waits', false, P::practical_done( $less ) );
 tq_check( 'eligible: 9 + 7 + a passed released attempt', true, P::eligible( $all, array( $a1, $a3 ) ) );
 tq_check( 'not eligible without a pass', false, P::eligible( $all, array( $a1 ) ) );
 tq_check( 'not eligible without the practical work', false, P::eligible( $less, array( $a3 ) ) );
+// 0.14.1: Class overview ring. 11 = all verified, no exam; 12 = waiting for marks; 13 = released below 70;
+// 14 = passed; 15 = passed but practical work open; 99 = passed but not in the roster.
+$sub    = array( 'id' => 9, 'number' => 1, 'status' => 'submitted', 'passed' => null, 'total' => null );
+$ring_s = array( 11 => $all, 12 => $all, 13 => $all, 14 => $all, 15 => $less, 99 => $all );
+$ring_a = array( 12 => array( $sub ), 13 => array( $a1 ), 14 => array( $a1, $a3 ), 15 => array( $a3 ), 99 => array( $a3 ) );
+tq_check( 'ring: only the passed learner with verified practical work counts', 1, P::eligible_count( array( 11, 12, 13, 14, 15 ), $ring_s, $ring_a ) );
+tq_check( 'ring: learners outside the roster are not counted', 1, P::eligible_count( array( 11, 14 ), $ring_s, $ring_a ) );
+tq_check( 'ring: retry draft after a pass keeps eligibility', 1, P::eligible_count( array( 14 ), $ring_s, array( 14 => array( $a3, $a2 ) ) ) );
+tq_check( 'ring: nobody listed = 0', 0, P::eligible_count( array(), $ring_s, $ring_a ) );
 
 echo '--- Menus and strings' . PHP_EOL;
 $menu = M::menu( array(), array( 'exam' => 'https://example.test/lesson/#tq-exam' ), array( 'exam' => 'Examination' ) );

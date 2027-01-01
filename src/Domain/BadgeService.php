@@ -428,6 +428,16 @@ final class BadgeService {
 	/* ---------------- Roster ---------------- */
 
 	/**
+	 * 0.14.1: learners of the My learners roster with at least one active badge in the chapter.
+	 *
+	 * @param array $chapter Chapter (access checked).
+	 * @return int
+	 */
+	public function badged_count( $chapter ) {
+		return BadgeRules::badged_count( array_keys( $this->learners( $chapter ) ), $this->awards->for_chapter( (int) $chapter['tutor_course_id'], (int) $chapter['id'] ) );
+	}
+
+	/**
 	 * My learners: one row per enrolled learner of the chapter's course. No marks, no e-mails.
 	 *
 	 * @param array $chapter Chapter (access checked).

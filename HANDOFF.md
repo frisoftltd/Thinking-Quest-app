@@ -2,10 +2,12 @@
 
 ## Version
 
-- Released: 0.14.0 (progress reports: a teacher list of every learner with verified steps, the
+- Released: 0.14.1 (Class overview fixes: "Badges awarded" counts learners with an active badge; the
+  "Eligible" ring counts learners ready for the next chapter when the chapter has an examination).
+- Previous: 0.14.0 (progress reports: a teacher list of every learner with verified steps, the
   Level-Up Challenge, badges and progression; one printable report per learner with a section table,
-  history, teacher notes and a saved report summary).
-- Previous: 0.13.0 (chapter examination, the "Level-Up Challenge": 10 questions from the checked private
+  history, teacher notes and a saved report summary),
+  0.13.0 (chapter examination, the "Level-Up Challenge": 10 questions from the checked private
   file, drafts, submit, automatic marking of 8 choice questions, teacher marking of 2 written answers with
   release, results with reviewed answers, retries after a result below 70, progress of 18 items and "Ready for
   Chapter 2"),
@@ -52,7 +54,7 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 19 with 0.14.0 (migration 19: table `tq_report_notes`, dbDelta only, no existing row
+- Database schema: 19 with 0.14.0 and 0.14.1 (0.14.1 has no migration) (migration 19: table `tq_report_notes`, dbDelta only, no existing row
   touched, no notification sent; runs on the first page load after Update Now; used only while "New Home
   dashboard" is on);
   18 with 0.13.0 (migration 18: tables `tq_exam_attempts` and `tq_exam_answers`, dbDelta only, no
@@ -1090,6 +1092,23 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Class overview fixes (0.14.1)
+
+Brief (pasted, not in the repo). No migration (schema 19). Only while "New Home dashboard" is on; setting off =
+exactly 0.14.0 (20 of 20 pages identical).
+
+- "Badges awarded" (Chapter progress): the overview response (`GET /chapters/{id}/teacher/overview`) gains
+  `badges` = learners of the My learners roster (enrolled, not staff, `BadgeService::learners()`) with at least
+  one active, not revoked, badge in the chapter (`BadgeRules::badged_count()`, via `BadgeService::badged_count()`).
+  It is sent only while badges are on (`BadgeState::active()`); `review.js` draws a normal bar when `badges` is a
+  number and keeps "Soon" otherwise. Denominator = the overview's learner count, as for the other bars.
+- Ring "Eligible": when the chapter has an examination (`ExamState::active()` and `ExamService::exists()`),
+  `meeting` = roster learners with `ProgressionRules::eligible()` (9 steps + 7 stages verified + a passed,
+  released attempt; `ProgressionRules::eligible_count()` via `ExamService::eligible_count()`), the same rule as
+  Progression in My learners and Progress reports. Without an examination (or below schema 18) `meeting` keeps
+  the 0.9.0 count (all activities verified). "Activities verified" keeps its own count.
+- Counting sends nothing and writes nothing. No new strings.
+
 ### Progress reports (0.14.0)
 
 Brief (local, not in the repo): `briefs/0.13.0-exam-0.14.0-reports.txt`. Built in one step; where a choice was
@@ -1387,6 +1406,17 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.14.1, outside the repo unless named: `php -l` on the touched PHP files, `node --check` on `review.js`; unit
+  tests 40 suites 2815 checks (PHP 28 suites 2226: `ExamRulesTest` +4 ring checks, `BadgeRulesTest` +3 badge
+  count checks; JS 12 suites 589). DB flow (`tests/Browser/t080/flow0141.php`) 1459 of 1459: all of 0.14.0 plus
+  phase OV (20 checks): a learner with everything verified and no examination, one waiting for marks, one
+  released below 70 and one passed: only the last is eligible in My learners, Progress reports and the ring;
+  "Badges awarded" = roster learners with an active badge; a revoked badge does not count, two badges count
+  once, a non-learner's badge is not counted; no notification; schema 17: ring = old count, badges counted;
+  schema 16: no badges value; setting off: 404. Headless Edge: 12 Class overview jobs 117 of 117 (ring and
+  badge bar, badges off = "Soon", examination card and chip, Progress reports list; 1440/1024/390). Setting off
+  compared with 0.14.0: 20 of 20 pages identical. Leak check: 0 new overlaps (chapter JSON 20 accepted, pilot 7
+  accepted); the zip has no HTML, JSON or tests.
 - 0.14.0, outside the repo unless named: `php -l` on all 143 plugin PHP files, `node --check` on all 17 asset JS
   files; unit tests 40 suites 2808 checks (PHP 28 suites 2219, new `ReportRulesTest` 50; JS 12 suites 589, new
   `reports.test.js` 29). DB flow (`tests/Browser/t080/flow0140.php`, throwaway MariaDB) 1439 of 1439 incl. all
@@ -1845,6 +1875,16 @@ Who gets what (only while "New Home dashboard" is on):
   U+00A0 after the tag printed the shortcode as text before the fix and rendered after it.
 
 ## Tests NOT RUN (need a WordPress staging site)
+
+Class overview fixes (0.14.1) — NOT RUN (owner, after the release; backup first; made-up accounts only):
+1. Update Now; plugin 0.14.1; `tq_db_version` stays 19.
+2. As the instructor, Class overview > Chapter progress: "Badges awarded" shows a number and a bar (no "Soon");
+   it equals the learners in My learners with at least one badge. Revoke a test learner's only badge: the
+   number drops by one.
+3. With test learners in four states (everything verified and no challenge; waiting for marks; released below
+   70; passed): the ring counts only the passed one, the same learners as "Eligible" in My learners and
+   Progress reports.
+4. Setting "New Home dashboard" OFF: pages as 0.14.0.
 
 Progress reports (0.14.0) — NOT RUN (owner, after the release; backup first; Tutor 4.2.5 + Pro 4.2.5;
 made-up accounts only; report PASSED / FAILED per line, with the 0.13.0 list if still open):

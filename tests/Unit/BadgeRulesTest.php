@@ -113,6 +113,20 @@ tq_check( 'badge order, revoked and unknown left out', array( 'planner', 'solver
 tq_check( 'two active rows: the first counts', 4, $active['planner']['id'] );
 tq_check( 'a revoked badge can be awarded again (only active rows count)', array(), B::active_by_badge( array( array( 'id' => 1, 'badge' => 'planner', 'revoked_at' => '2027-01-02 10:00:00' ) ) ) );
 
+echo '--- Class overview: learners with an active badge (0.14.1)' . PHP_EOL;
+$aw = array(
+	array( 'id' => 1, 'learner_id' => 11, 'badge' => 'planner', 'revoked_at' => null ),
+	array( 'id' => 2, 'learner_id' => 11, 'badge' => 'solver', 'revoked_at' => null ),
+	array( 'id' => 3, 'learner_id' => 12, 'badge' => 'planner', 'revoked_at' => '2027-01-02 10:00:00' ),
+	array( 'id' => 4, 'learner_id' => 13, 'badge' => 'planner', 'revoked_at' => '2027-01-02 10:00:00' ),
+	array( 'id' => 5, 'learner_id' => 13, 'badge' => 'solver', 'revoked_at' => null ),
+	array( 'id' => 6, 'learner_id' => 99, 'badge' => 'planner', 'revoked_at' => null ),
+	array( 'id' => 7, 'learner_id' => 14, 'badge' => 'unknown', 'revoked_at' => null ),
+);
+tq_check( 'two badges count once; a revoked-only learner does not count; a revoke plus an active badge counts', 2, B::badged_count( array( 11, 12, 13, 14 ), $aw ) );
+tq_check( 'learners outside the roster are not counted', 1, B::badged_count( array( 11 ), $aw ) );
+tq_check( 'no awards = 0', 0, B::badged_count( array( 11, 12 ), array() ) );
+
 echo '--- My history' . PHP_EOL;
 $hist = B::history( array( 1 => 3, 2 => 9 ), array( 1, 3 ) );
 tq_check( 'six chapters', array( 1, 2, 3, 4, 5, 6 ), array_column( $hist, 'position' ) );

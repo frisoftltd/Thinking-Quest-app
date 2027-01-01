@@ -26,6 +26,8 @@ use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
+use Tangnest\ThinkingQuest\Domain\BadgeState;
+use Tangnest\ThinkingQuest\Domain\ExamState;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\ReviewRules;
@@ -503,6 +505,15 @@ final class ReviewController {
 		$acts = array_values( array_filter( $all['keys'], array( ItemRules::class, 'is_activity_key' ) ) );
 		$stgs = array_values( array_filter( $all['keys'], array( ItemRules::class, 'is_stage_key' ) ) );
 		$out  = TeacherQueue::overview( $all['learners'], $all['items'], $acts, $stgs );
+		// 0.14.1: with an examination the ring counts eligible learners (as My learners and Progress
+		// reports); "Badges awarded" counts learners with an active badge (only while badges are on).
+		$exam = ExamState::active() ? ExamState::service() : null;
+		if ( $exam && $exam->exists( $chapter ) ) {
+			$out['meeting'] = $exam->eligible_count( $chapter );
+		}
+		if ( BadgeState::active() && BadgeState::service() ) {
+			$out['badges'] = BadgeState::service()->badged_count( $chapter );
+		}
 		$q    = TeacherQueue::queue( $all['items'] );
 		$out['chapter_id'] = (int) $chapter['id'];
 		$out['keys']       = $all['keys'];

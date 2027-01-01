@@ -1,0 +1,12 @@
+e141-ov-on-1440|l141-teacher.html?s=ov-on#tq-teacher|1440|900
+e141-ov-on-1024|l141-teacher.html?s=ov-on#tq-teacher|1024|768
+e141-ov-on-390|l141-teacher.html?s=ov-on#tq-teacher|390|844
+e141-ov-off-1440|l141-teacher.html?s=ov-off&ov=off#tq-teacher|1440|900
+e141-ov-off-1024|l141-teacher.html?s=ov-off&ov=off#tq-teacher|1024|768
+e141-ov-off-390|l141-teacher.html?s=ov-off&ov=off#tq-teacher|390|844
+e141-ex-over-1440|l141-teacher.html?s=ex-over#tq-teacher|1440|900
+e141-ex-over-1024|l141-teacher.html?s=ex-over#tq-teacher|1024|768
+e141-ex-over-390|l141-teacher.html?s=ex-over#tq-teacher|390|844
+e141-rp-list-1440|l141-teacher.html?s=rp-list|1440|900
+e141-rp-list-1024|l141-teacher.html?s=rp-list|1024|768
+e141-rp-list-390|l141-teacher.html?s=rp-list|390|844
