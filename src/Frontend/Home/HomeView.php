@@ -75,7 +75,19 @@ final class HomeView {
 			'i18n'    => array(
 				'loading' => __( 'Loading…', 'tangnest-thinking-quest' ),
 				'failed'  => __( 'This course could not be loaded. Please try again.', 'tangnest-thinking-quest' ),
+				// 0.15.0: the one-time message after a submit.
+				/* translators: %s: activity title. */
+				'sentOne'     => __( '%s submitted!', 'tangnest-thinking-quest' ),
+				'sentOneText' => __( 'Waiting for teacher feedback.', 'tangnest-thinking-quest' ),
+				'sentNext'    => __( 'You can continue with the next activity while you wait.', 'tangnest-thinking-quest' ),
+				/* translators: %s: number of activities. */
+				'sentAll'     => __( 'You\'ve submitted all %s activities!', 'tangnest-thinking-quest' ),
+				'sentAllSub'  => __( 'Waiting for teacher feedback', 'tangnest-thinking-quest' ),
+				/* translators: %s: number of activities. */
+				'sentAllText' => __( 'My Project will unlock when your teacher verifies all %s activities.', 'tangnest-thinking-quest' ),
+				'close'       => __( 'Close', 'tangnest-thinking-quest' ),
 			),
+			'refresh' => true, // 0.15.0: statuses refresh when the tab gets focus again.
 		);
 		ob_start();
 		?>
@@ -509,7 +521,7 @@ final class HomeView {
 		$labels = array(
 			HomeSummary::START     => array( 'play', __( 'Ready', 'tangnest-thinking-quest' ) ),
 			HomeSummary::CONTINUE  => array( 'edit', __( 'In progress', 'tangnest-thinking-quest' ) ),
-			HomeSummary::SUBMITTED => array( 'clock', __( 'Submitted', 'tangnest-thinking-quest' ) ),
+			HomeSummary::SUBMITTED => array( 'clock', __( 'Awaiting teacher', 'tangnest-thinking-quest' ) ), // 0.15.0
 			HomeSummary::REVISE    => array( 'edit', __( 'Needs changes', 'tangnest-thinking-quest' ) ),
 			HomeSummary::VERIFIED  => array( 'check', __( 'Verified', 'tangnest-thinking-quest' ) ),
 			HomeSummary::LOCKED    => array( 'lock', __( 'Locked', 'tangnest-thinking-quest' ) ),
@@ -531,10 +543,15 @@ final class HomeView {
 		<section class="tq-dash-card tq-dash-card--acts" aria-labelledby="tq-dash-acts-title">
 			<header class="tq-dash-card__head">
 				<h3 class="tq-dash-card__title" id="tq-dash-acts-title"><?php echo self::icon( 'compass', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'My activities', 'tangnest-thinking-quest' ); ?></span></h3>
-				<span class="tq-dash-card__badge">
+				<span class="tq-dash-card__badge" data-tq-dash-counts>
 					<?php
-					/* translators: 1: verified activities, 2: activities. */
-					printf( esc_html__( '%1$d of %2$d verified', 'tangnest-thinking-quest' ), (int) $c['verified'], (int) $c['total'] );
+					if ( isset( $c['submitted'] ) ) {
+						/* translators: 1: submitted activities, 2: verified activities, 3: activities. */
+						printf( esc_html__( '%1$d of %3$d submitted · %2$d of %3$d verified', 'tangnest-thinking-quest' ), (int) $c['submitted'], (int) $c['verified'], (int) $c['total'] );
+					} else {
+						/* translators: 1: verified activities, 2: activities. */
+						printf( esc_html__( '%1$d of %2$d verified', 'tangnest-thinking-quest' ), (int) $c['verified'], (int) $c['total'] );
+					}
 					?>
 				</span>
 			</header>
@@ -584,8 +601,41 @@ final class HomeView {
 			<?php if ( '' !== $sub ) : ?>
 				<p class="tq-dash-card__sub"><?php echo esc_html( $sub ); ?></p>
 			<?php endif; ?>
+			<?php
+			$state = isset( $c['state'] ) ? (string) $c['state'] : '';
+			$link  = isset( $c['link'] ) && is_array( $c['link'] ) ? $c['link'] : null;
+			?>
+			<?php if ( ! $c['unlocked'] && 'revise' === $state ) : ?>
+				<p class="tq-dash-card__state tq-dash-card__state--revise" data-tq-project-state="revise"><b><?php esc_html_e( 'Your teacher asked for changes', 'tangnest-thinking-quest' ); ?></b></p>
+				<?php if ( $link && '' !== (string) $link['url'] ) : ?>
+					<a class="tq-dash-btn" href="<?php echo esc_url( $link['url'] ); ?>" data-tq-project-link>
+						<?php
+						/* translators: 1: activity number, 2: activity title. */
+						$go = sprintf( __( 'Activity %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $link['n'], (string) $link['title'] );
+						echo esc_html( '' !== (string) $link['step'] ? $go . ' · ' . $link['step'] : $go );
+						?>
+						<?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+				<?php endif; ?>
+			<?php elseif ( ! $c['unlocked'] && 'waiting' === $state ) : ?>
+				<p class="tq-dash-card__state" data-tq-project-state="waiting"><b><?php esc_html_e( 'Waiting for teacher feedback', 'tangnest-thinking-quest' ); ?></b></p>
+				<p class="tq-dash-card__text">
+					<?php
+					/* translators: %d: number of activities. */
+					printf( esc_html__( 'My Project will unlock when your teacher verifies all %d activities.', 'tangnest-thinking-quest' ), isset( $c['acts'] ) ? (int) $c['acts'] : 3 );
+					?>
+				</p>
+			<?php elseif ( ! $c['unlocked'] ) : ?>
+				<p class="tq-dash-card__text"<?php echo 'todo' === $state ? ' data-tq-project-state="todo"' : ''; ?>><?php esc_html_e( 'Your teacher needs to verify all your activities to unlock your project.', 'tangnest-thinking-quest' ); ?></p>
+				<?php if ( 'todo' === $state && $link && '' !== (string) $link['url'] ) : ?>
+					<a class="tq-dash-btn tq-dash-btn--line" href="<?php echo esc_url( $link['url'] ); ?>" data-tq-project-link>
+						<?php
+						/* translators: 1: activity number, 2: activity title. */
+						echo esc_html( sprintf( __( 'Continue Activity %1$d · %2$s', 'tangnest-thinking-quest' ), (int) $link['n'], (string) $link['title'] ) );
+						?>
+						<?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+				<?php endif; ?>
+			<?php endif; ?>
 			<?php if ( ! $c['unlocked'] ) : ?>
-				<p class="tq-dash-card__text"><?php esc_html_e( 'Your teacher needs to verify all your activities to unlock your project.', 'tangnest-thinking-quest' ); ?></p>
 				<details class="tq-dash-unlock">
 					<summary class="tq-dash-btn tq-dash-btn--line"><?php esc_html_e( 'How to unlock', 'tangnest-thinking-quest' ); ?></summary>
 					<p><?php esc_html_e( 'Still to be verified:', 'tangnest-thinking-quest' ); ?></p>
@@ -620,8 +670,11 @@ final class HomeView {
 						?>
 					</span>
 				</p>
+				<?php if ( 'ready' === $state ) : ?>
+					<p class="tq-dash-card__state tq-dash-card__state--ready" data-tq-project-state="ready"><b><?php esc_html_e( 'Your project is ready!', 'tangnest-thinking-quest' ); ?></b></p>
+				<?php endif; ?>
 				<?php if ( '' !== (string) $c['url'] ) : ?>
-					<a class="tq-dash-btn tq-dash-btn--line" href="<?php echo esc_url( $c['url'] ); ?>"><?php esc_html_e( 'Open my project', 'tangnest-thinking-quest' ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
+					<a class="tq-dash-btn<?php echo 'ready' === $state ? '' : ' tq-dash-btn--line'; ?>" href="<?php echo esc_url( $c['url'] ); ?>"><?php echo 'ready' === $state ? esc_html__( 'Open My Project', 'tangnest-thinking-quest' ) : esc_html__( 'Open my project', 'tangnest-thinking-quest' ); ?><?php echo self::icon( 'chevron', 16 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?></a>
 				<?php endif; ?>
 			<?php endif; ?>
 		</section>

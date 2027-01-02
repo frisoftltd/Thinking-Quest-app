@@ -349,4 +349,48 @@ final class DashboardRules {
 	public static function lesson_redirect( $hash, $home ) {
 		return (bool) $home && in_array( (string) $hash, array( '', '#', '#tq-home' ), true );
 	}
+
+	/**
+	 * 0.15.0: activities submitted (submitted or verified; each counted once).
+	 *
+	 * @param array<string, string> $status Item status by key.
+	 * @param string[]              $keys   Activity keys.
+	 * @return int
+	 */
+	public static function submitted_count( $status, $keys ) {
+		$n = 0;
+		foreach ( $keys as $key ) {
+			$s  = isset( $status[ $key ] ) ? (string) $status[ $key ] : 'draft';
+			$n += in_array( $s, array( 'submitted', 'verified' ), true ) ? 1 : 0;
+		}
+		return $n;
+	}
+
+	/**
+	 * 0.15.0: what the My project card says. ready (unlocked: all activities verified, checked by
+	 * the server), revise (the teacher asked for changes: that activity comes first), waiting (all
+	 * submitted or verified, at least one not verified yet) or todo (the next unfinished activity).
+	 *
+	 * @param array<string, string> $status   Item status by key.
+	 * @param string[]              $keys     Activity keys, in order.
+	 * @param bool                  $unlocked Project unlocked.
+	 * @return array{state: string, key: string}
+	 */
+	public static function project_state( $status, $keys, $unlocked ) {
+		if ( $unlocked ) {
+			return array( 'state' => 'ready', 'key' => '' );
+		}
+		foreach ( $keys as $key ) {
+			if ( isset( $status[ $key ] ) && 'revision' === $status[ $key ] ) {
+				return array( 'state' => 'revise', 'key' => $key );
+			}
+		}
+		foreach ( $keys as $key ) {
+			$s = isset( $status[ $key ] ) ? (string) $status[ $key ] : 'draft';
+			if ( ! in_array( $s, array( 'submitted', 'verified' ), true ) ) {
+				return array( 'state' => 'todo', 'key' => $key );
+			}
+		}
+		return array( 'state' => 'waiting', 'key' => '' );
+	}
 }

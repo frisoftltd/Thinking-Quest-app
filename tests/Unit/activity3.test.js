@@ -86,7 +86,7 @@ check('grid: prediction is a direction', 'e', P.normalize('grid', { format: 3, p
 console.log('--- missing (same order as the server)');
 check('drive: nothing', ['pred', 'reason', 'ran', 'where', 'face', 'match', 'explain', 'blocks'], P.missing('drive', P.emptyResponse('drive'), a1));
 check('grid: nothing', ['point', 'pred', 'reason', 'ran', 'where', 'face', 'match', 'explain', 'blocks'], P.missing('grid', P.emptyResponse('grid'), a3));
-check('turns: nothing', ['p.0', 'why.0', 'p.1', 'why.1', 'p.2', 'why.2', 't.0', 't.1', 't.2', 'match', 'explain', 'pick'], P.missing('turns', P.emptyResponse('turns'), a2));
+check('turns: nothing (0.15.0: no match)', ['p.0', 'why.0', 'p.1', 'why.1', 'p.2', 'why.2', 't.0', 't.1', 't.2', 'explain', 'pick'], P.missing('turns', P.emptyResponse('turns'), a2));
 var full = { format: 3, point: '0,1', pred: 'n', reason: 'r', ran: true, where: 'start', face: 'n', match: 'yes', explain: 'e', blocks: [{ op: 'turn_left', v: 90 }, { op: '', v: 200 }, { op: 'drive_forward', v: null }] };
 check('grid: incomplete rows', ['blocks.1.op', 'blocks.2.v'], P.missing('grid', full, a3));
 full.blocks = [];
@@ -172,6 +172,115 @@ tr.why = ['a', 'b', ''];
 check('turns: not all predicted', false, P.allPredicted(tr));
 tr.why[2] = 'c';
 check('turns: all predicted', true, P.allPredicted(tr));
+
+// ---------------- 0.15.0 ----------------
+var cases = JSON.parse(require('fs').readFileSync(path.join(__dirname, 'turn-cases.json'), 'utf8'));
+console.log('--- Automatic matching (same cases as ActivityV3RulesTest.php)');
+cases.match.forEach(function (c) {
+	var r = P.turnResults(c.p, c.t);
+	check(c.name + ' (status)', c.status, r.status);
+	check(c.name + ' (counts)', [c.recorded, c.matched, 3], [r.recorded, r.matched, r.total]);
+});
+[['n', 'n'], ['N', 'n'], ['North', 'n'], ['↑ North', 'n'], ['→ East', 'e'], ['e', 'e'], ['S', 's'], ['← West', 'w'], ['west', 'w'], ['NE', ''], ['x', ''], ['', ''], ['constructor', '']].forEach(function (d) {
+	check('direction "' + d[0] + '"', d[1], P.direction(d[0]));
+});
+console.log('--- Kept values (old match, prediction lock)');
+cases.keep.forEach(function (c) {
+	var v = P.keepTurns(c.value, c.stored, c.open);
+	check(c.name + ' (p)', c.p, v.p);
+	check(c.name + ' (why)', c.why, v.why);
+	check(c.name + ' (match)', c.match, v.match);
+	check(c.name + ' (t unchanged)', c.value.t, v.t);
+});
+check('locks shown: observation saved', { p: [true, false, true], why: [true, false, false] }, P.turnLocks(cases.keep[1].stored, false));
+check('locks shown: teacher asked for changes', { p: [false, false, false], why: [false, false, false] }, P.turnLocks(cases.keep[1].stored, true));
+check('locks shown: nothing observed', { p: [false, false, false], why: [false, false, false] }, P.turnLocks(cases.keep[0].stored, false));
+var full2 = { format: 3, p: ['e', 's', 'w'], why: ['a', 'b', 'c'], t: ['e', 'w', 's'], match: '', explain: 'x', pick: 'left90' };
+check('turns: complete without match', [], P.missing('turns', full2, a2));
+check('turns: step 2 done without match', [true, true, false], P.stepsDone('turns', full2, 'draft'));
+var full1 = P.emptyResponse('drive');
+full1.pred = 'start'; full1.reason = 'r'; full1.ran = true; full1.where = 'start'; full1.face = 'n'; full1.explain = 'x'; full1.blocks = [{ op: 'drive_reverse', v: 750 }];
+check('drive: match still required', ['match'], P.missing('drive', full1, a1));
+var full3 = JSON.parse(JSON.stringify(full1));
+full3.point = '1,2'; full3.pred = 'e'; full3.where = 'start'; full3.blocks = [{ op: 'turn_left', v: 90 }];
+check('grid: match still required', ['match'], P.missing('grid', full3, a3));
+console.log('--- Next (Activity 2) and missing work');
+var nv = { p: ['e', '', ''], why: ['', '', ''] };
+check('next on prediction 1: its reason', ['why.0'], P.nextMissing(nv, 0, false));
+check('next on prediction 2: both', ['p.1', 'why.1'], P.nextMissing(nv, 1, false));
+check('test my prediction: all missing predictions', ['why.0', 'p.1', 'why.1', 'p.2', 'why.2'], P.nextMissing(nv, 2, true));
+check('whitespace-only reason is missing', ['why.0'], P.nextMissing({ p: ['e', 's', 'w'], why: [' \u00a0', 'b', 'c'] }, 0, true));
+console.log('--- Position and quadrant text');
+check('At START', 'At START', P.positionText(0, 0));
+check('north only', '400 mm north', P.positionText(0, 400));
+check('north first, then east, with area', '800 mm north and 200 mm east, in the northeast part of the map', P.positionText(200, 800));
+check('south-west', '200 mm south and 100 mm west, in the southwest part of the map', P.positionText(-100, -200));
+check('west only', '300 mm west', P.positionText(-300, 0));
+check('quadrant on an axis', '', P.quadrant(0, 200));
+check('quadrant south-east', 'southeast', P.quadrant(100, -100));
+check('facing of -90', 'w', P.facingId(-90));
+check('facing of 450', 'e', P.facingId(450));
+console.log('--- Activity 1 practice (100 to 600 mm)');
+check('forward 100', { x: 0, y: 100, a: 0, mm: 100, dir: 'forward' }, P.practiceDrive('forward', 100));
+check('reverse 600: backs up, still facing north', { x: 0, y: -600, a: 0, mm: 600, dir: 'reverse' }, P.practiceDrive('reverse', 600));
+check('not offered (750): default 200', 200, P.practiceDrive('forward', 750).mm);
+console.log('--- Activity 3 practice walkthroughs');
+function walk(list) {
+	var st = { x: 0, y: 0, a: 0, moves: [] };
+	var out = [];
+	list.forEach(function (m) {
+		st = P.practiceMove(st, m[0], m[1]);
+		out.push([P.positionText(st.x, st.y), P.facingId(st.a)]);
+	});
+	return out;
+}
+check('800 mm walkthrough', [['400 mm north', 'n'], ['800 mm north', 'n'], ['800 mm north', 'e'], ['800 mm north and 200 mm east, in the northeast part of the map', 'e']], walk([['drive', 400], ['drive', 400], ['right'], ['drive', 200]]));
+check('south-west example', ['200 mm south and 100 mm west, in the southwest part of the map', 's'], walk([['left'], ['drive', 100], ['left'], ['drive', 200]])[3]);
+check('back to START facing south', ['At START', 's'], walk([['drive', 200], ['right'], ['right'], ['drive', 200]])[3]);
+check('turning leaves the position', walk([['drive', 300]])[0][0], walk([['drive', 300], ['left']])[1][0]);
+check('drive over 400 mm is not offered: 100', '100 mm north', walk([['drive', 500]])[0][0]);
+check('left turn keeps a signed heading (north to west via -90)', -90, P.practiceMove({ x: 0, y: 0, a: 0, moves: [] }, 'left').a);
+console.log('--- Home challenge (from the end of block 3, facing east)');
+var start = a3.apply.start;
+var hp = P.poses(start, [{ op: 'drive_reverse', v: 200 }, { op: 'turn_left', v: 90 }, { op: 'drive_reverse', v: 400 }]);
+check('block 3: 200 east, 400 north, facing east', [200, 400, 'e'], [hp[0].x, hp[0].y, P.facingId(hp[0].a)]);
+check('reverse 200: 0, 400, facing east', [0, 400, 'e'], [hp[1].x, hp[1].y, P.facingId(hp[1].a)]);
+check('turn left 90: 0, 400, facing north', [0, 400, 'n'], [hp[2].x, hp[2].y, P.facingId(hp[2].a)]);
+check('reverse 400: 0, 0, facing north', [0, 0, 'n'], [hp[3].x, hp[3].y, P.facingId(hp[3].a)]);
+var south = P.poses(start, [{ op: 'drive_reverse', v: 200 }, { op: 'turn_right', v: 90 }, { op: 'drive_forward', v: 400 }]);
+var endS = south[south.length - 1];
+check('at START facing south: position check only', [true, false], [endS.x === 0 && endS.y === 0, P.facingId(endS.a) === 'n']);
+check('replay stops at the first incomplete block', 2, P.poses(start, [{ op: 'drive_reverse', v: 200 }, { op: '', v: null }, { op: 'turn_left', v: 90 }]).length);
+var p750 = P.poses(a1.apply.start, [{ op: 'drive_reverse', v: 750 }]);
+check('750 mm challenge still solvable', [0, 0, 'n'], [p750[1].x, p750[1].y, P.facingId(p750[1].a)]);
+check('one-turn question angles', [90, 0], [P.dirAngle('e'), P.dirAngle('n')]);
+
+// 0.15.0: an item or a submission started on version 3 keeps its own questions after version 4.
+(function () {
+	var saved = global.window;
+	global.window = {};
+	delete require.cache[require.resolve(path.join(__dirname, '..', '..', 'assets', 'src', 'learner', 'activity3.js'))];
+	require(path.join(__dirname, '..', '..', 'assets', 'src', 'learner', 'activity3.js'));
+	var install = window.TQActivity3.install;
+	global.window = saved;
+	function App() {}
+	install(App, new Proxy({}, { get: function () { return function () {}; } }));
+	var a = new App();
+	a.activityContent = { activities: [{ key: 'activity-2', test: { face: 'Synthetic new' } }] };
+	a.activityVersions = { 11: { activities: [{ key: 'activity-2', test: { face: 'Synthetic old' } }] } };
+	a.items = { 'activity-2': { content_version: 3, content_version_id: 11 } };
+	check('item pinned to the older version: its own question', 'Synthetic old', a.act3Def('activity-2').test.face);
+	a.items = { 'activity-2': { content_version: 3, content_version_id: 12 } };
+	check('item on the current version: current question', 'Synthetic new', a.act3Def('activity-2').test.face);
+	a.items = {};
+	check('demo (no item): current question', 'Synthetic new', a.act3Def('activity-2').test.face);
+	a.a3ver = 11;
+	check('teacher review of an older submission: its own question', 'Synthetic old', a.act3Def('activity-2').test.face);
+	a.a3ver = 0;
+	a.activityVersions = {};
+	a.items = { 'activity-2': { content_version: 3, content_version_id: 11 } };
+	check('older version not sent (0.14.2 server): current question', 'Synthetic new', a.act3Def('activity-2').test.face);
+})();
 
 console.log('');
 console.log((checks - failures) + ' of ' + checks + ' checks passed.');

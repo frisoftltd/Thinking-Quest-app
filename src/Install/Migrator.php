@@ -30,6 +30,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration016Messages;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration017Awards;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration018Exam;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration019ReportNotes;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration020ActivitiesV4;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -80,6 +81,9 @@ final class Migrator {
 	/** Schema with progress report summaries (0.14.0). */
 	const REPORTS_SCHEMA = 19;
 
+	/** Schema with content version 4 (0.15.0: new wording of some activity questions). */
+	const ACTIVITIES_V4_SCHEMA = 20;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -106,6 +110,7 @@ final class Migrator {
 			17 => Migration017Awards::class,
 			18 => Migration018Exam::class,
 			19 => Migration019ReportNotes::class,
+			20 => Migration020ActivitiesV4::class,
 		);
 	}
 

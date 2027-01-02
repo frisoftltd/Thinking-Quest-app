@@ -127,4 +127,58 @@ final class Settings {
 		$all['home_courses'] = $ids;
 		update_option( self::OPTION, $all, false );
 	}
+
+	/**
+	 * 0.15.0: the Robot picture chosen in the settings (an attachment id, 0 = none).
+	 *
+	 * @return int
+	 */
+	public static function robot_picture() {
+		$all = self::all();
+		return isset( $all['robot_picture'] ) ? max( 0, (int) $all['robot_picture'] ) : 0;
+	}
+
+	/**
+	 * @param int $id Attachment id, 0 = remove.
+	 */
+	public static function set_robot_picture( $id ) {
+		$all                  = self::all();
+		$all['robot_picture'] = max( 0, (int) $id );
+		update_option( self::OPTION, $all, false );
+	}
+
+	/** Image types a Robot picture may have. */
+	const ROBOT_TYPES = array( 'image/png', 'image/webp' );
+
+	/**
+	 * Is this attachment a usable Robot picture (PNG or WebP, file present)?
+	 *
+	 * @param int $id Attachment id.
+	 * @return bool
+	 */
+	public static function robot_picture_ok( $id ) {
+		$id = (int) $id;
+		if ( $id <= 0 || ! function_exists( 'get_post_mime_type' ) || ! in_array( (string) get_post_mime_type( $id ), self::ROBOT_TYPES, true ) ) {
+			return false;
+		}
+		$file = get_attached_file( $id );
+		return is_string( $file ) && '' !== $file && file_exists( $file );
+	}
+
+	/**
+	 * The robot marker picture: the Robot picture when set and its file exists, otherwise the
+	 * plugin's own drawing (front facing up).
+	 *
+	 * @return string URL.
+	 */
+	public static function robot_picture_url() {
+		$id = self::robot_picture();
+		if ( $id > 0 && self::robot_picture_ok( $id ) ) {
+			$url = wp_get_attachment_url( $id );
+			if ( is_string( $url ) && '' !== $url ) {
+				return $url;
+			}
+		}
+		return TQ_PLUGIN_URL . 'assets/img/robot-marker.svg';
+	}
 }

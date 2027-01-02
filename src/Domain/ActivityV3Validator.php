@@ -187,7 +187,7 @@ final class ActivityV3Validator {
 			for ( $i = 0; $i < self::TRIALS; $i++ ) {
 				$need( 't.' . $i, '' === $value['t'][ $i ] );
 			}
-			$need( 'match', '' === $value['match'] );
+			// 0.15.0: the match is worked out from p[] and t[] (ActivityV3Rules); never asked.
 			$need( 'explain', ResponseValidator::is_blank( $value['explain'] ) );
 			$need( 'pick', '' === $value['pick'] );
 			return $out;

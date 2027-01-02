@@ -23,6 +23,7 @@ use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Domain\ResumeRules;
+use Tangnest\ThinkingQuest\Domain\StepRules;
 use Tangnest\ThinkingQuest\Domain\StepService;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -208,9 +209,10 @@ final class QuestHomeProvider implements HomeProvider {
 		$panel['cards'][] = array(
 			'type'     => 'activities',
 			'lesson'   => '' !== $lesson ? $this->adapter->lesson_title( (int) $chapter['tutor_lesson_id'] ) : '',
-			'rows'     => $act_rows,
-			'verified' => $verified_acts,
-			'total'    => count( $activity_keys ),
+			'rows'      => $act_rows,
+			'verified'  => $verified_acts,
+			'submitted' => DashboardRules::submitted_count( $status, $activity_keys ), // 0.15.0
+			'total'     => count( $activity_keys ),
 		);
 
 		// Project card.
@@ -232,8 +234,8 @@ final class QuestHomeProvider implements HomeProvider {
 				'waits'    => $waits,
 				'counts'   => DashboardRules::project_counts( $status, $stage_keys ),
 				'status'   => HomeSummary::project_status( $items, true, false ),
-				'url'      => ( $unlocked && '' !== $lesson ) ? $lesson . '#tq-project' : '',
-			);
+				'url'      => ( $unlocked && '' !== $lesson ) ? $lesson . ( $this->project_entered( $items, $stage_keys ) ? '#tq-project' : '#tq-stage-1' ) : '', // 0.15.0: My Goal on first entry.
+			) + $this->project_state( $status, $activity_keys, $unlocked, $titles, $items, (string) $lesson );
 		}
 
 		// Examination card: not published in 0.8.0.
@@ -331,6 +333,68 @@ final class QuestHomeProvider implements HomeProvider {
 			$panel['hero']['eligible'] = true; // 0.13.0: "Ready for Chapter 2".
 		}
 		return $panel;
+	}
+
+	/**
+	 * 0.15.0: has the learner opened the project yet (any stage saved or past draft)?
+	 *
+	 * @param array    $items      Items by key.
+	 * @param string[] $stage_keys Stage keys.
+	 * @return bool
+	 */
+	private function project_entered( $items, $stage_keys ) {
+		foreach ( $stage_keys as $key ) {
+			$item = isset( $items[ $key ] ) ? $items[ $key ] : null;
+			if ( HomeSummary::has_saved( $item ) || ( $item && isset( $item['status'] ) && 'draft' !== $item['status'] ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * 0.15.0: the My project card's state and its link: the exact activity and step the teacher
+	 * sent back, or the next unfinished activity.
+	 *
+	 * @return array{state: string, link: array|null, acts: int}
+	 */
+	private function project_state( $status, $activity_keys, $unlocked, $titles, $items, $lesson ) {
+		$ps   = DashboardRules::project_state( $status, $activity_keys, $unlocked );
+		$link = null;
+		if ( '' !== $ps['key'] && '' !== $lesson ) {
+			$n    = array_search( $ps['key'], $activity_keys, true );
+			$url  = $lesson;
+			$step = '';
+			if ( 'revise' === $ps['state'] && StepService::active() && isset( $items[ $ps['key'] ] ) ) {
+				$item   = $items[ $ps['key'] ];
+				$states = StepService::states( $item, StepService::load( array( (int) $item['id'] ) ) );
+				foreach ( array( StepRules::PREDICT, StepRules::TEST, StepRules::CHECK ) as $one ) {
+					if ( isset( $states[ $one ] ) && StepRules::S_REVISE === $states[ $one ] ) {
+						$step = $one;
+						break;
+					}
+				}
+				if ( '' !== $step ) {
+					$url = add_query_arg( 'tq_step', $step, $lesson );
+				}
+			}
+			$names = array(
+				StepRules::PREDICT => __( 'Predict', 'tangnest-thinking-quest' ),
+				StepRules::TEST    => __( 'Test my prediction', 'tangnest-thinking-quest' ),
+				StepRules::CHECK   => __( 'Check my understanding', 'tangnest-thinking-quest' ),
+			);
+			$link = array(
+				'n'     => false === $n ? 0 : $n + 1,
+				'title' => isset( $titles[ $ps['key'] ] ) ? $titles[ $ps['key'] ] : '',
+				'step'  => '' !== $step ? $names[ $step ] : '',
+				'url'   => $url . '#tq-' . $ps['key'],
+			);
+		}
+		return array(
+			'state' => $ps['state'],
+			'link'  => $link,
+			'acts'  => count( $activity_keys ),
+		);
 	}
 
 	/**

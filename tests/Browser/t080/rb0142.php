@@ -1,0 +1,312 @@
+<?php
+// 0.15.0 (phase V4: migration 20, content version 4, Activity 2 matching and prediction lock; W2 expects the 0.14.2 font stylesheet) 0.14.1 (phase OV: Class overview ring and Badges awarded; phase RP: migration 19 and progress reports; phase EX: migration 18 and the examination; built on the 0.12.0 / 0.11.0 / 0.6.0) scratch REST flow test (activities version 3, migration 11, locks, version pins, delete tool). Built on the 0.5.0 one: real ReviewController, WorkController, FileController permission,
+// ReviewRepository, ItemRepository, ChapterRepository, ContentRepository, FileRepository,
+// AuditLog, AccessService, AccessPolicy, TutorAdapter and migrations 1-10, against a throwaway
+// MariaDB (127.0.0.1:33950, database tq050). WordPress and Tutor are small stand-ins.
+// Synthetic learners and text only. Not part of the repository.
+// Usage: php review_flow_test.php <plugin dir>
+namespace Tangnest\ThinkingQuest\Rest { function is_uploaded_file( $f ) { return is_file( $f ); } }
+namespace Tangnest\ThinkingQuest\Admin { function is_uploaded_file( $f ) { return is_file( $f ); } }
+namespace Tangnest\ThinkingQuest\Data { function is_uploaded_file( $f ) { return is_file( $f ); } function move_uploaded_file( $a, $b ) { return rename( $a, $b ); } }
+namespace TUTOR {
+	class User {
+		public static function is_student_view() { return $GLOBALS['student_view'] ?? true; }
+		public static function is_admin( $u = 0 ) { return in_array( (int) $u, array( 40, 41 ), true ); }
+		public static function is_instructor( $u = 0, $approved = true ) { if ( 32 === (int) $u ) { return ! $approved; } return in_array( (int) $u, array( 30, 31, 33 ), true ); }
+		public static function has_pending_instructor_application( $u = 0 ) { return false; }
+	}
+}
+namespace Tutor\Models {
+	class EnrollmentModel {
+		public static function is_enrolled( $course_id = 0, $user_id = 0 ) {
+			global $wpdb;
+			return $wpdb->get_row( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_author > 0 AND post_parent > 0 AND post_type = %s AND post_parent = %d AND post_author = %d AND post_status = %s", 'tutor_enrolled', (int) $course_id, (int) $user_id, 'completed' ) );
+		}
+	}
+}
+namespace {
+error_reporting( E_ALL );
+define( 'ABSPATH', __DIR__ . '/fakewp/' );
+define( 'TQ_PLUGIN_DIR', rtrim( $argv[1], '/\\' ) . '/' );
+define( 'ARRAY_A', 'ARRAY_A' );
+define( 'OBJECT', 'OBJECT' );
+define( 'TUTOR_VERSION', '4.2.5' );
+
+$GLOBALS['uid'] = 0; $GLOBALS['schema'] = 10; $GLOBALS['clock'] = strtotime( '2026-12-01 08:00:00' );
+$GLOBALS['instructors'] = array( 30 => array( 5 ), 31 => array( 6 ) );
+
+function __( $s ) { return $s; } function _n( $a, $b, $n ) { return 1 === (int) $n ? $a : $b; }
+function add_action( $h = '', $c = null, $p = 10, $n = 1 ) { $GLOBALS['actions'][] = array( $h, $p, $n ); } function add_filter() {} function register_rest_route() {} function do_action() {}
+function is_user_logged_in() { return $GLOBALS['uid'] > 0; } function get_current_user_id() { return $GLOBALS['uid']; }
+$GLOBALS['opts'] = array(); function get_option( $n, $d = false ) { if ( 'tq_db_version' === $n ) { return $GLOBALS['schema']; } return array_key_exists( $n, $GLOBALS['opts'] ) ? $GLOBALS['opts'][ $n ] : $d; }
+function update_option( $n = '', $v = null ) { if ( 'tq_db_version' !== $n ) { $GLOBALS['opts'][ $n ] = $v; } return true; }
+function current_time( $type, $gmt = false ) { return gmdate( 'Y-m-d H:i:s', $GLOBALS['clock'] ); }
+function tick( $seconds = 60 ) { $GLOBALS['clock'] += $seconds; }
+function wp_json_encode( $v ) { return json_encode( $v ); }
+function absint( $v ) { return abs( (int) $v ); }
+function user_can( $u, $cap ) { $id = is_object( $u ) ? (int) $u->ID : (int) $u; return in_array( $id, array( 40, 41 ), true ); }
+class WP_User { public $caps = array(); public $ID = 0; public $display_name = ''; public $roles = array(); public $user_email = ''; }
+function get_userdata( $u ) { global $wpdb; if ( ! $wpdb->get_var( 'SELECT ID FROM wp_users WHERE ID = ' . (int) $u ) ) { return false; } $x = new WP_User(); $x->ID = (int) $u; $x->user_email = 'synthetic-' . (int) $u . '@example.test'; $x->display_name = (string) $wpdb->get_var( 'SELECT display_name FROM wp_users WHERE ID = ' . (int) $u ); if ( 41 === (int) $u ) { $x->caps = array( 'tq_view_private_records' => true ); } if ( 33 === (int) $u ) { $x->roles = array( 'tutor_instructor' ); } return $x; }
+define( 'TQ_PRIVATE_DIR', __DIR__ . '/private-files' ); define( 'MINUTE_IN_SECONDS', 60 );
+function untrailingslashit( $s ) { return rtrim( $s, '/\\' ); } function wp_normalize_path( $p ) { return str_replace( '\\', '/', $p ); }
+function wp_mkdir_p( $d ) { return is_dir( $d ) || mkdir( $d, 0777, true ); } function wp_delete_file( $p ) { @unlink( $p ); }
+function current_user_can( $cap ) { return in_array( $GLOBALS['uid'], array( 40, 41 ), true ); } function check_admin_referer( $a ) { if ( ! empty( $GLOBALS['badnonce'] ) ) { throw new TQ_Exit( 'die: link expired' ); } return true; } function wp_verify_nonce( $n, $a ) { return empty( $GLOBALS['badnonce'] ) ? 1 : false; }
+class TQ_Exit extends \Exception {} function wp_die( $m = '', $c = 0 ) { throw new TQ_Exit( 'die: ' . $m ); }
+function set_transient( $k, $v, $t = 0 ) { $GLOBALS['transient'] = $v; return true; } function get_transient( $k ) { return $GLOBALS['transient'] ?? false; } function delete_transient( $k ) { $GLOBALS['transient_deleted'][] = $k; $GLOBALS['transient'] = false; return true; }
+$GLOBALS['cron'] = array(); function wp_next_scheduled( $h ) { return $GLOBALS['cron'][ $h ] ?? false; } function wp_schedule_single_event( $t, $h ) { $GLOBALS['cron'][ $h ] = $t; return true; } function add_query_arg( $a, $u = '', $x = null ) { /* aqa84 */ if ( is_array( $a ) ) { return $u; } $p = explode( '#', (string) $x, 2 ); return $p[0] . ( false === strpos( $p[0], '?' ) ? '?' : '&' ) . $a . '=' . $u . ( isset( $p[1] ) ? '#' . $p[1] : '' ); } function admin_url( $p = '' ) { return 'admin/' . $p; }
+function wp_safe_redirect( $u ) { throw new TQ_Exit( 'redirect' ); } function wp_unslash( $v ) { return $v; } function sanitize_text_field( $v ) { return trim( (string) $v ); } function sanitize_key( $v ) { return strtolower( preg_replace( '/[^a-z0-9_\-]/i', '', (string) $v ) ); }
+function wp_get_environment_type() { return $GLOBALS['env']; } $GLOBALS['env'] = 'staging';
+function esc_html__( $s ) { return $s; } function esc_html_e( $s ) { echo $s; } function esc_html( $s ) { return htmlspecialchars( (string) $s ); } function esc_attr( $s ) { return htmlspecialchars( (string) $s ); } function esc_attr_e( $s ) { echo htmlspecialchars( $s ); } function esc_url( $s ) { return $s; } function wp_nonce_field( $a ) { echo '<input type="hidden" name="_wpnonce" value="n">'; } function selected( $a, $b = true ) { if ( (string) $a === (string) $b ) { echo ' selected'; } } function disabled( $d, $c = true ) { if ( (string) $d === (string) $c ) { echo ' disabled'; } } function submit_button( $t = '', $c = '', $n = '', $w = true, $o = array() ) { echo '<button>' . $t . '</button>'; } function size_format( $b ) { return $b . ' B'; } function esc_textarea( $s ) { return htmlspecialchars( $s ); } function admin_url_x() {} function number_format_i18n( $n ) { return (string) $n; } function get_admin_page_title() { return 'Private content'; } function mysql2date( $f, $d ) { return $d; } function get_option_x() {} $GLOBALS['umeta'] = array(); $GLOBALS['meta_reads'] = 0; function get_user_meta( $u, $k = '', $s = false ) { $GLOBALS['meta_reads']++; return $GLOBALS['umeta'][ (int) $u ][ $k ] ?? ''; } function update_user_meta( $u, $k, $v ) { $GLOBALS['umeta'][ (int) $u ][ $k ] = $v; $GLOBALS['meta_writes'][] = array( (int) $u, $k ); return true; } function delete_user_meta( $u, $k ) { unset( $GLOBALS['umeta'][ (int) $u ][ $k ] ); return true; } function wp_generate_uuid4() { return sprintf( '%08x-0000-4000-8000-%012x', mt_rand(), mt_rand() ); } function wp_convert_hr_to_bytes( $v ) { return 0; }
+function get_users( $args ) {
+	global $wpdb;
+	$ids = array_map( 'intval', (array) $args['include'] );
+	if ( ! $ids ) { return array(); }
+	$rows = $wpdb->get_results( 'SELECT ID, display_name FROM wp_users WHERE ID IN (' . implode( ',', $ids ) . ') ORDER BY ID' );
+	return $rows;
+}
+function tutor() { return (object) array( 'enrollment_post_type' => 'tutor_enrolled', 'course_post_type' => 'courses', 'lesson_post_type' => 'lesson', 'quiz_post_type' => 'tutor_quiz', 'assignment_post_type' => 'tutor_assignments', 'topics_post_type' => 'topics', 'nonce' => '_tutor_nonce', 'nonce_action' => 'tutor_nonce' ); }
+class TQ_Tutor_Utils {
+	function get_next_course_content_order_id( $p, $c = null ) { global $wpdb; return 1 + (int) $wpdb->get_var( 'SELECT MAX(menu_order) FROM wp_posts WHERE post_parent = ' . (int) $p ); }
+	function get_enrolled_courses_ids_by_user( $u ) { global $wpdb; return $wpdb->get_col( $wpdb->prepare( "SELECT post_parent FROM wp_posts WHERE post_type = 'tutor_enrolled' AND post_status = 'completed' AND post_author = %d ORDER BY ID DESC", $u ) ); }
+	function tutor_dashboard_url( $sub = '' ) { return 'https://example.test/dashboard/' . ( '' !== $sub ? $sub . '/' : '' ); }
+	function course_archive_page_url() { return 'https://example.test/courses/'; }
+	function is_dashboard_page() { return $GLOBALS['is_dash'] ?? true; }
+	function get_option( $k, $d = null ) { return $GLOBALS['tutor_opts'][ $k ] ?? $d; }
+	function get_course_completed_percent( $c, $u ) { return $GLOBALS['course_pct'][ (int) $c ][ (int) $u ] ?? 0; }
+	function is_completed_course( $c, $u ) { return ! empty( $GLOBALS['course_done'][ (int) $c ][ (int) $u ] ); }
+	function get_course_id_by( $what, $id ) { global $wpdb; return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT t.post_parent FROM wp_posts l JOIN wp_posts t ON t.ID = l.post_parent WHERE l.ID = %d', $id ) ); }
+	function is_kids_mode() { return 'kids' === tq_tutor_prefs( get_current_user_id() )['learning_mood']; }
+	function tutor_dashboard_nav_ui_items() { return $GLOBALS['nav_ui'] ?? array(); }
+	function default_menus() { return $GLOBALS['tutor_menu'] ?? array(); }
+	function instructor_menus() { return $GLOBALS['tutor_imenu'] ?? array(); }
+	function get_course_first_lesson( $c = 0, $t = null ) { return $GLOBALS['first_lesson'][ (int) $c ] ?? ''; }
+	function get_tutor_dashboard_page_permalink( $k = '' ) { return 'https://example.test/dashboard/' . ( 'index' === $k || '' === $k ? '' : $k . '/' ); }
+ function is_instructor_of_this_course( $u, $c ) { return isset( $GLOBALS['instructors'][ (int) $u ] ) && in_array( (int) $c, $GLOBALS['instructors'][ (int) $u ], true ); } }
+function tutor_utils() { return new TQ_Tutor_Utils(); }
+function get_role() { return new class { function add_cap() {} function has_cap() { return true; } }; }
+class WP_Error { public $code; public $message; public $data; function __construct( $c, $m, $d ) { $this->code = $c; $this->message = $m; $this->data = $d; } }
+class WP_HTTP_Response { public $data; public $status; public $headers = array(); function __construct( $d = null, $s = 200 ) { $this->data = $d; $this->status = $s; } function header( $k, $v ) { $this->headers[ $k ] = $v; } }
+class WP_REST_Response extends WP_HTTP_Response {}
+class WP_REST_Request implements ArrayAccess {
+	public $p; public $b; public $q;
+	function __construct( $p, $b = null, $q = array() ) { $this->p = $p; $this->b = $b; $this->q = $q; }
+	function get_param( $k ) { return $this->q[ $k ] ?? ( $this->p[ $k ] ?? null ); }
+	public $files = array();
+	function get_json_params() { return $this->b; } public $raw = null; function get_body() { return null !== $this->raw ? $this->raw : ( null === $this->b ? '' : json_encode( $this->b ) ); } function get_route() { return ''; } public $method = 'GET'; function get_method() { return $this->method; } function get_file_params() { return $this->files; }
+	function offsetExists( $o ): bool { return isset( $this->p[ $o ] ); }
+	#[\ReturnTypeWillChange] function offsetGet( $o ) { return $this->p[ $o ]; }
+	function offsetSet( $o, $v ): void {} function offsetUnset( $o ): void {}
+}
+
+/** wpdb over mysqli, with the WordPress semantics the plugin uses. */
+class TQ_Wpdb {
+	public $prefix = 'wp_'; public $options = 'wp_options'; public $posts = 'wp_posts'; public $users = 'wp_users'; public $comments = 'wp_comments'; public $usermeta = 'wp_usermeta';
+	public $insert_id = 0; public $rows_affected = 0; public $last_error = ''; public $log = array(); public $errors = array();
+	private $suppress = false; private $db; private $last = array();
+	function __construct() { mysqli_report( MYSQLI_REPORT_OFF ); $this->db = new mysqli( '127.0.0.1', 'root', '', '', 33950 ); $this->db->set_charset( 'utf8mb4' ); }
+	function prepare( $q, ...$args ) {
+		if ( 1 === count( $args ) && is_array( $args[0] ) ) { $args = $args[0]; }
+		$i = 0; $db = $this->db;
+		return preg_replace_callback( '/%(%|d|s|f)/', function ( $m ) use ( &$i, $args, $db ) {
+			if ( '%' === $m[1] ) { return '%'; }
+			$v = $args[ $i++ ];
+			if ( 'd' === $m[1] ) { return (string) (int) $v; }
+			if ( 'f' === $m[1] ) { return (string) (float) $v; }
+			return "'" . $db->real_escape_string( (string) $v ) . "'";
+		}, $q );
+	}
+	function query( $q ) {
+		$this->log[] = $q;
+		$r = $this->db->query( $q );
+		if ( false === $r ) {
+			$this->last_error = $this->db->error;
+			$this->errors[] = $this->db->error;
+			if ( ! $this->suppress ) { fwrite( STDERR, 'SQL ERROR: ' . $this->db->error . ' IN ' . substr( $q, 0, 300 ) . "\n" ); }
+			return false;
+		}
+		if ( $r instanceof mysqli_result ) { $this->last = $r->fetch_all( MYSQLI_ASSOC ); return count( $this->last ); }
+		$this->rows_affected = $this->db->affected_rows; $this->insert_id = $this->db->insert_id; $this->last = array();
+		return $this->rows_affected;
+	}
+	function get_results( $q, $out = OBJECT ) { if ( false === $this->query( $q ) ) { return null; } return ARRAY_A === $out ? $this->last : array_map( function ( $r ) { return (object) $r; }, $this->last ); }
+	function get_row( $q, $out = OBJECT ) { $rows = $this->get_results( $q, $out ); return $rows ? $rows[0] : null; }
+	function get_var( $q ) { $rows = $this->get_results( $q, ARRAY_A ); return $rows ? reset( $rows[0] ) : null; }
+	function get_col( $q ) { $rows = $this->get_results( $q, ARRAY_A ); return array_map( function ( $r ) { return reset( $r ); }, (array) $rows ); }
+	function insert( $table, $data, $formats = array() ) {
+		$cols = array(); $vals = array();
+		foreach ( $data as $k => $v ) { $cols[] = $k; $vals[] = null === $v ? 'NULL' : "'" . $this->db->real_escape_string( (string) $v ) . "'"; }
+		return $this->query( "INSERT INTO {$table} (" . implode( ',', $cols ) . ') VALUES (' . implode( ',', $vals ) . ')' );
+	}
+	function update( $table, $data, $where, $f = null, $wf = null ) {
+		$set = array(); foreach ( $data as $k => $v ) { $set[] = $k . ' = ' . ( null === $v ? 'NULL' : "'" . $this->db->real_escape_string( (string) $v ) . "'" ); }
+		$w = array(); foreach ( $where as $k => $v ) { $w[] = $k . " = '" . $this->db->real_escape_string( (string) $v ) . "'"; }
+		return $this->query( "UPDATE {$table} SET " . implode( ', ', $set ) . ' WHERE ' . implode( ' AND ', $w ) );
+	}
+	function delete( $table, $where, $wf = null ) {
+		$w = array(); foreach ( $where as $k => $v ) { $w[] = $k . " = '" . $this->db->real_escape_string( (string) $v ) . "'"; }
+		return $this->query( "DELETE FROM {$table} WHERE " . implode( ' AND ', $w ) );
+	}
+	function suppress_errors( $b = true ) { $old = $this->suppress; $this->suppress = (bool) $b; return $old; }
+	function esc_like( $t ) { return addcslashes( $t, '_%\\' ); }
+	function get_charset_collate() { return 'DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci'; }
+	function raw( $q ) { return $this->db->query( $q ); }
+}
+$wpdb = new TQ_Wpdb();
+
+spl_autoload_register( function ( $c ) { $p = 'Tangnest\\ThinkingQuest\\'; if ( 0 === strpos( $c, $p ) ) { require TQ_PLUGIN_DIR . 'src/' . str_replace( '\\', '/', substr( $c, strlen( $p ) ) ) . '.php'; } } );
+use Tangnest\ThinkingQuest\Install\Migrator;
+use Tangnest\ThinkingQuest\Rest\ReviewController;
+use Tangnest\ThinkingQuest\Rest\WorkController;
+use Tangnest\ThinkingQuest\Rest\FileController;
+use Tangnest\ThinkingQuest\Access\AccessService;
+use Tangnest\ThinkingQuest\Access\AccessPolicy;
+use Tangnest\ThinkingQuest\Data\AuditLog;
+use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ContentRepository;
+use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Data\ReviewRepository;
+use Tangnest\ThinkingQuest\Data\FileRepository;
+use Tangnest\ThinkingQuest\Data\FileStore;
+use Tangnest\ThinkingQuest\Data\Tables;
+use Tangnest\ThinkingQuest\Domain\WorkService;
+use Tangnest\ThinkingQuest\Integration\TutorAdapter;
+
+$wpdb->raw( 'USE tq070' );
+$GLOBALS['schema'] = 20; $GLOBALS['clock'] = strtotime( '2027-06-20 08:00:00' );
+define( 'TQ_VERSION_UNDER_TEST', ( function () { preg_match( "/define\\( 'TQ_VERSION', '([^']+)'/", file_get_contents( TQ_PLUGIN_DIR . 'tangnest-thinking-quest.php' ), $m ); return $m[1]; } )() );
+$adapter  = new TutorAdapter();
+$audit    = new AuditLog();
+$access   = new AccessService( $adapter, new AccessPolicy(), $audit );
+$chapters = new ChapterRepository();
+$content  = new ContentRepository();
+$items    = new ItemRepository();
+$reviews  = new ReviewRepository();
+$work     = new WorkService( $content, $items, $access );
+$chapter  = $chapters->find( 1 );
+
+$pass = 0; $fail = 0;
+function check( $name, $exp, $got ) { global $pass, $fail; if ( $exp === $got ) { $pass++; echo "PASS  $name\n"; } else { $fail++; echo "FAIL  $name expected " . json_encode( $exp ) . ' got ' . json_encode( $got ) . "\n"; } }
+function out( $res ) { return $res instanceof WP_Error ? array( $res->data['status'], $res->code ) : array( $res->status, 'ok' ); }
+function as_user( $uid ) { $GLOBALS['uid'] = $uid; }
+function rc() { global $adapter, $chapters, $content, $items, $reviews, $access, $audit; return new ReviewController( $adapter, $chapters, $content, $items, $reviews, $access, $audit ); }
+function wc() { global $chapters, $content, $items, $access, $work; return new WorkController( $chapters, $content, $items, $access, $work ); }
+function call( $c, $perm, $cb, $params, $body = null, $query = array() ) { $req = new WP_REST_Request( $params, $body, $query ); $p = $c->$perm( $req ); return true === $p ? $c->$cb( $req ) : $p; }
+function overview() { return call( rc(), 'chapter_permission', 'get_overview', array( 'id' => 1 ) ); }
+function cards( $key, $q = array() ) { return call( rc(), 'chapter_permission', 'get_item_cards', array( 'id' => 1, 'key' => $key ), null, $q ); }
+function learner_view( $uid ) { return call( rc(), 'chapter_permission', 'get_learner', array( 'id' => 1, 'user_id' => $uid ) ); }
+function review( $item_id, $body ) { return call( rc(), 'item_permission', 'post_review', array( 'id' => $item_id ), $body ); }
+function get_work() { return call( wc(), 'chapter_permission', 'get_work', array( 'id' => 1 ) ); }
+function item_of( $uid, $key ) { global $items; $all = $items->for_learner( 5, $uid, 1 ); return $all[ $key ] ?? null; }
+function learner_open( $uid ) { as_user( $uid ); return get_work(); }
+function valid_answer( $tag ) { return array( 'answers' => array( "Answer one $tag", "Answer two $tag" ), 'evidence' => "Evidence $tag", 'route' => array( array( 'type' => 'drive', 'dir' => 'forward', 'value' => 200 ) ) ); }
+function submit_item( $uid, $key, $resp ) { as_user( $uid ); $i = item_of( $uid, $key ); tick( 60 ); return call( wc(), 'item_permission', 'post_submit', array( 'id' => $i['id'] ), array( 'response' => $resp, 'lock_version' => $i['lock_version'], 'request_id' => 'req-' . $uid . '-' . $key . '-' . $GLOBALS['clock'] ) ); }
+function card_for( $list, $uid ) { foreach ( $list->data['cards'] as $c ) { if ( $c['user_id'] === $uid ) { return $c; } } return null; }
+function audit_rows() { global $wpdb; return $wpdb->get_results( 'SELECT * FROM wp_tq_audit ORDER BY id', ARRAY_A ); }
+$review_count = function () { global $wpdb; return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_tq_reviews' ); };
+
+/* ======================= 0.6.0 ======================= */
+use Tangnest\ThinkingQuest\Install\Migrations\Migration011ActivitiesV3;
+use Tangnest\ThinkingQuest\Admin\SettingsPage;
+use Tangnest\ThinkingQuest\Domain\MappingService;
+use Tangnest\ThinkingQuest\Domain\ActivityV3Validator;
+
+$v2id = (int) $chapter['published_version_id'];
+function row( $uid, $key ) { global $wpdb; return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM wp_tq_items WHERE user_id = %d AND item_key = %s', $uid, $key ), ARRAY_A ); }
+function pin_of( $uid, $key ) { $r = row( $uid, $key ); return $r ? (int) $r['content_version_id'] : -1; }
+function put( $uid, $key, $resp ) { as_user( $uid ); $i = item_of( $uid, $key ); tick( 5 ); return call( wc(), 'item_permission', 'put_draft', array( 'id' => $i['id'] ), array( 'response' => $resp, 'lock_version' => $i['lock_version'] ) ); }
+function withdraw( $uid, $key ) { as_user( $uid ); $i = item_of( $uid, $key ); return call( wc(), 'item_permission', 'post_withdraw', array( 'id' => $i['id'] ), array( 'submission_id' => $i['current_submission_id'], 'lock_version' => $i['lock_version'] ) ); }
+function witem( $uid, $key ) { as_user( $uid ); foreach ( get_work()->data['items'] as $it ) { if ( $key === $it['key'] ) { return $it; } } return null; }
+function tcard( $uid, $key ) { as_user( 30 ); return card_for( cards( $key, array( 'learner' => $uid ) ), $uid ); }
+function teacher( $decision, $uid, $key, $comment = '' ) { $c = tcard( $uid, $key ); return review( $c['item_id'], array( 'decision' => $decision, 'comment' => $comment, 'lock_version' => $c['lock_version'], 'submission_id' => $c['submission_id'] ) ); }
+function sub_version( $uid, $key ) { global $wpdb; $r = row( $uid, $key ); return (int) $wpdb->get_var( 'SELECT content_version_id FROM wp_tq_submissions WHERE id = ' . (int) $r['current_submission_id'] ); }
+function fields( $res ) { return $res instanceof WP_Error && isset( $res->data['fields'] ) ? $res->data['fields'] : array(); }
+function fc6() { global $chapters, $items, $access, $audit, $work; return new FileController( $chapters, $items, $access, new FileRepository(), new FileStore(), $audit, $work ); }
+function upload( $uid, $key, $name, $bytes ) {
+	as_user( $uid ); $i = item_of( $uid, $key );
+	$tmp = __DIR__ . '/tmp-' . mt_rand() . '.bin'; file_put_contents( $tmp, $bytes );
+	$req = new WP_REST_Request( array( 'id' => $i['id'] ), null, array( 'lock_version' => $i['lock_version'] ) );
+	$req->files = array( 'file' => array( 'name' => $name, 'tmp_name' => $tmp, 'size' => strlen( $bytes ), 'error' => 0 ) );
+	$c = fc6(); $p = $c->item_permission( $req ); $r = true === $p ? $c->upload( $req ) : $p;
+	if ( is_file( $tmp ) ) { unlink( $tmp ); }
+	return $r;
+}
+function total( $sql ) { global $wpdb; return (int) $wpdb->get_var( $sql ); }
+$png  = "\x89PNG\r\n\x1A\n" . str_repeat( "\0", 40 );
+$webp = 'RIFF' . pack( 'V', 40 ) . 'WEBPVP8 ' . str_repeat( "\0", 32 );
+
+$full1 = array( 'format' => 3, 'pred' => 'ahead200', 'reason' => 'Synthetic reason one.', 'ran' => true, 'where' => 'start', 'face' => 'n', 'match' => 'yes', 'explain' => 'Synthetic explanation one.', 'blocks' => array( array( 'op' => 'drive_reverse', 'v' => 750 ) ) );
+$full2 = array( 'format' => 3, 'p' => array( 'e', 's', 'w' ), 'why' => array( 'Synthetic why 1.', 'Synthetic why 2.', 'Synthetic why 3.' ), 't' => array( 'e', 's', 'w' ), 'match' => 'all', 'explain' => 'Synthetic explanation two.', 'pick' => 'left90' );
+$full3 = array( 'format' => 3, 'point' => '1,2', 'pred' => 'e', 'reason' => 'Synthetic reason three.', 'ran' => true, 'where' => 'e200n400', 'face' => 'e', 'match' => 'partly', 'explain' => 'Synthetic explanation three.', 'blocks' => array( array( 'op' => 'turn_right', 'v' => 90 ), array( 'op' => 'drive_forward', 'v' => 400 ) ) );
+$v2empty = array( 'answers' => array( '', '' ), 'evidence' => '', 'route' => array() );
+
+
+if ( ! function_exists( 'wp_doing_ajax' ) ) { function wp_doing_ajax() { return ! empty( $GLOBALS['ajax'] ); } }
+if ( ! function_exists( 'is_admin' ) ) { function is_admin() { return false; } }
+if ( ! function_exists( 'rest_url' ) ) { function rest_url( $p = '' ) { return 'https://example.test/wp-json/' . $p; } }
+if ( ! function_exists( 'esc_url_raw' ) ) { function esc_url_raw( $u ) { return $u; } }
+if ( ! function_exists( 'wp_create_nonce' ) ) { function wp_create_nonce( $a ) { return 'nonce'; } }
+if ( ! function_exists( 'nocache_headers' ) ) { function nocache_headers() { $GLOBALS['nocache'] = true; } }
+if ( ! function_exists( 'wp_style_is' ) ) { function wp_style_is( $h, $l ) { return false; } }
+if ( ! function_exists( 'wp_enqueue_style' ) ) { function wp_enqueue_style( $h = '', $src = '' ) { $GLOBALS['enq'][] = 'css:' . $h; } }
+if ( ! function_exists( 'wp_enqueue_script' ) ) { function wp_enqueue_script( $h = '', $src = '' ) { $GLOBALS['enq'][] = 'js:' . $h; } }
+if ( ! function_exists( 'wp_strip_all_tags' ) ) { function wp_strip_all_tags( $t ) { return trim( strip_tags( (string) $t ) ); } }
+if ( ! function_exists( 'get_tutor_option' ) ) { function get_tutor_option( $k, $d = null ) { return $GLOBALS['tutor_opts'][ $k ] ?? $d; } }
+if ( ! function_exists( 'wp_attachment_is_image' ) ) { function wp_attachment_is_image( $id ) { return in_array( (int) $id, array( 900 ), true ); } }
+if ( ! function_exists( 'tutor_load_template' ) ) { function tutor_load_template( $n, $v = array() ) { echo '<!--tutor:' . $n . '-->'; } }
+if ( ! defined( 'TQ_PLUGIN_URL' ) ) { define( 'TQ_PLUGIN_URL', 'https://example.test/wp-content/plugins/tq/' ); }
+if ( ! defined( 'TQ_VERSION' ) ) { define( 'TQ_VERSION', '0.8.0-test' ); }
+$GLOBALS['ptype_cache'] = array();
+function get_post_type( $id ) { global $wpdb; $id = is_object( $id ) ? (int) $id->ID : (int) $id; if ( ! array_key_exists( $id, $GLOBALS['ptype_cache'] ) ) { $GLOBALS['ptype_cache'][ $id ] = $wpdb->get_var( 'SELECT post_type FROM wp_posts WHERE ID = ' . $id ); } return $GLOBALS['ptype_cache'][ $id ] ?: false; }
+function get_permalink( $p ) { $id = is_object( $p ) ? (int) $p->ID : (int) $p; return 'https://example.test/p/' . $id . '/'; }
+function get_the_title( $p ) { global $wpdb; return is_object( $p ) ? $p->post_title : (string) $wpdb->get_var( 'SELECT post_title FROM wp_posts WHERE ID = ' . (int) $p ); }
+function get_posts( $a ) {
+	global $wpdb;
+	$w = array( "post_type = '" . $a['post_type'] . "'" );
+	if ( ! empty( $a['post_status'] ) ) { $w[] = "post_status = '" . $a['post_status'] . "'"; }
+	$order = 'ID';
+	if ( isset( $a['post__in'] ) ) { $ids = implode( ',', array_map( 'intval', $a['post__in'] ) ) ?: '0'; $w[] = "ID IN ($ids)"; if ( 'post__in' === ( $a['orderby'] ?? '' ) ) { $order = "FIELD(ID, $ids)"; } }
+	if ( 'title' === ( $a['orderby'] ?? '' ) ) { $order = 'post_title'; }
+	$rows = $wpdb->get_results( 'SELECT ID, post_title, post_type FROM wp_posts WHERE ' . implode( ' AND ', $w ) . " ORDER BY $order LIMIT " . (int) ( $a['numberposts'] ?? 5 ) );
+	foreach ( $rows as $r ) { $r->ID = (int) $r->ID; $GLOBALS['ptype_cache'][ $r->ID ] = $r->post_type; }
+	return $rows;
+}
+
+use Tangnest\ThinkingQuest\Settings;
+$GLOBALS['opts']['tq_home_dashboard'] = null;
+if ( ! function_exists( 'wp_kses' ) ) { function wp_kses( $s, $allowed ) { return strip_tags( (string) $s ); } }
+if ( ! function_exists( 'get_post_field' ) ) { function get_post_field( $f, $id ) { global $wpdb; return (string) $wpdb->get_var( 'SELECT ' . preg_replace( '/[^a-z_]/', '', $f ) . ' FROM wp_posts WHERE ID = ' . (int) $id ); } }
+$GLOBALS['ptype_cache'] = array();
+if ( ! function_exists( 'person' ) ) { function person( $id, $name ) { global $wpdb; $wpdb->query( $wpdb->prepare( 'INSERT INTO wp_users (ID, display_name) VALUES (%d, %s)', $id, $name ) ); } }
+if ( ! function_exists( 'enrol' ) ) { function enrol( $uid, $course, $status = 'completed' ) { global $wpdb; $wpdb->query( $wpdb->prepare( 'INSERT INTO wp_posts (post_author, post_type, post_parent, post_status) VALUES (%d, %s, %d, %s)', $uid, 'tutor_enrolled', $course, $status ) ); } }
+echo "--- Rollback RB (0.14.2 code on the schema-20 database left by the 0.15.0 flow)\n";
+Settings::set_home_dashboard( true );
+$v3 = total( 'SELECT id FROM wp_tq_content_versions WHERE chapter_id = 1 AND version_no = 3' );
+$v4 = total( 'SELECT id FROM wp_tq_content_versions WHERE chapter_id = 1 AND version_no = 4' );
+$snap = function () { global $wpdb; return md5( json_encode( array( $wpdb->get_results( 'SELECT s.* FROM wp_tq_submissions s JOIN wp_tq_items i ON i.id = s.item_id WHERE i.user_id <> 170 ORDER BY s.id', ARRAY_A ), $wpdb->get_results( 'SELECT id, content_version_id, draft, status FROM wp_tq_items WHERE user_id <> 170 ORDER BY id', ARRAY_A ), $wpdb->get_results( 'SELECT * FROM wp_tq_content_versions ORDER BY id', ARRAY_A ) ) ) ); };
+$n0 = total( 'SELECT COUNT(*) FROM wp_tq_notifications' ); $s0 = $snap();
+check( 'RB: running code is 0.14.2 (target schema 19)', array( '0.14.2', 19 ), array( TQ_VERSION_UNDER_TEST, Migrator::target_version() ) );
+check( 'RB: stored schema 20 >= 19: maybe_migrate does nothing', true, ( new Migrator() )->maybe_migrate() );
+check( 'RB: 0.14.2 has no migration 20 class loaded', false, class_exists( '\Tangnest\ThinkingQuest\Install\Migrations\Migration020ActivitiesV4', false ) );
+check( 'RB: chapter on version 4 (version 3 kept)', array( $v4, true ), array( total( 'SELECT activity_version_id FROM wp_tq_chapters WHERE id = 1' ), $v3 > 0 ) );
+$w = function ( $uid ) { as_user( $uid ); return get_work(); };
+$g150 = $w( 150 );
+$it = null; foreach ( $g150->data['items'] as $x ) { if ( 'activity-2' === $x['key'] ) { $it = $x; } }
+check( 'RB: learner with v3 work: work 200, item still v3 (pin kept)', array( 200, 3, $v3 ), array( out( $g150 )[0], $it['content_version'], $it['content_version_id'] ) );
+check( 'RB: 0.14.2 sends version 4 as the activity content (same shape)', array( $v4, 3 ), array( $g150->data['activity_version_id'], count( $g150->data['activity_content']['activities'] ) ) );
+$g153 = $w( 153 );
+$it3 = null; foreach ( $g153->data['items'] as $x ) { if ( 'activity-3' === $x['key'] ) { $it3 = $x; } }
+check( 'RB: learner with v4 work: work 200, v4 items drawn as version 3 shape', array( 200, 3, $v4 ), array( out( $g153 )[0], $it3['content_version'], $it3['content_version_id'] ) );
+person( 170, 'Synthetic Rollback Learner 170' ); enrol( 170, 5 ); learner_open( 170 );
+check( 'RB: a new learner on 0.14.2 starts on version 4', $v4, witem( 170, 'activity-1' )['content_version_id'] );
+check( 'RB: 0.14.2 saves and submits on version 4', array( array( 200, 'ok' ), array( 200, 'ok' ), $v4 ), array( out( put( 170, 'activity-1', array( 'format' => 3, 'pred' => 'ahead200' ) ) ), out( submit_item( 170, 'activity-1', $full1 ) ), sub_version( 170, 'activity-1' ) ) );
+check( 'RB: 0.14.2 Activity 2 on version 4 (needs the manual match again)', array( array( 'response.match' ), array( 200, 'ok' ) ), array( fields( submit_item( 170, 'activity-2', array_diff_key( $full2, array( 'match' => 1 ) ) ) ), out( submit_item( 170, 'activity-2', $full2 ) ) ) );
+$c = tcard( 150, 'activity-2' );
+check( 'RB: teacher card of a 0.15.0 submission (no match stored): 200, version 3 shape', array( 3, true ), array( $c['content_version'], is_array( $c['response'] ) ) );
+check( 'RB: teacher overview 200', 200, out( overview() )[0] );
+check( 'RB: other learners\' answers, pins and the versions untouched', $s0, $snap() );
+check( 'RB: notifications only from the rollback learner\'s two submits', 0, total( 'SELECT COUNT(*) FROM wp_tq_notifications' ) - $n0 - total( "SELECT COUNT(*) FROM wp_tq_notifications WHERE created_at >= '2027-06-20'" ) );
+
+check( 'no SQL errors', array(), $wpdb->errors );
+echo "\n$pass of " . ( $pass + $fail ) . " checks passed.\n";
+exit( $fail ? 1 : 0 );
+}

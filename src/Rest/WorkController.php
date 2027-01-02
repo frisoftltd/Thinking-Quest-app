@@ -24,7 +24,9 @@ use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\ItemRepository;
+use Tangnest\ThinkingQuest\Domain\ActivityV3Rules;
 use Tangnest\ThinkingQuest\Domain\ActivityV3Validator;
+use Tangnest\ThinkingQuest\Domain\ActivityVersion;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 use Tangnest\ThinkingQuest\Domain\ProjectRules;
 use Tangnest\ThinkingQuest\Domain\ResponseValidator;
@@ -231,6 +233,8 @@ final class WorkController {
 				// 0.6.0: the redesigned activities (version 3), for items that use it.
 				'activity_version_id' => $v3 ? $v3['id'] : 0,
 				'activity_content'    => $v3 ? $v3['content'] : null,
+				// 0.15.0: older version 3-shape versions (version 3 after version 4 came), by id.
+				'activity_versions'   => (object) ( $v3 ? $this->content->other_activity_versions( $chapter, $v3['id'] ) : array() ),
 			),
 			200
 		);
@@ -268,6 +272,7 @@ final class WorkController {
 			return $this->project_locked( $item, 423 ); // 0.9.0: no stage drafts while the project is locked.
 		}
 		$check['value'] = $this->keep_closed_steps( $item, $info, $check['value'] );
+		$check['value'] = $this->keep_turns( $item, $info, $check['value'] ); // 0.15.0
 		if ( ! $this->items->save_draft( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $this->pin( $item, $info ) ) ) {
 			return $this->refused( $item['id'], ItemRules::ACTION_SAVE );
 		}
@@ -328,6 +333,7 @@ final class WorkController {
 			$slots = ProjectRules::slots_in( $check['value'] );
 		}
 		$check['value'] = $this->keep_closed_steps( $item, $info, $check['value'] ); // 0.9.0 (D)
+		$check['value'] = $this->keep_turns( $item, $info, $check['value'] ); // 0.15.0
 
 		// 0.6.0: the submission stores the item's own version (version 3 or the old one).
 		$result = $this->items->submit( $item['id'], $item['user_id'], $lock, ContentRepository::encode( $check['value'] ), $request_id, (int) $info['id'], $slots, $this->pin( $item, $info ) > 0 );
@@ -465,6 +471,33 @@ final class WorkController {
 		$subs   = ( new ReviewRepository() )->submissions( array( (int) $item['current_submission_id'] ) );
 		$before = isset( $subs[ (int) $item['current_submission_id'] ]['response'] ) ? $subs[ (int) $item['current_submission_id'] ]['response'] : null;
 		return StepRules::merge( (string) $info['activity']['flow'], $value, $before, $open );
+	}
+
+	/**
+	 * 0.15.0: Activity 2 keeps its stored manual match (a new one is ignored) and, once an
+	 * observation is saved, its filled predictions and reasons, unless the teacher asked for
+	 * changes on the Predict step. A save that tries to change a locked value keeps the stored
+	 * value; the other changes are saved.
+	 *
+	 * @param array      $item  Item.
+	 * @param array|null $info  item_version() result.
+	 * @param array      $value Validated response.
+	 * @return array
+	 */
+	private function keep_turns( $item, $info, $value ) {
+		if ( ! ItemRules::is_activity_key( $item['item_key'] ) || ! $info || empty( $info['v3'] ) || empty( $info['activity']['flow'] ) || ActivityV3Validator::FLOW_TURNS !== $info['activity']['flow'] ) {
+			return $value;
+		}
+		$stored = ActivityVersion::is_v3_draft( $item['draft'] ) ? $item['draft'] : null;
+		$open   = false;
+		if ( ItemRules::STATUS_REVISION === $item['status'] ) {
+			$open = true; // Sent back as a whole (no step reviews).
+			if ( StepService::active() ) {
+				$states = StepService::states( $item, StepService::load( array( $item['id'] ) ) );
+				$open   = isset( $states[ StepRules::PREDICT ] ) && StepRules::S_REVISE === $states[ StepRules::PREDICT ];
+			}
+		}
+		return ActivityV3Rules::keep_turns( $value, $stored, $open );
 	}
 
 	/**

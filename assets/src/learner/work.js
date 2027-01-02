@@ -296,6 +296,7 @@
 			self.content = r.json.content;
 			// 0.6.0: the redesigned activities (version 3), for the items that use them.
 			self.activityContent = r.json.activity_content && Array.isArray(r.json.activity_content.activities) ? r.json.activity_content : null;
+			self.activityVersions = r.json.activity_versions && typeof r.json.activity_versions === 'object' ? r.json.activity_versions : {}; // 0.15.0
 			self.preview = self.preview || !!r.json.preview;
 			(r.json.items || []).forEach(function (item) {
 				self.setItem(item, true);
@@ -534,6 +535,10 @@
 			this.setState(key, kind === 'submit' ? 'needAnswers' : 'invalid');
 			return false;
 		}
+		if (kind === 'submit' && this.isV3Key && this.isV3Key(key)) {
+			this.setState(key, 'sendFailed'); // 0.15.0: the draft is kept; Try again sends the same request.
+			return false;
+		}
 		this.offline(key);
 		return false;
 	};
@@ -594,6 +599,10 @@
 
 	App.prototype.tryAgain = function (key) {
 		var e = this.editFor(key);
+		if (e.state === 'sendFailed') {
+			this.submit(key); // 0.15.0: sends again with the same request id.
+			return;
+		}
 		if (e.conflict) {
 			this.openConflict(key);
 			return;
@@ -657,22 +666,31 @@
 			}
 			e.requestId = e.requestId || uuid(); // Same id when the learner presses Submit again.
 			var sent = e.version;
-			self.setState(key, 'saving');
+			var v3 = !!(self.isV3Key && self.isV3Key(key));
+			self.setState(key, v3 ? 'sending' : 'saving'); // 0.15.0: "Sending…"
+			self.refs.submitBtn && self.refs.submitBtn.setAttribute('aria-busy', 'true');
 			var body = { response: clone(e.values), lock_version: item.lock_version, request_id: e.requestId };
 			return self.api('POST', 'items/' + item.id + '/submit', body).then(function (r) {
-				if (r.status !== 401 && r.status !== 403) {
-					e.requestId = null; // A final answer: a new submit needs a new id.
+				if (v3 ? [200, 404, 409, 422, 423].indexOf(r.status) >= 0 : (r.status !== 401 && r.status !== 403)) {
+					e.requestId = null; // A final answer: a new submit needs a new id (0.15.0: a server error keeps it).
 				}
 				if (r.status === 200) {
 					e.notice = null;
 				}
-				return self.afterWrite(key, r, sent, 'submit');
+				var done = self.afterWrite(key, r, sent, 'submit');
+				if (v3 && r.status === 200 && r.json && r.json.item && self.act3Home) {
+					self.act3Home(key, r.json.item); // 0.15.0: back to Home after the server confirmed.
+				}
+				return done;
 			}, function () {
 				self.offline(key);
 				return null;
 			});
 		}).then(function () {
 			self.setBusy(false);
+			if (self.refs.submitBtn) {
+				self.refs.submitBtn.removeAttribute('aria-busy');
+			}
 			if (self.current === key) {
 				var item = self.items[key];
 				if (item && !self.isEditable(item)) {
@@ -863,7 +881,7 @@
 
 	App.prototype.activity = function (key) {
 		// 0.6.0: an item on version 3 reads its activity from the version 3 content.
-		var list = (this.isV3Key && this.isV3Key(key) ? this.activityContent.activities : (this.content && this.content.activities)) || [];
+		var list = (this.isV3Key && this.isV3Key(key) ? (this.act3Content ? this.act3Content(key) : this.activityContent).activities : (this.content && this.content.activities)) || [];
 		for (var i = 0; i < list.length; i++) {
 			if (list[i].key === key) {
 				return { data: list[i], index: i, total: list.length };
@@ -2052,6 +2070,14 @@
 		switch (e.state) {
 			case 'saving':
 				label = t.saving;
+				break;
+			case 'sending':
+				label = (t.act3 || {}).sending || t.saving; // 0.15.0
+				break;
+			case 'sendFailed':
+				label = t.notSaved;
+				message = (t.act3 || {}).sendFailed || t.offline; // 0.15.0
+				retry = true;
 				break;
 			case 'saved':
 				label = item && item.saved_at ? fmt(t.savedAt, localTime(item.saved_at)) : '';

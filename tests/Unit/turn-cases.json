@@ -1,0 +1,45 @@
+{
+	"about": "0.15.0: synthetic cases shared by ActivityV3RulesTest.php and activity3.test.js (same results in PHP and JS).",
+	"match": [
+		{ "name": "empty observations: all waiting", "p": ["", "", ""], "t": ["", "", ""], "status": ["waiting", "waiting", "waiting"], "recorded": 0, "matched": 0 },
+		{ "name": "two blanks never match", "p": ["e", "", "w"], "t": ["e", "", "s"], "status": ["matched", "waiting", "not_matched"], "recorded": 2, "matched": 1 },
+		{ "name": "E/E, S/S, W/W: 3 of 3", "p": ["e", "s", "w"], "t": ["e", "s", "w"], "status": ["matched", "matched", "matched"], "recorded": 3, "matched": 3 },
+		{ "name": "second observation North: 2 of 3", "p": ["e", "s", "w"], "t": ["e", "n", "w"], "status": ["matched", "not_matched", "matched"], "recorded": 3, "matched": 2 },
+		{ "name": "second observation cleared: 2 recorded", "p": ["e", "s", "w"], "t": ["e", "", "w"], "status": ["matched", "waiting", "matched"], "recorded": 2, "matched": 2 },
+		{ "name": "three nonmatches: 0 of 3", "p": ["e", "e", "e"], "t": ["w", "w", "w"], "status": ["not_matched", "not_matched", "not_matched"], "recorded": 3, "matched": 0 },
+		{ "name": "identical but unexpected: matched", "p": ["w", "w", "w"], "t": ["w", "w", "w"], "status": ["matched", "matched", "matched"], "recorded": 3, "matched": 3 },
+		{ "name": "Part B example: 2 of 3", "p": ["e", "e", "w"], "t": ["e", "s", "w"], "status": ["matched", "not_matched", "matched"], "recorded": 3, "matched": 2 },
+		{ "name": "labels map to codes", "p": ["→ East", "East", "E"], "t": ["e", "↑ North", "e"], "status": ["matched", "not_matched", "matched"], "recorded": 3, "matched": 2 },
+		{ "name": "invalid values are incomplete", "p": ["x", "ne", null], "t": ["x", "ne", null], "status": ["waiting", "waiting", "waiting"], "recorded": 0, "matched": 0 }
+	],
+	"keep": [
+		{
+			"name": "no observation saved: predictions change, stored match kept, new match ignored",
+			"stored": { "format": 3, "p": ["e", "", ""], "why": ["a", "", ""], "t": ["", "", ""], "match": "two", "explain": "", "pick": "" },
+			"value": { "format": 3, "p": ["s", "n", ""], "why": ["b", "c", ""], "t": ["", "", ""], "match": "all", "explain": "", "pick": "" },
+			"open": false,
+			"p": ["s", "n", ""], "why": ["b", "c", ""], "match": "two"
+		},
+		{
+			"name": "observation saved: filled predictions and reasons locked, empty ones fillable",
+			"stored": { "format": 3, "p": ["e", "", "w"], "why": ["a", "", " "], "t": ["e", "", ""], "match": "", "explain": "", "pick": "" },
+			"value": { "format": 3, "p": ["s", "n", "n"], "why": ["b", "c", "d"], "t": ["e", "s", ""], "match": "none", "explain": "", "pick": "" },
+			"open": false,
+			"p": ["e", "n", "w"], "why": ["a", "c", "d"], "match": ""
+		},
+		{
+			"name": "teacher asked for changes on Predict: unlocked",
+			"stored": { "format": 3, "p": ["e", "", "w"], "why": ["a", "", " "], "t": ["e", "", ""], "match": "", "explain": "", "pick": "" },
+			"value": { "format": 3, "p": ["s", "n", "n"], "why": ["b", "c", "d"], "t": ["e", "s", ""], "match": "none", "explain": "", "pick": "" },
+			"open": true,
+			"p": ["s", "n", "n"], "why": ["b", "c", "d"], "match": ""
+		},
+		{
+			"name": "nothing stored: value kept, match empty",
+			"stored": null,
+			"value": { "format": 3, "p": ["s", "", ""], "why": ["b", "", ""], "t": ["w", "", ""], "match": "two", "explain": "", "pick": "" },
+			"open": false,
+			"p": ["s", "", ""], "why": ["b", "", ""], "match": ""
+		}
+	]
+}

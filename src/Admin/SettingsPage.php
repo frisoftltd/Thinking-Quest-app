@@ -82,6 +82,30 @@ final class SettingsPage {
 		add_action( 'admin_post_tq_check_files', array( $this, 'handle_check_files' ) );
 		add_action( 'admin_post_tq_test_activities', array( $this, 'handle_test_activities' ) );
 		add_action( 'admin_post_tq_test_delete_activities', array( $this, 'handle_test_delete_activities' ) ); // 0.6.0
+		add_action( 'admin_post_tq_save_robot', array( $this, 'handle_save_robot' ) ); // 0.15.0
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_robot_picker' ) ); // 0.15.0
+	}
+
+	/**
+	 * 0.15.0: the Media Library picker for the Robot picture, on this page, administrators only.
+	 *
+	 * @param string $hook Admin page hook.
+	 */
+	public function enqueue_robot_picker( $hook ) {
+		if ( 'toplevel_page_' . self::SLUG !== $hook || ! current_user_can( 'manage_options' ) || ! function_exists( 'wp_enqueue_media' ) ) {
+			return;
+		}
+		wp_enqueue_media();
+		wp_register_script( 'tq-robot-picture', false, array( 'jquery', 'media-editor' ), TQ_VERSION, true );
+		wp_enqueue_script( 'tq-robot-picture' );
+		$labels = array(
+			'title'  => __( 'Robot picture', 'tangnest-thinking-quest' ),
+			'button' => __( 'Use this picture', 'tangnest-thinking-quest' ),
+		);
+		wp_add_inline_script(
+			'tq-robot-picture',
+			'(function($,l){$(function(){var f;$("#tq-robot-choose").on("click",function(e){e.preventDefault();if(!f){f=wp.media({title:l.title,button:{text:l.button},library:{type:["image/png","image/webp"]},multiple:false});f.on("select",function(){var a=f.state().get("selection").first().toJSON();$("#tq-robot-id").val(a.id);$("#tq-robot-preview").attr("src",a.url).prop("hidden",false);$("#tq-robot-form").trigger("submit");});}f.open();});});})(jQuery,' . wp_json_encode( $labels ) . ');'
+		);
 	}
 
 	public function menu() {
@@ -139,6 +163,7 @@ final class SettingsPage {
 
 			<?php $this->render_settings(); ?>
 			<?php $this->render_home(); ?>
+			<?php $this->render_robot(); ?>
 			<?php $this->render_private_access(); ?>
 			<?php $this->render_files(); ?>
 			<?php $this->render_test_tools(); ?>
@@ -255,6 +280,32 @@ final class SettingsPage {
 			</label>
 			<p class="description"><?php esc_html_e( 'Shown on the chapter page to users who are allowed in. Keep it off on a live site.', 'tangnest-thinking-quest' ); ?></p>
 			<?php submit_button( __( 'Save', 'tangnest-thinking-quest' ), 'secondary', 'submit', false ); ?>
+		</form>
+		<?php
+	}
+
+	/** 0.15.0: the Robot picture (administrators only). */
+	private function render_robot() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$id  = Settings::robot_picture();
+		$set = $id > 0 && Settings::robot_picture_ok( $id );
+		$url = Settings::robot_picture_url();
+		?>
+		<h2><?php esc_html_e( 'Robot picture', 'tangnest-thinking-quest' ); ?></h2>
+		<form method="post" id="tq-robot-form" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="tq_save_robot">
+			<input type="hidden" name="robot_picture" id="tq-robot-id" value="<?php echo esc_attr( (string) ( $set ? $id : 0 ) ); ?>">
+			<?php wp_nonce_field( 'tq_save_robot' ); ?>
+			<p><img id="tq-robot-preview" src="<?php echo esc_url( $url ); ?>" alt="" width="64" height="64" style="background:#eef3f8;border-radius:8px"></p>
+			<p class="description"><?php esc_html_e( 'Square, transparent background, front of the robot facing up.', 'tangnest-thinking-quest' ); ?> <?php esc_html_e( 'PNG or WebP. Without a picture, the plugin\'s own robot drawing is used.', 'tangnest-thinking-quest' ); ?></p>
+			<p>
+				<button type="button" class="button" id="tq-robot-choose"><?php esc_html_e( 'Choose from the Media Library', 'tangnest-thinking-quest' ); ?></button>
+				<?php if ( $set ) : ?>
+					<button type="submit" class="button" name="robot_remove" value="1"><?php esc_html_e( 'Remove', 'tangnest-thinking-quest' ); ?></button>
+				<?php endif; ?>
+			</p>
 		</form>
 		<?php
 	}
@@ -687,6 +738,24 @@ final class SettingsPage {
 			$this->audit->log( get_current_user_id(), 'auto_show_changed', 'setting', 0, $old_auto ? '1' : '0', $new_auto ? '1' : '0' );
 		}
 		$this->finish( 'success', __( 'Settings saved.', 'tangnest-thinking-quest' ) );
+	}
+
+	/** 0.15.0: saves or removes the Robot picture (administrators only; PNG or WebP). */
+	public function handle_save_robot() {
+		$this->guard( 'tq_save_robot' );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You are not allowed to do this.', 'tangnest-thinking-quest' ), 403 );
+		}
+		$old = Settings::robot_picture();
+		$new = ! empty( $_POST['robot_remove'] ) ? 0 : ( isset( $_POST['robot_picture'] ) ? absint( wp_unslash( $_POST['robot_picture'] ) ) : 0 );
+		if ( $new > 0 && ! Settings::robot_picture_ok( $new ) ) {
+			$this->finish( 'error', __( 'Choose a PNG or WebP picture from the Media Library.', 'tangnest-thinking-quest' ) );
+		}
+		if ( $old !== $new ) {
+			Settings::set_robot_picture( $new );
+			$this->audit->log( get_current_user_id(), 'robot_picture_changed', 'setting', 0, (string) $old, (string) $new );
+		}
+		$this->finish( 'success', $new > 0 ? __( 'Robot picture saved.', 'tangnest-thinking-quest' ) : __( 'Robot picture removed. The robot drawing is used.', 'tangnest-thinking-quest' ) );
 	}
 
 	/** 0.8.0: the "New Home dashboard" setting and its course list (each change logged). */

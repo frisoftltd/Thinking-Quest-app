@@ -203,9 +203,21 @@ $r['blocks'][1]['op'] = '';
 tq_check( 'grid: missing point then block 2 op', array( 'point', 'blocks.1.op' ), tq_run( $r, $a3, A::MODE_SUBMIT )['fields'] );
 tq_check(
 	'turns: nothing filled',
-	array( 'p.0', 'why.0', 'p.1', 'why.1', 'p.2', 'why.2', 't.0', 't.1', 't.2', 'match', 'explain', 'pick' ),
+	array( 'p.0', 'why.0', 'p.1', 'why.1', 'p.2', 'why.2', 't.0', 't.1', 't.2', 'explain', 'pick' ),
 	tq_run( array( 'format' => 3 ), $a2, A::MODE_SUBMIT )['fields']
 );
+// 0.15.0: Activity 2 is complete without the manual match; Activities 1 and 3 still need it.
+$r = $full2;
+unset( $r['match'] );
+tq_check( 'turns: complete without match (0.15.0)', array(), tq_run( $r, $a2, A::MODE_SUBMIT )['fields'] );
+$r['match'] = '';
+tq_check( 'turns: empty match is not missing (0.15.0)', array(), tq_run( $r, $a2, A::MODE_SUBMIT )['fields'] );
+$r = $full1;
+$r['match'] = '';
+tq_check( 'drive: match still required (0.15.0)', array( 'match' ), tq_run( $r, $a1, A::MODE_SUBMIT )['fields'] );
+$r = $full3;
+$r['match'] = '';
+tq_check( 'grid: match still required (0.15.0)', array( 'match' ), tq_run( $r, $a3, A::MODE_SUBMIT )['fields'] );
 $r = $full2;
 $r['why'][1] = ' ';
 $r['t'][2]   = '';

@@ -1941,3 +1941,52 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 		justify-content: center;
 	}
 }
+/* 0.15.0: the one-time message after a submit (above My activities) and the project states. */
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent {
+	display: flex;
+	align-items: flex-start;
+	gap: 14px;
+	margin: 0 0 18px;
+	padding: 16px 18px;
+	border: 2px solid #10623b;
+	border-radius: 16px;
+	background: #e6f9ee;
+	color: #0b3d26;
+	scroll-margin-top: 96px;
+	grid-column: 1 / -1;
+}
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent__icon {
+	display: inline-grid;
+	flex: none;
+	place-items: center;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: #10623b;
+	color: #fff;
+	font-size: 22px;
+	font-weight: 800;
+}
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent__text { flex: 1 1 auto; min-width: 0; }
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent__title { margin: 0 0 4px; font-size: 21px; font-weight: 800; line-height: 1.25; }
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent__sub { margin: 0 0 2px; font-weight: 800; }
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent__line { margin: 0; }
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent__close {
+	flex: none;
+	min-height: 44px;
+	padding: 8px 14px;
+	border: 2px solid #10623b;
+	border-radius: 12px;
+	background: #fff;
+	color: #0b3d26;
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+}
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent__close:focus-visible { outline: 3px solid #132241; outline-offset: 2px; }
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-card__state { margin-top: 4px; margin-bottom: 6px; font-size: 17px; }
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-card__state--revise { color: #804000; }
+[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-card__state--ready { color: #10623b; }
+@media (max-width: 480px) {
+	[data-tutor-ui="kids"] body.tq-dash-learner .tq-dash .tq-dash-sent { flex-wrap: wrap; }
+}

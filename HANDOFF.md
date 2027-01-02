@@ -2,8 +2,10 @@
 
 ## Version
 
-- Released: 0.14.2 (one font: Nunito, shipped with the plugin, on every screen in our shell).
-- Previous: 0.14.1 (Class overview fixes: "Badges awarded" counts learners with an active badge; the
+- Released: 0.15.0 (Chapter 1 activity corrections: robot marker, blocks, practices, launch panel, automatic
+  matching in Activity 2, prediction lock, missing-work notice, return to Home after submit; content version 4).
+- Previous: 0.14.2 (one font: Nunito, shipped with the plugin, on every screen in our shell),
+  0.14.1 (Class overview fixes: "Badges awarded" counts learners with an active badge; the
   "Eligible" ring counts learners ready for the next chapter when the chapter has an examination),
   0.14.0 (progress reports: a teacher list of every learner with verified steps, the
   Level-Up Challenge, badges and progression; one printable report per learner with a section table,
@@ -55,7 +57,10 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 19 with 0.14.0 to 0.14.2 (0.14.1 and 0.14.2 have no migration) (migration 19: table `tq_report_notes`, dbDelta only, no existing row
+- Database schema: 20 with 0.15.0 (migration 20: imports content version 4 of Chapter 1 and moves the chapter's
+  activity version from 3 to 4 only when it points to 3; items already started on version 3 keep version 3; no
+  answer, submission or review touched, no notification sent; running it twice changes nothing).
+- Database schema before: 19 with 0.14.0 to 0.14.2 (0.14.1 and 0.14.2 have no migration) (migration 19: table `tq_report_notes`, dbDelta only, no existing row
   touched, no notification sent; runs on the first page load after Update Now; used only while "New Home
   dashboard" is on);
   18 with 0.13.0 (migration 18: tables `tq_exam_attempts` and `tq_exam_answers`, dbDelta only, no
@@ -1093,6 +1098,61 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Activity corrections (0.15.0)
+
+Brief (pasted, not in the repo) with the combined developer handoff Parts A and B (kept outside the repo; Part C
+not started). Migration 20, schema 20. Setting off: Home, menus and page chrome exactly 0.14.2 (6 of 6 pages
+identical); the activity screens change in both settings (20 lesson pages: the only difference is the new
+activity strings in the page config).
+
+- Content: `content/chapter-01/v4.php` = version 3 with five question texts changed (Activity 1 "where" label and
+  follow-up, Activity 2 Predict prompt and Test question, Activity 3 follow-up). `v3.php` unchanged. Option ids, programs, the 750 mm
+  start and stored answers unchanged. Migration `Migration020ActivitiesV4` (see Database schema above). Work
+  sends `activity_versions` (older version 3-shape versions by id) beside `activity_content`, and review cards carry
+  `content_version_id`, so a version 3 item or submission is drawn with its own questions
+  (`App.prototype.act3Content`). No code compares `version_no` with 3.
+- Robot marker: `assets/img/robot-marker.svg` (front facing up) or Settings > "Robot picture" (administrators only,
+  Media Library, PNG or WebP, attachment id, Remove; audit `robot_picture_changed`). `Settings::robot_picture_url()`
+  falls back to the drawing when none is set or the file is gone. `act3Marker()` draws it everywhere (image +
+  white front pointer with a navy outline, rotated by the heading only). Teacher maps keep the old arrow.
+- Blocks: "Blocks you'll use" above Practice (Drive and Turn both blue, a yellow "when started" hat).
+- Practice: Activity 1 forward/reverse 100-600 mm, every try from START. Activity 3 distance 100-400 mm, Turn
+  left / Drive forward / Turn right / Reset, trail with arrowheads (offset when retraced), the latest curved turn
+  arrow per spot, numbered moves list, eight-point compass, position (north/south first, quadrant) and facing in
+  a polite live region, Try it box; reduced motion shows the final picture at once. Activity 3 practice can
+  reproduce the assessed program (the brief accepts this).
+- Layout: Predict opens with the VEXcode VR instruction; Test my prediction and Check my understanding open with
+  the shared launch panel ("Open Castle Crasher in VEXcode VR", one button, noopener). Activity 2 Check shows the
+  east-facing start.
+- Activity 2: matching is derived (`ActivityV3Rules` in PHP, `turnResults` in activity3.js, shared cases
+  `tests/Unit/turn-cases.json`): Matched / Not matched / Waiting with text and icon, "N of 3" count; the old manual
+  match answer is kept as stored and never used, a new one is ignored; `ActivityV3Validator` no longer requires
+  it for turns (drive and grid still do). Prediction lock on the server (`WorkController::keep_turns`) and on the
+  screen ("Your first prediction is kept so you can compare."): once any observation is saved the filled
+  predictions and reasons stay; empty ones can still be filled; they open again when the teacher asks for changes
+  on Predict. Teacher review shows the derived table.
+- Missing work: `.tq-a3n` notice (amber, heading focused, count, list in learning order, one button per field,
+  compact reminder, "Go to next missing answer", "Ready to submit" + "Return to Submit activity"); server 422
+  fields use the same notice. Activities 1 and 3: Next never blocks, Submit checks everything. Activity 2: Next
+  is never disabled.
+- Submit and Home: with Home on (not in the demo), after the server's 200 the page goes to the menu's Home address
+  + `tq_course`/`tq_chapter` with `location.replace`; sessionStorage `tq-submitted` {key, submission id, chapter}
+  gives one message on Home, worded from the real statuses. Offline and sign-in problems keep their 0.14.2
+  messages; other failures say "We couldn't send your activity. Please try again." and resend with the same
+  request id. Home: "N of 3 submitted · N of 3 verified", SUBMITTED pill "Awaiting teacher", project card states
+  (changes requested + step link `?tq_step=`, waiting, continue Activity N, Open My Project); Home refreshes on
+  focus (30 s minimum).
+- Choices (where the brief left one): Activity 2 reflection question unchanged (Part B keeps it); Activity 3
+  observation labels unchanged; "changes requested" is not counted as submitted; the step link uses
+  `?tq_step=`; the Compare sub-screen has no launch panel; diagonal compass names in English; Activity 1 examples
+  separated by a gap; an empty Activity 2 Next with two things missing says "2 things to finish before you
+  continue" (one missing: "One more step before you continue"); Activity 3 distance labels show only on segments
+  of 90 px or more (the moves list always has the distance).
+- Rollback: install the 0.14.2 zip. Schema stays 20 (0.14.2 does nothing at 20), version 4 stays the chapter's
+  activity version (same shape), pins and answers are kept; under 0.14.2 version 3 items show the version 4
+  wording and Activity 2 needs the manual match again for new submits (checked: `tests/Browser/t080/rb0142_body.php`,
+  15 of 15).
+
 ### One font (0.14.2)
 
 Brief (pasted, not in the repo). No migration (schema 19). Setting off = exactly 0.14.1 (20 of 20 pages identical).
@@ -1430,6 +1490,17 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.15.0, outside the repo unless named: `php -l` on the touched PHP files; unit tests 43 suites 3022 checks (PHP 31
+  suites 2335, new `ActivityV3RulesTest` 53, `ContentV4Test` 11; JS 12 suites 687). Database flow
+  (`tests/Browser/t080/flow0150.php`, throwaway MariaDB) 1522 of 1522: phase V4 = schema 19 with version 3 work,
+  migration 20 twice, version 3 items open / save / submit with their own questions, new items on version 4,
+  matching ignored for turns and kept for drive and grid, the prediction lock and its reopening, teacher cards,
+  Robot picture (none, PNG, WebP, JPEG/SVG refused, deleted file, Remove, audit). Rollback: 0.14.2 code on the
+  schema 20 database 15 of 15. Headless Edge (`tests/Browser/v0150/act0150.py`, real clicks and keys) 98 of 98 at
+  1440 and 1024; 98 of 101 at 390 and 360 on the first run (3 phone-stacking checks used a wrong selector), then the
+  fixed layout group 20 of 20 at 390 and 360; re-run practice group 28 of 28 at each width; after the last content
+  change the Activity 2 group 18 of 18 at 1440 and 360 and the teacher group 4 of 4. Setting off: 20 lesson pages (only the
+  activity-string block differs) and 6 Home / menu / chrome pages identical to 0.14.2. Leak checks 0 new.
 - 0.14.2, outside the repo unless named: `php -l` on the touched PHP files; unit tests 41 suites 2847 checks
   (PHP 29 suites 2258, new `FontsTest` 32: files, @font-face values, scope, exclusions, inline copy, shell-only
   stylesheets; JS 12 suites 589). Headless Edge one-font check (`tests/Browser/v0142/font0142.py`) 103 jobs 721 of
@@ -1913,6 +1984,74 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests NOT RUN (need a WordPress staging site)
 
+### Staging test (status)
+
+Status: NOT RUN (0 of 27 steps done). The owner's single staging test; it replaces the separate NOT RUN lists
+for 0.9.0 to 0.14.1 below (kept for reference). Written for 0.14.1: with 0.14.2 installed, step 3 shows 0.14.2
+(schema 19), and the 0.14.2 one-font list below is run as well. Update the Status column (PASSED / FAILED, with
+a screenshot for a failure) as each step is done, and the count above.
+
+People: **You** (administrator), **Teacher** (instructor of the Thinking Quest course), **Learner A** (made-up,
+enrolled) and **Learner B** (made-up, enrolled; steps 13 and 24). Use three browser windows so each stays signed
+in. It follows Learner A from the first activity to the exam.
+
+**A. Update (you)**
+
+| Step | Check | Status |
+|---|---|---|
+| 1 | Hand check of `briefs\exam-answer-check.html` finished, every answer correct. | NOT RUN |
+| 2 | Back up the staging database and files. | NOT RUN |
+| 3 | Plugins > Update Now. The plugin shows 0.14.1 and Thinking Quest > Settings shows database schema 19. | NOT RUN |
+| 4 | Thinking Quest > Private content: choose chapter 1 and the checked file, press "Check file", read the summary (10 questions, 30 versions, 100 marks), press "Confirm and store". It says "Stored as version N". | NOT RUN |
+| 5 | Tutor LMS > Add-ons: switch on Google Meet. No Google account is needed. | NOT RUN |
+
+**B. Activities and reviews**
+
+| Step | Check | Status |
+|---|---|---|
+| 6 | Learner A: Home shows "of 18". Examination is locked and tells you what is left. | NOT RUN |
+| 7 | Learner A: fill Activity 1, add one real file, submit. Activity 2 opens. | NOT RUN |
+| 8 | Teacher: sign in. You land on Class overview. Activity 1 is waiting. | NOT RUN |
+| 9 | Teacher: verify Predict, ask a question on Test, ask for an improvement on Check. | NOT RUN |
+| 10 | Learner A: answer the question, improve Check, send again. Teacher verifies both. Learner A's progress goes up by 3. | NOT RUN |
+
+**C. Messages, discussions, live class**
+
+| Step | Check | Status |
+|---|---|---|
+| 11 | Learner A: "Ask your teacher" on Predict, send a question. Teacher gets the bell, answers. Learner A gets the bell. | NOT RUN |
+| 12 | Learner A: write a post in Discussions. It says it waits for the teacher. | NOT RUN |
+| 13 | Learner B cannot see the post. Teacher approves it. Now Learner B can see it. | NOT RUN |
+| 14 | Teacher: plan a live class for today with a Meet link. Learner A gets the bell, sees "Next class" on Home and the class in Calendar. Cancel it: Learner A is told. | NOT RUN |
+
+**D. Project and badge**
+
+| Step | Check | Status |
+|---|---|---|
+| 15 | Learner A finishes Activities 2 and 3. Teacher verifies them. My Project opens. | NOT RUN |
+| 16 | Learner A sends all 7 project stages. Teacher verifies them. | NOT RUN |
+| 17 | Teacher: Thinking badges, give Strategic Planner with an explanation. Learner A sees the celebration once, the diamond on Home and the explanation in My badges. "Badges awarded" on Class overview shows 1. | NOT RUN |
+
+**E. Examination**
+
+| Step | Check | Status |
+|---|---|---|
+| 18 | Learner A: the exam is open. Begin, answer a few questions, leave, come back. The answers are still there. | NOT RUN |
+| 19 | Learner A: answer most questions WRONG on purpose and submit. The page says it waits for the teacher and shows no score. | NOT RUN |
+| 20 | Teacher: Examinations, mark the two written answers low, "Save as draft". Learner A still sees no score. Then "Release result". | NOT RUN |
+| 21 | Learner A: sees a score below 70, the comments, and Correct / Not correct. The correct answers are NOT shown. Progress is 18 of 18. My learners still says "Not yet". | NOT RUN |
+| 22 | Learner A: "Take Another Challenge". The questions are different. Answer correctly and submit. Teacher gives good marks and releases. | NOT RUN |
+| 23 | Learner A passes. Home says "Ready for Chapter 2". The Eligible ring, My learners and Progress reports all count Learner A. Attempt 1 is still in "My earlier attempts". | NOT RUN |
+
+**F. Reports and last checks**
+
+| Step | Check | Status |
+|---|---|---|
+| 24 | Teacher: Progress reports, open Learner A, type a summary, reload: it is still there. "Print / Save PDF" prints only the report. Learner B has no Progress reports menu. | NOT RUN |
+| 25 | Teacher: "Student demo" shows the learner view and nothing can be sent. | NOT RUN |
+| 26 | Phone (a real one if you can): Learner A's Home, Activity 1 and the exam result are readable and nothing is cut off. | NOT RUN |
+| 27 | You: switch "New Home dashboard" off. The old pages come back. Switch it on again: all the work is still there. | NOT RUN |
+
 One font (0.14.2) — NOT RUN (owner, after the release; backup first):
 1. Update Now; plugin 0.14.2; `tq_db_version` stays 19.
 2. As a test learner: Home, Courses, an activity, Examination, My badges, Messages: menu, top bar, titles, cards,
@@ -1922,6 +2061,30 @@ One font (0.14.2) — NOT RUN (owner, after the release; backup first):
    preview: all in Nunito; Tutor's icons still show.
 4. The public site, the course builder and wp-admin look as before. Setting "New Home dashboard" OFF: pages as
    0.14.1.
+
+Activity corrections (0.15.0) — NOT RUN (owner, after the release; backup first; made-up accounts only):
+1. Update Now; plugin 0.15.0; `tq_db_version` = 20.
+2. A learner who started Activity 2 before the update: it opens with the same questions as before; save, submit.
+3. New learner, Activity 1: "Blocks you'll use", Practice forward/reverse 100 and 600 mm, each try from START;
+   submit: Home opens with one "... submitted!" message and "1 of 3 submitted".
+4. Activity 2: three predictions, then each test; Compare shows Matched / Not matched / Waiting and the count;
+   back on Predict the predictions are kept as text; submit.
+5. Activity 3 Practice: 400, 400, right, 200 = "800 mm north and 200 mm east, in the northeast part of the map",
+   facing East; Reset clears everything; the assessed answers are unchanged.
+6. Activity 3 with the run box empty: Submit shows the notice; "Go to the checkbox"; tick; "Return to Submit
+   activity"; submit: Home says all 3 submitted, "3 of 3 submitted · 0 of 3 verified", waiting; refresh: no
+   second message.
+7. Teacher: Activity 2 review shows the table; ask for changes on Predict; the learner's Home link opens that
+   step and the predictions can be changed; resubmit.
+8. Teacher verifies all three: the learner's Home shows "Your project is ready!" and Open My Project opens My Goal.
+9. You: Settings > Robot picture: pick a square PNG, save: the robot shows it; Remove: the drawing is back. The
+   teacher does not see the field.
+10. Open VEXcode VR from a Test page: a new tab; back in the activity the draft and step are kept.
+11. A phone: activities, practice compass, table and notice readable, no sideways scrolling.
+12. Switch "New Home dashboard" off: Home and menus as 0.14.2, a submit stays on the activity; switch it on again.
+
+The lists below (0.14.1 back to 0.8.0) are replaced by the staging test above for 0.9.0 to 0.14.1; kept for
+reference.
 
 Class overview fixes (0.14.1) — NOT RUN (owner, after the release; backup first; made-up accounts only):
 1. Update Now; plugin 0.14.1; `tq_db_version` stays 19.
@@ -2717,6 +2880,10 @@ Phase 1 and earlier:
 - 0.2.2 full-height offset (180/212/220px) is an estimate; NOT VERIFIED visually.
 
 ## Next action
+
+Now: on staging, run the staging test at the top of "Tests NOT RUN" (27 steps, made-up accounts only; backup
+first), the 0.14.2 one-font list and the 0.15.0 activity-corrections list (12 steps), writing PASSED / FAILED.
+Part C (classroom management) is not started.
 
 After the 0.13.0 release: on staging, take a database backup, upload the checked chapter file on the Private
 content page, update, check `tq_db_version` = 18 (migration 18), run the 0.13.0 NOT RUN list (made-up accounts

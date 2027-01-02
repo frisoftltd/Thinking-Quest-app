@@ -1141,7 +1141,12 @@
 			}
 
 			if (v3) {
-				this.revSubmission3(card, box, prompt);
+				this.a3ver = Number(card.content_version_id || 0); // 0.15.0: the submission's own questions.
+				try {
+					this.revSubmission3(card, box, prompt);
+				} finally {
+					this.a3ver = 0;
+				}
 			} else if (/^activity-/.test(card.key)) {
 				var a = ((this.activityV2 ? this.activityV2(card.key) : this.activity(card.key)) || { data: {} }).data;
 				(a.questions || []).slice(0, 2).forEach(function (q, i) {
@@ -1275,7 +1280,12 @@
 				wrap.appendChild(line(d.test.where_label, this.act3Label(d.test.where, v.where)));
 				wrap.appendChild(line(d.test.face_label, this.act3Label(labels.dirs, v.face)));
 			}
-			wrap.appendChild(line(d.test.match_label, this.act3Label(d.test.match, v.match)));
+			if (d.flow === 'turns' && this.act3MatchTable) {
+				// 0.15.0: worked out from the predictions and observations (an old stored answer is never shown).
+				wrap.appendChild(this.act3MatchTable(d, v, { teacher: true }));
+			} else {
+				wrap.appendChild(line(d.test.match_label, this.act3Label(d.test.match, v.match)));
+			}
 			wrap.appendChild(prompt(d.test.why, v.explain));
 			// Step 3.
 			wrap.appendChild(step(2));

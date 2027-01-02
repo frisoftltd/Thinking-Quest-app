@@ -816,6 +816,9 @@ final class ReviewController {
 				if ( $chapter && ItemRules::is_activity_key( $key ) ) {
 					// Old submissions always display with their own version.
 					$card['content_version'] = ContentRepository::is_v3( $this->content->version( $chapter, $sub['content_version_id'] ) ) ? 3 : 2;
+					if ( 3 === $card['content_version'] ) {
+						$card['content_version_id'] = (int) $sub['content_version_id']; // 0.15.0: drawn with its own questions.
+					}
 				}
 				$card['file']          = $sub['file_id'] > 0 ? FileRepository::public_meta( $sub['file_id'] ) : null;
 				$files                 = array();

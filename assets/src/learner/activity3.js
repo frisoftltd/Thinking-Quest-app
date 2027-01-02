@@ -181,7 +181,7 @@
 			for (i = 0; i < TRIALS; i++) {
 				need('t.' + i, !v.t[i]);
 			}
-			need('match', !v.match);
+			// 0.15.0: the match is worked out from p[] and t[] (turnResults); never asked.
 			need('explain', isBlank(v.explain));
 			need('pick', !v.pick);
 			return out;
@@ -307,7 +307,7 @@
 				predicted = predicted && !!v.p[i] && !isBlank(v.why[i]);
 				tested = tested && !!v.t[i];
 			}
-			return [predicted, tested && !!v.match && !isBlank(v.explain), false];
+			return [predicted, tested && !isBlank(v.explain), false];
 		}
 		var first = !!v.pred && !isBlank(v.reason) && (flow !== 'grid' || !!v.point);
 		var second = v.ran === true && !!v.where && !!v.face && !!v.match && !isBlank(v.explain);
@@ -321,6 +321,206 @@
 			}
 		}
 		return true;
+	}
+
+	/* ---- 0.15.0: automatic matching, prediction lock, positions, practice moves ---- */
+
+	var DIR_WORDS = { n: 'n', north: 'n', e: 'e', east: 'e', s: 's', south: 's', w: 'w', west: 'w' };
+	var P1_MM = [100, 200, 300, 400, 500, 600];
+	var P3_MM = [100, 200, 300, 400];
+
+	/** A direction id (n, e, s, w) from an id, a letter, a name or a label such as "→ East"; otherwise ''. */
+	function direction(value) {
+		if (typeof value !== 'string') {
+			return '';
+		}
+		var text = value.replace(/[^A-Za-z]+/g, ' ').trim().toLowerCase();
+		return Object.prototype.hasOwnProperty.call(DIR_WORDS, text) ? DIR_WORDS[text] : '';
+	}
+
+	/** Each test's status (waiting, matched, not_matched) and the counts (as ActivityV3Rules::turn_results). */
+	function turnResults(p, t) {
+		var out = { status: [], recorded: 0, matched: 0, total: TRIALS };
+		for (var i = 0; i < TRIALS; i++) {
+			var a = direction(Array.isArray(p) ? p[i] : '');
+			var b = direction(Array.isArray(t) ? t[i] : '');
+			if (!a || !b) {
+				out.status.push('waiting');
+				continue;
+			}
+			out.recorded++;
+			if (a === b) {
+				out.matched++;
+				out.status.push('matched');
+			} else {
+				out.status.push('not_matched');
+			}
+		}
+		return out;
+	}
+
+	/** Has any observation been saved? */
+	function observed(stored) {
+		return !!stored && Array.isArray(stored.t) && stored.t.some(function (x) {
+			return typeof x === 'string' && x !== '';
+		});
+	}
+
+	/** Which saved predictions and reasons are read-only: { p: [bool], why: [bool] }. */
+	function turnLocks(stored, open) {
+		var out = { p: [false, false, false], why: [false, false, false] };
+		if (open || !isV3Draft(stored) || !observed(stored)) {
+			return out;
+		}
+		for (var i = 0; i < TRIALS; i++) {
+			out.p[i] = Array.isArray(stored.p) && typeof stored.p[i] === 'string' && stored.p[i] !== '';
+			out.why[i] = Array.isArray(stored.why) && typeof stored.why[i] === 'string' && !isBlank(stored.why[i]);
+		}
+		return out;
+	}
+
+	/** The value the server keeps for Activity 2 (as ActivityV3Rules::keep_turns). */
+	function keepTurns(value, stored, open) {
+		var out = JSON.parse(JSON.stringify(value));
+		var st = stored && typeof stored === 'object' ? stored : {};
+		out.match = typeof st.match === 'string' ? st.match : '';
+		var locks = turnLocks({ format: 3, t: st.t, p: st.p, why: st.why }, open);
+		for (var i = 0; i < TRIALS; i++) {
+			if (locks.p[i]) {
+				out.p[i] = st.p[i];
+			}
+			if (locks.why[i]) {
+				out.why[i] = st.why[i];
+			}
+		}
+		return out;
+	}
+
+	function fmtOne(text, n) {
+		return String(text).replace('%s', String(n));
+	}
+
+	/** "northeast" etc. for a place off both axes; '' on an axis. */
+	function quadrant(x, y) {
+		var nx = Math.round(x);
+		var ny = Math.round(y);
+		if (!nx || !ny) {
+			return '';
+		}
+		return (ny > 0 ? 'north' : 'south') + (nx > 0 ? 'east' : 'west');
+	}
+
+	/**
+	 * Position from START: north/south first, then east/west, absolute values with direction
+	 * words, zero parts left out, "At START" at (0, 0), and the map area when both are non-zero.
+	 */
+	function positionText(x, y, t) {
+		var s = t || {};
+		var nx = Math.round(x);
+		var ny = Math.round(y);
+		if (!nx && !ny) {
+			return s.atStart || 'At START';
+		}
+		var parts = [];
+		if (ny) {
+			parts.push(fmtOne(ny > 0 ? (s.posN || '%s mm north') : (s.posS || '%s mm south'), Math.abs(ny)));
+		}
+		if (nx) {
+			parts.push(fmtOne(nx > 0 ? (s.posE || '%s mm east') : (s.posW || '%s mm west'), Math.abs(nx)));
+		}
+		var text = parts.join(s.and || ' and ');
+		var q = quadrant(nx, ny);
+		return q ? text + ', ' + fmtOne(s.quadrant || 'in the %s part of the map', q) : text;
+	}
+
+	/** The facing id for a heading in degrees (any sign); '' when not a quarter turn. */
+	function facingId(a) {
+		var h = ((Math.round(a) % 360) + 360) % 360;
+		return h % 90 === 0 ? DIRS[h / 90] : '';
+	}
+
+	/** Activity 1 practice: one block from START (forward or reverse, 100 to 600 mm; default 200). */
+	function practiceDrive(dir, mm) {
+		var d = P1_MM.indexOf(mm) >= 0 ? mm : 200;
+		return { x: 0, y: dir === 'reverse' ? -d : d, a: 0, mm: d, dir: dir === 'reverse' ? 'reverse' : 'forward' };
+	}
+
+	/**
+	 * Activity 3 practice: one move. state { x, y, a, moves }; a is the heading in degrees, kept
+	 * signed so turns animate the short way. action 'left' | 'right' | 'drive'. A drive is 100 to
+	 * 400 mm (anything else is 100).
+	 */
+	function practiceMove(state, action, mm) {
+		var s = { x: state.x, y: state.y, a: state.a, moves: (state.moves || []).slice() };
+		if (action === 'left' || action === 'right') {
+			var from = s.a;
+			s.a += action === 'right' ? 90 : -90;
+			s.moves.push({ kind: action, x: s.x, y: s.y, from: from, to: s.a });
+			return s;
+		}
+		var d = P3_MM.indexOf(mm) >= 0 ? mm : 100;
+		var id = facingId(s.a) || 'n';
+		var step = { n: [0, 1], e: [1, 0], s: [0, -1], w: [-1, 0] }[id];
+		var x1 = s.x;
+		var y1 = s.y;
+		s.x = x1 + step[0] * d;
+		s.y = y1 + step[1] * d;
+		s.moves.push({ kind: 'drive', mm: d, dir: id, x1: x1, y1: y1, x2: s.x, y2: s.y, a: s.a });
+		return s;
+	}
+
+	/**
+	 * Poses after each complete block from a start pose (stops at the first incomplete block), with
+	 * the heading kept signed for animation: [{ x, y, a }], the start first.
+	 */
+	function poses(start, blocks) {
+		var x = start.x;
+		var y = start.y;
+		var a = start.heading || 0;
+		var out = [{ x: x, y: y, a: a }];
+		for (var i = 0; i < (blocks || []).length; i++) {
+			var b = blocks[i];
+			if (!b || !b.op || !validValue(b.op, b.v)) {
+				break;
+			}
+			if (b.op === 'turn_left') {
+				a -= b.v;
+			} else if (b.op === 'turn_right') {
+				a += b.v;
+			} else {
+				var sign = b.op === 'drive_reverse' ? -1 : 1;
+				var r = a * Math.PI / 180;
+				x = Math.round((x + Math.sin(r) * b.v * sign) * 1000) / 1000;
+				y = Math.round((y + Math.cos(r) * b.v * sign) * 1000) / 1000;
+			}
+			out.push({ x: x, y: y, a: a });
+		}
+		return out;
+	}
+
+	/** Activity 2 one-turn question: degrees for a direction id. */
+	function dirAngle(id) {
+		var i = DIRS.indexOf(id);
+		return i < 0 ? 0 : i * 90;
+	}
+
+	/**
+	 * The missing-work notice list for a "Next" in Activity 2: prediction page `page` (0-2), or all
+	 * predictions when going on to Test my prediction.
+	 */
+	function nextMissing(v, page, toTest) {
+		var out = [];
+		for (var i = 0; i < TRIALS; i++) {
+			if (toTest || i === page) {
+				if (!v.p[i]) {
+					out.push('p.' + i);
+				}
+				if (isBlank(v.why[i])) {
+					out.push('why.' + i);
+				}
+			}
+		}
+		return out;
 	}
 
 	var pure = {
@@ -341,7 +541,20 @@
 		allPredicted: allPredicted,
 		validValue: validValue,
 		validPoint: validPoint,
-		range: range
+		range: range,
+		direction: direction,
+		turnResults: turnResults,
+		observed: observed,
+		turnLocks: turnLocks,
+		keepTurns: keepTurns,
+		quadrant: quadrant,
+		positionText: positionText,
+		facingId: facingId,
+		practiceDrive: practiceDrive,
+		practiceMove: practiceMove,
+		poses: poses,
+		dirAngle: dirAngle,
+		nextMissing: nextMissing
 	};
 
 	/* ---------------- Screens ---------------- */
@@ -394,12 +607,36 @@
 			return !!this.preview;
 		};
 
+		/** One motion holder for the Check maps: a new replay cancels the old one. */
+		App.prototype.act3Anim = function () {
+			if (!this.a3anim) {
+				this.a3anim = {};
+			}
+			return this.a3anim;
+		};
+
 		App.prototype.act3Labels = function () {
 			return (this.activityContent && this.activityContent.labels) || {};
 		};
 
+		/**
+		 * 0.15.0: the content of the item's own version: an item (or, in teacher review, a
+		 * submission: a3ver) started on version 3 keeps its questions after version 4 came.
+		 */
+		App.prototype.act3Content = function (key) {
+			var id = Number(this.a3ver || 0);
+			if (!id) {
+				var item = this.items && this.items[key];
+				id = item ? Number(item.content_version_id || 0) : 0;
+			}
+			var map = this.activityVersions || {};
+			var own = id ? map[id] : null;
+			return own && Array.isArray(own.activities) ? own : this.activityContent;
+		};
+
 		App.prototype.act3Def = function (key) {
-			var list = (this.activityContent && this.activityContent.activities) || [];
+			var c = this.act3Content(key);
+			var list = (c && c.activities) || [];
 			for (var i = 0; i < list.length; i++) {
 				if (list[i].key === key) {
 					return list[i];
@@ -436,6 +673,10 @@
 			var e = this.editFor(key);
 			if (!e.ui) {
 				e.ui = { step: 0, page: 0, trial: 0 };
+				var deep = this.act3DeepStep(key);
+				if (deep > 0) {
+					e.ui.step = deep;
+				}
 			}
 			return e.ui;
 		};
@@ -471,7 +712,7 @@
 					title,
 					el('p', { className: 'tq-a3__goal', text: d.goal })
 				]),
-				heroArt()
+				this.act3BlocksPreview(key)
 			]));
 
 			var banner = this.act3Banners(key);
@@ -622,101 +863,580 @@
 			side.pct.textContent = Math.round(total / 9 * 100) + '%';
 		};
 
-		/* ---- Practice here (saves nothing) ---- */
+		/* ---- 0.15.0: robot marker, motion, blocks ---- */
+
+		function reducedMotion() {
+			return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+		}
+
+		/**
+		 * Plays count segments of ms each: draw(i, p) draws segment i at progress p (0-1); earlier
+		 * segments are complete. A new play on the same holder cancels the old one. Reduced motion:
+		 * the final picture at once.
+		 */
+		function play(holder, count, ms, draw, done) {
+			if (holder.anim) {
+				holder.anim.stop = true;
+			}
+			var job = { stop: false };
+			holder.anim = job;
+			if (!count) {
+				holder.anim = null;
+				if (done) {
+					done();
+				}
+				return job;
+			}
+			if (reducedMotion() || typeof window.requestAnimationFrame !== 'function') {
+				draw(count - 1, 1);
+				holder.anim = null;
+				if (done) {
+					done();
+				}
+				return job;
+			}
+			var i = 0;
+			var t0 = null;
+			function frame(ts) {
+				if (job.stop) {
+					return;
+				}
+				if (t0 === null) {
+					t0 = ts;
+				}
+				var p = Math.min(1, (ts - t0) / ms);
+				draw(i, p);
+				if (p >= 1) {
+					i++;
+					t0 = null;
+					if (i >= count) {
+						if (holder.anim === job) {
+							holder.anim = null;
+						}
+						if (done) {
+							done();
+						}
+						return;
+					}
+				}
+				window.requestAnimationFrame(frame);
+			}
+			window.requestAnimationFrame(frame);
+			return job;
+		}
+
+		/**
+		 * The one robot marker: the Robot picture (or the plugin's drawing), front facing up, with a
+		 * small front pointer, both inside the rotated part. Returns { node, set(x, y, a) }.
+		 */
+		App.prototype.act3Marker = function (size) {
+			var url = txt(this.t, 'robotUrl', '');
+			var half = size / 2;
+			var g = svgEl('g', { 'class': 'tq-a3-bot', 'aria-hidden': 'true' });
+			var rot = svgEl('g', { 'class': 'tq-a3-bot__rot' });
+			if (url) {
+				var img = svgEl('image', { x: -half, y: -half, width: size, height: size, preserveAspectRatio: 'xMidYMid meet' });
+				img.setAttribute('href', url);
+				rot.appendChild(img);
+			}
+			var tip = Math.max(5, Math.round(size * 0.13));
+			rot.appendChild(svgEl('path', { 'class': 'tq-a3-bot__tip', d: 'M0 ' + (-half - tip) + 'L' + tip + ' ' + (-half + tip * 0.6) + 'H' + (-tip) + 'Z', fill: '#fff', stroke: '#132241', 'stroke-width': 2, 'stroke-linejoin': 'round' }));
+			g.appendChild(rot);
+			return {
+				node: g,
+				set: function (x, y, a) {
+					g.setAttribute('transform', 'translate(' + Math.round(x * 10) / 10 + ' ' + Math.round(y * 10) / 10 + ')');
+					rot.setAttribute('transform', 'rotate(' + Math.round(a * 10) / 10 + ')');
+				}
+			};
+		};
+
+		/** A still picture of the robot facing a direction (Activity 2 one-turn question). */
+		App.prototype.act3Still = function (id, size) {
+			var pad = Math.round(size * 0.2);
+			var full = size + pad * 2;
+			var svg = svgEl('svg', { viewBox: '0 0 ' + full + ' ' + full, 'class': 'tq-a3__still', 'aria-hidden': 'true', focusable: 'false' });
+			var m = this.act3Marker(size);
+			m.set(full / 2, full / 2, dirAngle(id));
+			svg.appendChild(m.node);
+			return svg;
+		};
+
+		/** The words of a block: [word, direction, value, unit]. */
+		App.prototype.act3BlockParts = function (op, v) {
+			var t = this.t;
+			var turn = isTurn(op);
+			var dir = { drive_forward: 'dirForward', drive_reverse: 'dirReverse', turn_left: 'dirLeft', turn_right: 'dirRight' }[op] || '';
+			return [txt(t, turn ? 'blockTurn' : 'blockDrive', turn ? 'turn' : 'drive'), txt(t, dir, ''), v === null || v === undefined ? '' : String(v), txt(t, turn ? 'unitDeg' : 'unitMm', turn ? 'degrees' : 'mm')];
+		};
+
+		/** One blue motion block (read-only): drive forward for 200 mm, turn right for 90 degrees. */
+		App.prototype.act3Block = function (op, v) {
+			var parts = this.act3BlockParts(op, v);
+			return el('span', { className: 'tq-a3b', role: 'img', 'aria-label': blockText(this.act3Labels(), { op: op, v: v }) }, [
+				el('span', { className: 'tq-a3b__word', 'aria-hidden': 'true', text: parts[0] }),
+				el('span', { className: 'tq-a3b__field', 'aria-hidden': 'true', text: parts[1] }),
+				el('span', { className: 'tq-a3b__word', 'aria-hidden': 'true', text: txt(this.t, 'blockFor', 'for') }),
+				el('span', { className: 'tq-a3b__num', 'aria-hidden': 'true', text: parts[2] }),
+				el('span', { className: 'tq-a3b__word', 'aria-hidden': 'true', text: parts[3] })
+			]);
+		};
+
+		/** Connected blocks under "when started", in execution order, with a label. */
+		App.prototype.act3Stack = function (blocks, caption) {
+			var self = this;
+			var list = el('ol', { className: 'tq-a3b-stack__list' }, (blocks || []).map(function (b) {
+				return el('li', null, self.act3Block(b.op, b.v));
+			}));
+			return el('div', { className: 'tq-a3b-stack' }, [
+				caption ? el('small', { className: 'tq-a3b-stack__cap', text: caption }) : null,
+				el('span', { className: 'tq-a3b tq-a3b--hat', text: txt(this.t, 'whenStarted', 'when started') }),
+				list
+			]);
+		};
+
+		/** "Blocks you'll use" beside the title (replaces the robot-and-castle picture). */
+		App.prototype.act3BlocksPreview = function (key) {
+			var t = this.t;
+			var d = this.act3Def(key) || {};
+			var body;
+			if (d.flow === 'grid') {
+				body = this.act3Stack((d.program && d.program.blocks) || [], txt(t, 'yourProgram', 'Your program'));
+			} else {
+				var ex = d.flow === 'turns' ? [['turn_right', 90], ['turn_left', 90]] : [['drive_forward', 200], ['drive_reverse', 200]];
+				var self = this;
+				var kids = [el('small', { className: 'tq-a3b-stack__cap', text: txt(t, 'example', 'Example') })];
+				ex.forEach(function (e, i) {
+					if (i) {
+						kids.push(d.flow === 'turns' ? el('span', { className: 'tq-a3b-or', text: txt(t, 'or', 'or') }) : el('span', { className: 'tq-a3b-gap', 'aria-hidden': 'true' }));
+					}
+					kids.push(self.act3Block(e[0], e[1]));
+				});
+				body = el('div', { className: 'tq-a3b-examples' }, kids);
+			}
+			return el('aside', { className: 'tq-a3__uses', 'aria-label': txt(t, 'blocksTitle', "Blocks you'll use") }, [
+				el('b', { className: 'tq-a3__uses-title', text: txt(t, 'blocksTitle', "Blocks you'll use") }),
+				body
+			]);
+		};
+
+		/** Predict: the short instruction with its own button. */
+		App.prototype.act3PredictLaunch = function () {
+			var t = this.t;
+			return el('div', { className: 'tq-a3__launch tq-a3__launch--short' }, [
+				el('p', { className: 'tq-a3__launch-text', text: txt(t, 'predictLaunch', '') }),
+				this.externalLink('https://vr.vex.com/', txt(t, 'launchVex', 'Open VEXcode VR'), 'tq-a3__btn tq-a3__btn--dark tq-a3__launch-btn'),
+				el('small', { className: 'tq-a3__launch-help', text: txt(t, 'newTab', 'Opens in a new tab. Come back here to answer.') })
+			]);
+		};
+
+		/** Test my prediction and Check my understanding: the launch panel (the step heading). */
+		App.prototype.act3LaunchPanel = function (eyebrow) {
+			var t = this.t;
+			return el('div', { className: 'tq-a3__launch' }, [
+				el('p', { className: 'tq-a3__eyebrow', text: eyebrow }),
+				el('h2', { className: 'tq-a3__h2 tq-a3__launch-title', tabindex: '-1', text: txt(t, 'launchTitle', 'Open Castle Crasher in VEXcode VR') }),
+				this.externalLink('https://vr.vex.com/', txt(t, 'launchVex', 'Open VEXcode VR'), 'tq-a3__btn tq-a3__btn--dark tq-a3__launch-btn'),
+				el('p', { className: 'tq-a3__launch-text', text: txt(t, 'launchText', '') }),
+				el('small', { className: 'tq-a3__launch-help', text: txt(t, 'newTab', 'Opens in a new tab. Come back here to answer.') })
+			]);
+		};
+
+		/* ---- Practice here (saves nothing; never touches answers, predictions or progress) ---- */
 
 		App.prototype.act3Practice = function (key) {
+			var d = this.act3Def(key);
+			if (d.flow === 'turns') {
+				return this.act3PracticeTurns(key);
+			}
+			return d.flow === 'grid' ? this.act3PracticeGrid(key) : this.act3PracticeDrive(key);
+		};
+
+		/** Facing text such as "↑ North" for a heading. */
+		App.prototype.act3FacingText = function (a) {
+			var id = facingId(a);
+			return label(this.act3Labels().dirs, id) || (((Math.round(a) % 360) + 360) % 360) + '°';
+		};
+
+		/** Activity 1: one editable blue block; every try starts again at START. */
+		App.prototype.act3PracticeDrive = function (key) {
+			var self = this;
+			var t = this.t;
+			var d = this.act3Def(key);
+			var p = d.practice || {};
+			var base = 'tq-a3-p1-' + key;
+			var holder = {};
+			var details = el('details', { className: 'tq-a3__demo' }, [el('summary', { text: p.summary || '' })]);
+			details.appendChild(el('p', { text: txt(t, 'p1Intro', '') }));
+			var dirSel = el('select', { id: base + '-dir', className: 'tq-a3b__select', 'aria-label': txt(t, 'direction', 'Direction') }, [
+				el('option', { value: 'forward', text: txt(t, 'dirForward', 'forward') }),
+				el('option', { value: 'reverse', text: txt(t, 'dirReverse', 'reverse') })
+			]);
+			var mmSel = el('select', { id: base + '-mm', className: 'tq-a3b__select tq-a3b__select--num', 'aria-label': txt(t, 'distance', 'Distance') }, P1_MM.map(function (n) {
+				return el('option', { value: String(n), text: String(n) });
+			}));
+			mmSel.value = '200';
+			var block = el('div', { className: 'tq-a3b tq-a3b--edit' }, [
+				el('span', { className: 'tq-a3b__word', text: txt(t, 'blockDrive', 'drive') }),
+				dirSel,
+				el('span', { className: 'tq-a3b__word', text: txt(t, 'blockFor', 'for') }),
+				mmSel,
+				el('span', { className: 'tq-a3b__word', text: txt(t, 'unitMm', 'mm') })
+			]);
+			var W = 180;
+			var H = 300;
+			var cy = H / 2;
+			var scale = (H / 2 - 26) / 650;
+			var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'tq-a3__pmap tq-a3__pmap--strip', role: 'img' });
+			for (var mm = -600; mm <= 600; mm += 100) {
+				svg.appendChild(svgEl('path', { d: 'M24 ' + (cy - mm * scale) + 'H' + (W - 24), stroke: mm ? '#dbe6f1' : '#9fb6cc', 'stroke-width': 1 }));
+			}
+			var north = svgEl('text', { x: 8, y: 16, 'class': 'tq-a3__ptext' });
+			north.textContent = txt(t, 'northLong', '↑ North');
+			svg.appendChild(north);
+			svg.appendChild(svgEl('circle', { cx: W / 2, cy: cy, r: 7, fill: '#fff', stroke: '#00837b', 'stroke-width': 3 }));
+			var st = svgEl('text', { x: W / 2 + 34, y: cy + 5, 'class': 'tq-a3__ptext' });
+			st.textContent = txt(t, 'startCaps', 'START');
+			svg.appendChild(st);
+			var trail = svgEl('path', { d: '', stroke: '#0b8686', 'stroke-width': 5, 'stroke-linecap': 'round', fill: 'none' });
+			svg.appendChild(trail);
+			var bot = this.act3Marker(40);
+			svg.appendChild(bot.node);
+			var pos = el('p', { className: 'tq-a3__ppos' });
+			var live = el('p', { className: 'tq-work__sr', 'aria-live': 'polite' });
+			function paint(y, final) {
+				bot.set(W / 2, cy - y * scale, 0);
+				trail.setAttribute('d', y ? 'M' + W / 2 + ' ' + cy + 'V' + (cy - y * scale) : '');
+				var where = positionText(0, y, self.act3PosStrings());
+				pos.textContent = txt(t, 'positionTitle', 'Position from START') + ': ' + where + ' · ' + txt(t, 'facingTitle', 'Facing') + ': ' + self.act3FacingText(0);
+				svg.setAttribute('aria-label', fmt(txt(t, 'practiceMap', 'Practice map. %s'), pos.textContent));
+				if (final) {
+					live.textContent = fmt(txt(t, 'live', 'Position from START: %1$s. Facing %2$s.'), where, self.act3FacingText(0));
+				}
+			}
+			var tryBtn = el('button', { type: 'button', className: 'tq-a3__btn tq-a3__btn--go', text: txt(t, 'tryBlock', 'Try the block'), onclick: function () {
+				var r = practiceDrive(dirSel.value, parseInt(mmSel.value, 10));
+				paint(0, false); // One block, one result: the old trail is cleared.
+				play(holder, 1, 250 + r.mm, function (i, q) {
+					paint(r.y * q, q >= 1);
+				});
+			} });
+			var reset = el('button', { type: 'button', className: 'tq-a3__btn', text: txt(t, 'reset', 'Reset'), onclick: function () {
+				if (holder.anim) {
+					holder.anim.stop = true;
+					holder.anim = null;
+				}
+				dirSel.value = 'forward';
+				mmSel.value = '200';
+				paint(0, true);
+			} });
+			details.appendChild(el('div', { className: 'tq-a3__psplit' }, [
+				el('div', { className: 'tq-a3__pctl' }, [block, el('div', { className: 'tq-a3__row' }, [tryBtn, reset]), el('small', { text: txt(t, 'p1Foot', '') })]),
+				el('div', { className: 'tq-a3__pview' }, [svg, pos, live])
+			]));
+			paint(0, false);
+			return details;
+		};
+
+		/** Activity 2: the turn buttons of the content, the robot on the compass. */
+		App.prototype.act3PracticeTurns = function (key) {
+			var self = this;
 			var t = this.t;
 			var d = this.act3Def(key);
 			var p = d.practice || {};
 			var labels = this.act3Labels();
+			var holder = {};
+			var state = { a: 0 };
 			var details = el('details', { className: 'tq-a3__demo' }, [el('summary', { text: p.summary || '' })]);
-			details.appendChild(el('p', { text: p.intro || '' }));
-			var state = { x: 0, y: 0, d: 0 };
-
-			if (d.flow === 'turns') {
-				var needle = svgEl('g', { 'class': 'tq-a3__needle' });
-				var now = el('strong', { className: 'tq-a3__now', 'aria-live': 'polite' });
-				var paintTurn = function () {
-					needle.setAttribute('transform', 'rotate(' + state.d + ' 130 80)');
-					var dir = headingId(state.d);
-					now.textContent = fmt(txt(t, 'facingNow', 'Facing %s'), label(labels.dirs, dir) || (((state.d % 360) + 360) % 360) + '°');
-				};
-				var choice = el('div', { className: 'tq-a3__choice' }, (p.buttons || []).map(function (b) {
-					return el('button', { type: 'button', className: 'tq-a3__btn', text: b.label, onclick: function () {
-						state.d += b.op === 'turn_left' ? -b.v : b.v;
-						paintTurn();
-					} });
-				}));
-				var svg = svgEl('svg', { viewBox: '0 0 260 160', width: '260', 'class': 'tq-a3__compass', role: 'img', 'aria-label': txt(t, 'compass', 'Compass') });
-				svg.appendChild(svgEl('circle', { cx: 130, cy: 80, r: 51, fill: '#f4f9fd', stroke: '#b6c9dc' }));
-				svg.appendChild(svgEl('path', { d: 'M130 26V134M75 80H185', stroke: '#a5b8cc', 'stroke-dasharray': '4 4' }));
-				var names = [['n', 130, 17], ['s', 130, 154], ['w', 46, 85], ['e', 214, 85]];
-				names.forEach(function (n) {
-					var tx = svgEl('text', { x: n[1], y: n[2], 'text-anchor': 'middle', fill: '#132241', 'font-size': 13, 'font-weight': 700 });
-					var dl = (labels.dirs || []).filter(function (o) {
-						return o.id === n[0];
-					})[0];
-					tx.textContent = dl ? dl.name : n[0];
-					svg.appendChild(tx);
-				});
-				needle.appendChild(svgEl('rect', { x: 108, y: 57, width: 44, height: 46, rx: 11, fill: '#132241' }));
-				needle.appendChild(svgEl('path', { fill: '#06d5d9', d: 'M130 62l15 32-15-7-15 7Z' }));
-				svg.appendChild(needle);
-				details.appendChild(el('div', { className: 'tq-a3__split' }, [
-					el('div', null, [
-						el('b', { text: p.order_title || '' }),
-						el('p', { text: p.order || '' }),
-						choice,
-						el('button', { type: 'button', className: 'tq-a3__link', text: p.reset || '', onclick: function () {
-							state.d = 0;
-							paintTurn();
-						} })
-					]),
-					el('div', { className: 'tq-a3__center' }, [svg, el('br'), now])
-				]));
-				paintTurn();
-				return details;
+			details.appendChild(el('p', { text: txt(t, 'p2Intro', '') }));
+			var now = el('strong', { className: 'tq-a3__now', 'aria-live': 'polite' });
+			var svg = svgEl('svg', { viewBox: '0 0 260 160', width: '260', 'class': 'tq-a3__compass', role: 'img', 'aria-label': txt(t, 'compass', 'Compass') });
+			svg.appendChild(svgEl('circle', { cx: 130, cy: 80, r: 51, fill: '#f4f9fd', stroke: '#b6c9dc' }));
+			svg.appendChild(svgEl('path', { d: 'M130 26V134M75 80H185', stroke: '#a5b8cc', 'stroke-dasharray': '4 4' }));
+			[['n', 130, 17], ['s', 130, 154], ['w', 46, 85], ['e', 214, 85]].forEach(function (n) {
+				var tx = svgEl('text', { x: n[1], y: n[2], 'text-anchor': 'middle', 'class': 'tq-a3__ptext' });
+				var dl = (labels.dirs || []).filter(function (o) {
+					return o.id === n[0];
+				})[0];
+				tx.textContent = dl ? dl.name : n[0];
+				svg.appendChild(tx);
+			});
+			var bot = this.act3Marker(58);
+			svg.appendChild(bot.node);
+			function paint(a, final) {
+				bot.set(130, 80, a);
+				if (final) {
+					now.textContent = fmt(txt(t, 'facingNow', 'Facing %s'), self.act3FacingText(a));
+				}
 			}
-
-			var bot = svgEl('g', { 'class': 'tq-a3__bot' });
-			var info = el('small', { className: 'tq-a3__demo-info', 'aria-live': 'polite', text: txt(t, 'practiceStart', 'Start facing north ↑.') });
-			var paint = function (text) {
-				bot.setAttribute('transform', 'translate(' + state.x + ' ' + state.y + ') rotate(' + state.d + ' 120 62)');
-				info.textContent = text;
-			};
-			var row = el('div', { className: 'tq-a3__row' }, (p.buttons || []).map(function (b) {
+			function turnTo(to) {
+				var from = state.a;
+				state.a = to;
+				play(holder, 1, 300 + Math.abs(to - from) * 3, function (i, q) {
+					paint(from + (to - from) * q, q >= 1);
+				});
+			}
+			var choice = el('div', { className: 'tq-a3__choice' }, (p.buttons || []).map(function (b) {
 				return el('button', { type: 'button', className: 'tq-a3__btn', text: b.label, onclick: function () {
-					if (isTurn(b.op)) {
-						state.d += b.op === 'turn_left' ? -b.v : b.v;
-					} else {
-						var sign = b.op === 'drive_reverse' ? -1 : 1;
-						var nx = state.x + Math.round(Math.sin(state.d * Math.PI / 180) * 36) * sign;
-						var ny = state.y - Math.round(Math.cos(state.d * Math.PI / 180) * 36) * sign;
-						if (Math.abs(nx) > 95 || Math.abs(ny) > 41) {
-							info.textContent = txt(t, 'practiceFar', 'Reset the mini demo to try again.');
-							return;
-						}
-						state.x = nx;
-						state.y = ny;
-					}
-					paint(fmt(txt(t, 'practiceInfo', '%1$s · Heading %2$s°'), b.label, ((state.d % 360) + 360) % 360));
+					turnTo(state.a + (b.op === 'turn_left' ? -b.v : b.v));
 				} });
 			}));
-			row.appendChild(el('button', { type: 'button', className: 'tq-a3__btn', text: txt(t, 'reset', 'Reset'), onclick: function () {
-				state.x = 0;
-				state.y = 0;
-				state.d = 0;
-				paint(txt(t, 'practiceReset', 'Reset · Heading 0°'));
-			} }));
-			details.appendChild(row);
-			var svg2 = svgEl('svg', { viewBox: '0 0 240 124', 'class': 'tq-a3__demo-svg', 'aria-hidden': 'true', focusable: 'false' });
-			svg2.appendChild(svgEl('path', { d: 'M120 5V119M15 62H225', stroke: '#b1cad6', 'stroke-dasharray': '3 3' }));
-			svg2.appendChild(svgEl('circle', { cx: 120, cy: 62, r: 5, fill: 'teal' }));
-			bot.appendChild(svgEl('rect', { x: 106, y: 47, width: 28, height: 30, rx: 8, fill: '#132241' }));
-			bot.appendChild(svgEl('path', { fill: '#06d5d9', d: 'M120 50l9 19-9-4-9 4Z' }));
-			svg2.appendChild(bot);
-			details.appendChild(svg2);
-			details.appendChild(info);
+			details.appendChild(el('div', { className: 'tq-a3__split' }, [
+				el('div', null, [
+					el('b', { text: p.order_title || '' }),
+					el('p', { text: p.order || '' }),
+					choice,
+					el('button', { type: 'button', className: 'tq-a3__link', text: p.reset || '', onclick: function () {
+						if (holder.anim) {
+							holder.anim.stop = true;
+							holder.anim = null;
+						}
+						state.a = 0;
+						paint(0, true);
+					} })
+				]),
+				el('div', { className: 'tq-a3__center' }, [svg, el('br'), now])
+			]));
+			paint(0, true);
+			return details;
+		};
+
+		App.prototype.act3PosStrings = function () {
+			var t = this.t;
+			return { atStart: txt(t, 'atStart', 'At START'), posN: txt(t, 'posN', ''), posS: txt(t, 'posS', ''), posE: txt(t, 'posE', ''), posW: txt(t, 'posW', ''), and: txt(t, 'and', ' and '), quadrant: txt(t, 'quadrant', '') };
+		};
+
+		/** Activity 3: distance, turns, drive, reset; growing trail; compass; position; Try it. */
+		App.prototype.act3PracticeGrid = function (key) {
+			var self = this;
+			var t = this.t;
+			var labels = this.act3Labels();
+			var base = 'tq-a3-p3-' + key;
+			var holder = {};
+			var state = { x: 0, y: 0, a: 0, moves: [] };
+			var details = el('details', { className: 'tq-a3__demo tq-a3__demo--grid' }, [el('summary', { text: txt(t, 'p3Summary', '') })]);
+			details.appendChild(el('p', null, [el('b', { text: txt(t, 'p3Lead', '') }), ' ' + txt(t, 'p3Intro', '')]));
+			var mmSel = el('select', { id: base + '-mm', className: 'tq-a3__select' }, P3_MM.map(function (n) {
+				return el('option', { value: String(n), text: n + ' ' + txt(t, 'unitMm', 'mm') });
+			}));
+			mmSel.value = '100';
+			var driveBtn = el('button', { type: 'button', className: 'tq-a3__btn tq-a3__btn--go' });
+			function driveLabel() {
+				driveBtn.textContent = fmt(txt(t, 'driveMm', 'Drive forward %s mm'), mmSel.value);
+			}
+			mmSel.addEventListener('change', driveLabel); // Changing the distance alone never moves the robot.
+			driveLabel();
+			var W = 320;
+			var H = 300;
+			var svg = svgEl('svg', { viewBox: '0 0 ' + W + ' ' + H, 'class': 'tq-a3__pmap', role: 'img' });
+			var scaleKey = el('small', { className: 'tq-a3__pscale' });
+			var list = el('ol', { className: 'tq-a3__moves', 'aria-label': txt(t, 'movesTitle', 'Your moves') });
+			var compass = el('div', { className: 'tq-a3__c8', role: 'group', 'aria-label': txt(t, 'compass', 'Compass') });
+			var cells = {};
+			[['nw', '↖', 'Northwest', 'NW'], ['n', '↑', 'North', 'N'], ['ne', '↗', 'Northeast', 'NE'], ['w', '←', 'West', 'W'], ['c', '', '', ''], ['e', '→', 'East', 'E'], ['sw', '↙', 'Southwest', 'SW'], ['s', '↓', 'South', 'S'], ['se', '↘', 'Southeast', 'SE']].forEach(function (c) {
+				var name = c[2];
+				if (c[0].length === 1 && c[0] !== 'c') {
+					var dl = (labels.dirs || []).filter(function (o) {
+						return o.id === c[0];
+					})[0];
+					name = dl ? dl.name : name;
+				}
+				var cell = el('span', { className: 'tq-a3__c8-cell tq-a3__c8-cell--' + c[0] }, c[0] === 'c' ? [] : [el('span', { className: 'tq-a3__c8-arrow', 'aria-hidden': 'true', text: c[1] }), el('span', { className: 'tq-a3__c8-name', text: name + ' (' + c[3] + ')' })]);
+				cells[c[0]] = cell;
+				compass.appendChild(cell);
+			});
+			var centre = svgEl('svg', { viewBox: '0 0 48 48', 'class': 'tq-a3__c8-bot', 'aria-hidden': 'true', focusable: 'false' });
+			var mini = this.act3Marker(30);
+			centre.appendChild(mini.node);
+			cells.c.appendChild(centre);
+			var posText = el('p', { className: 'tq-a3__ppos' });
+			var faceText = el('p', { className: 'tq-a3__ppos' });
+			var live = el('p', { className: 'tq-work__sr', 'aria-live': 'polite' });
+
+			function frameOf(st) {
+				var xs = [0];
+				var ys = [0];
+				st.moves.forEach(function (m) {
+					if (m.kind === 'drive') {
+						xs.push(m.x2);
+						ys.push(m.y2);
+					}
+				});
+				var minX = Math.min.apply(null, xs) - 150;
+				var maxX = Math.max.apply(null, xs) + 150;
+				var minY = Math.min.apply(null, ys) - 150;
+				var maxY = Math.max.apply(null, ys) + 150;
+				var s = Math.min((W - 24) / (maxX - minX), (H - 40) / (maxY - minY), 0.45);
+				return { s: s, ox: W / 2 - s * (minX + maxX) / 2, oy: (H + 8) / 2 + s * (minY + maxY) / 2 };
+			}
+
+			function draw(st, last, q) {
+				var f = frameOf(st);
+				function px(x, y) {
+					return [f.ox + f.s * x, f.oy - f.s * y];
+				}
+				svg.textContent = '';
+				var step = f.s * 100 >= 14 ? 100 : 200;
+				var gx0 = Math.floor(-f.ox / f.s / step) * step;
+				for (var gx = gx0; f.ox + f.s * gx <= W; gx += step) {
+					svg.appendChild(svgEl('path', { d: 'M' + (f.ox + f.s * gx) + ' 0V' + H, stroke: '#e1e9f2', 'stroke-width': 1 }));
+				}
+				var gy0 = Math.floor((f.oy - H) / f.s / step) * step;
+				for (var gy = gy0; f.oy - f.s * gy >= 0; gy += step) {
+					svg.appendChild(svgEl('path', { d: 'M0 ' + (f.oy - f.s * gy) + 'H' + W, stroke: '#e1e9f2', 'stroke-width': 1 }));
+				}
+				scaleKey.textContent = fmt(txt(t, 'scaleKey', 'Each square is %s mm'), step);
+				var nt = svgEl('text', { x: 8, y: 16, 'class': 'tq-a3__ptext' });
+				nt.textContent = txt(t, 'northLong', '↑ North');
+				svg.appendChild(nt);
+				var s0 = px(0, 0);
+				svg.appendChild(svgEl('circle', { cx: s0[0], cy: s0[1], r: 8, fill: '#fff', stroke: '#00837b', 'stroke-width': 3 }));
+				var stx = svgEl('text', { x: s0[0], y: s0[1] + 44, 'text-anchor': 'middle', 'class': 'tq-a3__ptext tq-a3__ptext--start' });
+				stx.textContent = txt(t, 'startCaps', 'START');
+				svg.appendChild(stx);
+				var pose = { x: 0, y: 0, a: 0 };
+				var seen = {};
+				st.moves.forEach(function (m, i) {
+					var part = i === last ? q : (i < last ? 1 : 0);
+					if (part <= 0) {
+						return;
+					}
+					if (m.kind === 'drive') {
+						var x = m.x1 + (m.x2 - m.x1) * part;
+						var y = m.y1 + (m.y2 - m.y1) * part;
+						var a = px(m.x1, m.y1);
+						var b = px(x, y);
+						svg.appendChild(svgEl('path', { d: 'M' + a[0] + ' ' + a[1] + 'L' + b[0] + ' ' + b[1], stroke: '#0b8686', 'stroke-width': 4, 'stroke-linecap': 'round' }));
+						var key2 = [m.x1, m.y1, m.x2, m.y2].join(',');
+						var back = [m.x2, m.y2, m.x1, m.y1].join(',');
+						var off = seen[back] ? 7 : 0; // A retraced path: arrowheads side by side.
+						seen[key2] = true;
+						var dx = b[0] - a[0];
+						var dy = b[1] - a[1];
+						var len = Math.sqrt(dx * dx + dy * dy);
+						if (len > 16) {
+							var ux = dx / len;
+							var uy = dy / len;
+							var mx = a[0] + dx * 0.45 - uy * off;
+							var my = a[1] + dy * 0.45 + ux * off;
+							svg.appendChild(svgEl('path', { d: 'M' + (mx + ux * 7) + ' ' + (my + uy * 7) + 'L' + (mx - ux * 5 - uy * 6) + ' ' + (my - uy * 5 + ux * 6) + 'L' + (mx - ux * 5 + uy * 6) + ' ' + (my - uy * 5 - ux * 6) + 'Z', fill: '#064f4f' }));
+							if (part >= 1 && len >= 90) {
+								var lt = svgEl('text', { x: a[0] + dx / 2 + uy * 32, y: a[1] + dy / 2 - ux * 16 + 4, 'text-anchor': 'middle', 'class': 'tq-a3__ptext tq-a3__ptext--mm' });
+								lt.textContent = m.mm + ' ' + txt(t, 'unitMm', 'mm');
+								svg.appendChild(lt);
+							}
+						}
+						pose = { x: x, y: y, a: m.a };
+					} else {
+						pose = { x: m.x, y: m.y, a: m.from + (m.to - m.from) * part };
+					}
+				});
+				// The latest curved arrow at each turning spot (consecutive turns keep the last one).
+				for (var k = 0; k < st.moves.length; k++) {
+					var m2 = st.moves[k];
+					var nextTurnHere = st.moves[k + 1] && st.moves[k + 1].kind !== 'drive';
+					if (m2.kind === 'drive' || nextTurnHere || k > last) {
+						continue;
+					}
+					var c = px(m2.x, m2.y);
+					var r = 22;
+					var right = m2.kind === 'right';
+					var th0 = (m2.from + (right ? -40 : 40)) * Math.PI / 180;
+					var th1 = (m2.from + (right ? 50 : -50)) * Math.PI / 180;
+					var p0 = [c[0] + r * Math.sin(th0), c[1] - r * Math.cos(th0)];
+					var p1 = [c[0] + r * Math.sin(th1), c[1] - r * Math.cos(th1)];
+					svg.appendChild(svgEl('path', { d: 'M' + p0[0] + ' ' + p0[1] + 'A' + r + ' ' + r + ' 0 0 ' + (right ? 1 : 0) + ' ' + p1[0] + ' ' + p1[1], fill: 'none', stroke: '#8a3ffc', 'stroke-width': 3 }));
+					var tx = right ? Math.cos(th1) : -Math.cos(th1);
+					var ty = right ? Math.sin(th1) : -Math.sin(th1);
+					svg.appendChild(svgEl('path', { d: 'M' + (p1[0] + tx * 7) + ' ' + (p1[1] + ty * 7) + 'L' + (p1[0] - tx * 4 - ty * 6) + ' ' + (p1[1] - ty * 4 + tx * 6) + 'L' + (p1[0] - tx * 4 + ty * 6) + ' ' + (p1[1] - ty * 4 - tx * 6) + 'Z', fill: '#8a3ffc' }));
+				}
+				var bot = self.act3Marker(Math.max(30, Math.min(48, f.s * 160)));
+				var bp = px(pose.x, pose.y);
+				bot.set(bp[0], bp[1], pose.a);
+				svg.appendChild(bot.node);
+				return pose;
+			}
+
+			function paintText(st, final) {
+				var where = positionText(st.x, st.y, self.act3PosStrings());
+				var face = facingId(st.a);
+				Object.keys(cells).forEach(function (k) {
+					cells[k].classList.toggle('tq-a3__c8-cell--on', k === face);
+				});
+				mini.set(24, 24, st.a);
+				posText.textContent = '';
+				posText.appendChild(el('b', { text: txt(t, 'positionTitle', 'Position from START') + ': ' }));
+				posText.appendChild(document.createTextNode(where));
+				faceText.textContent = '';
+				faceText.appendChild(el('b', { text: txt(t, 'facingTitle', 'Facing') + ': ' }));
+				faceText.appendChild(document.createTextNode(self.act3FacingText(st.a)));
+				svg.setAttribute('aria-label', fmt(txt(t, 'practiceMap', 'Practice map. %s'), where + ' · ' + self.act3FacingText(st.a)));
+				list.textContent = '';
+				if (!st.moves.length) {
+					list.appendChild(el('li', { className: 'tq-a3__moves-none', text: txt(t, 'noMoves', 'No moves yet.') }));
+				}
+				st.moves.forEach(function (m) {
+					var text = m.kind === 'drive' ? fmt(txt(t, 'moveDrive', 'Drive forward %1$s mm %2$s'), m.mm, (label(labels.dirs, m.dir) || '').replace(/^\S+\s/, '').toLowerCase()) : txt(t, m.kind === 'left' ? 'turnLeft90' : 'turnRight90', '');
+					list.appendChild(el('li', { text: text }));
+				});
+				if (final) {
+					live.textContent = fmt(txt(t, 'live', 'Position from START: %1$s. Facing %2$s.'), where, self.act3FacingText(st.a));
+				}
+			}
+
+			function act(action) {
+				if (holder.anim) {
+					return; // One move at a time.
+				}
+				var next = practiceMove(state, action, parseInt(mmSel.value, 10));
+				var last = next.moves.length - 1;
+				var m = next.moves[last];
+				state = next;
+				play(holder, 1, m.kind === 'drive' ? 300 + m.mm * 1.5 : 450, function (i, q) {
+					draw(next, last, q);
+					if (q >= 1) {
+						paintText(next, true);
+					}
+				});
+			}
+			var controls = el('div', { className: 'tq-a3__pctl' }, [
+				el('div', { className: 'tq-a3__field' }, [el('label', { className: 'tq-a3__label', 'for': base + '-mm', text: txt(t, 'distance', 'Distance') }), mmSel]),
+				el('div', { className: 'tq-a3__pbtns' }, [
+					el('button', { type: 'button', className: 'tq-a3__btn', text: txt(t, 'turnLeft90', 'Turn left 90°'), onclick: function () {
+						act('left');
+					} }),
+					driveBtn,
+					el('button', { type: 'button', className: 'tq-a3__btn', text: txt(t, 'turnRight90', 'Turn right 90°'), onclick: function () {
+						act('right');
+					} }),
+					el('button', { type: 'button', className: 'tq-a3__btn', text: txt(t, 'reset', 'Reset'), onclick: function () {
+						if (holder.anim) {
+							holder.anim.stop = true;
+							holder.anim = null;
+						}
+						state = { x: 0, y: 0, a: 0, moves: [] };
+						mmSel.value = '100';
+						driveLabel();
+						draw(state, -1, 1);
+						paintText(state, true);
+					} })
+				])
+			]);
+			driveBtn.addEventListener('click', function () {
+				act('drive');
+			});
+			details.appendChild(el('div', { className: 'tq-a3__psplit tq-a3__psplit--grid' }, [
+				el('div', { className: 'tq-a3__pview' }, [controls, svg, scaleKey, el('b', { className: 'tq-a3__moves-title', text: txt(t, 'movesTitle', 'Your moves') }), list]),
+				el('div', { className: 'tq-a3__pside' }, [compass, posText, faceText, live])
+			]));
+			details.appendChild(el('div', { className: 'tq-a3__tryit' }, [
+				el('b', { text: txt(t, 'tryItTitle', 'Try it') }),
+				el('p', { text: txt(t, 'tryIt', '') }),
+				el('p', { className: 'tq-a3__starter', text: txt(t, 'starter', '') }),
+				el('p', { text: txt(t, 'tryAfter', '') })
+			]));
+			draw(state, -1, 1);
+			paintText(state, false);
 			return details;
 		};
 
@@ -773,6 +1493,12 @@
 				}
 			}
 			card.appendChild(this.act3Foot(key));
+			if (this.editFor(key).need) {
+				// 0.15.0: the missing-work notice stays at the top of the card until it is done.
+				this.editFor(key).need.list = this.act3NeedNow(key);
+				card.insertBefore(this.act3NoticeEl(key), card.firstChild);
+				this.act3MarkTarget(key);
+			}
 			card.setAttribute('aria-labelledby', 'tq-a3-tab-' + ui.step);
 			this.act3PaintSide();
 			var self = this;
@@ -802,14 +1528,15 @@
 					'aria-selected': ui.step === i ? 'true' : 'false',
 					'aria-controls': 'tq-a3-panel',
 					tabindex: ui.step === i ? '0' : '-1',
-					disabled: gate,
 					onclick: function () {
+						if (gate && !self.act3ReadOnly(key)) {
+							// 0.15.0: never disabled; says what to finish first.
+							self.act3NeedStart(key, nextMissing(self.editFor(key).values, 0, true), 'next', { page: ui.page || 0, toTest: true });
+							return;
+						}
 						self.act3Go(key, i);
 					}
 				}, [el('span', { className: 'tq-a3__tab-mark', text: done[i] ? '✓' : (i + 1) + ' ·' }), ' ', el('span', { text: name }), done[i] ? el('span', { className: 'tq-work__sr', text: ' ' + txt(t, 'done', '(done)') }) : null]);
-				if (gate) {
-					b.setAttribute('title', txt(t, 'testGate', 'Make all three predictions first.'));
-				}
 				buttons.push(b);
 				list.appendChild(b);
 			});
@@ -947,23 +1674,6 @@
 
 		/* ---- Small parts ---- */
 
-		function heroArt() {
-			var svg = svgEl('svg', { viewBox: '0 0 200 102', 'class': 'tq-a3__art-svg', 'aria-hidden': 'true', focusable: 'false' });
-			svg.appendChild(svgEl('path', { d: 'M8 92H194', stroke: '#aac9d7', 'stroke-width': 2.5 }));
-			svg.appendChild(svgEl('path', { d: 'M70 80C95 70 105 74 112 84', stroke: '#00a9ac', 'stroke-width': 2.5, 'stroke-dasharray': '5 4', fill: 'none' }));
-			svg.appendChild(svgEl('path', { d: 'M112 91V44h10v8h9v-8h9v20h14V44h10v8h9v-8h9v47Z', fill: '#d1e6fa', stroke: '#132241', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
-			svg.appendChild(svgEl('path', { d: 'M140 91V79a7 7 0 0 1 14 0V91', fill: '#132241' }));
-			svg.appendChild(svgEl('path', { d: 'M147 44V12l22 7-22 6', fill: '#ff9c68', stroke: '#132241', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
-			svg.appendChild(svgEl('rect', { x: 16, y: 50, width: 46, height: 30, rx: 10, fill: '#06d5d9', stroke: '#132241', 'stroke-width': 2.5 }));
-			svg.appendChild(svgEl('rect', { x: 23, y: 57, width: 32, height: 15, rx: 7, fill: '#132241' }));
-			svg.appendChild(svgEl('path', { d: 'M32 61v6M46 61v6', stroke: '#fff', 'stroke-width': 4 }));
-			svg.appendChild(svgEl('path', { d: 'M39 50V39', stroke: '#132241', 'stroke-width': 2.5 }));
-			svg.appendChild(svgEl('circle', { cx: 39, cy: 36, r: 4, fill: '#ffcc58', stroke: '#132241', 'stroke-width': 2 }));
-			svg.appendChild(svgEl('rect', { x: 11, y: 80, width: 56, height: 10, rx: 5, fill: '#96b9da', stroke: '#132241', 'stroke-width': 2 }));
-			svg.appendChild(svgEl('path', { d: 'M84 18l4 10 10 4-10 4-4 10-4-10-10-4 10-4Z', fill: '#ffbf38' }));
-			return svg;
-		}
-
 		App.prototype.act3Field = function (field, node) {
 			this.refs.fields = this.refs.fields || {};
 			if (!this.refs.fields[field]) {
@@ -985,6 +1695,7 @@
 			this.onEdit(key);
 			this.act3PaintSide();
 			this.act3PaintTabs(key);
+			this.act3NeedRecheck(key);
 		};
 
 		App.prototype.act3PaintTabs = function (key) {
@@ -1001,9 +1712,6 @@
 				var mark = b.querySelector('.tq-a3__tab-mark');
 				if (mark) {
 					mark.textContent = done[i] ? '✓' : (i + 1) + ' ·';
-				}
-				if (d.flow === 'turns' && i === 1 && ui.step !== 1) {
-					b.disabled = !allPredicted(v) && !(item && item.status !== 'draft' && item.status !== 'revision');
 				}
 			});
 		};
@@ -1058,29 +1766,28 @@
 			return el('div', { className: 'tq-a3__field' }, [el('label', { className: 'tq-a3__label', 'for': id, text: labelText }), area]);
 		};
 
+		/** The program panel: connected blue blocks in execution order (read-only). */
 		App.prototype.act3Code = function (key, step) {
 			var t = this.t;
 			var d = this.act3Def(key);
-			var labels = this.act3Labels();
 			var prog = d.program || {};
 			return el('div', { className: 'tq-a3__code' }, [
-				el('h3', { className: 'tq-a3__h3', text: prog.title || '' }),
+				el('h3', { className: 'tq-a3__h3', text: txt(t, 'yourProgram', 'Your program') }),
 				el('small', { text: txt(t, 'startNorth', 'Start facing north ↑') }),
-				el('ol', { className: 'tq-a3__blocks' }, (prog.blocks || []).map(function (b, i) {
-					return el('li', { className: 'tq-a3__block' + (isTurn(b.op) ? ' tq-a3__block--turn' : ''), text: (i + 1) + '. ' + blockText(labels, b) });
-				})),
-				el('small', { text: step === 0 ? prog.predict_note : prog.test_note })
+				this.act3Stack(prog.blocks || [], ''),
+				el('small', { className: 'tq-a3__code-note', text: step === 0 ? prog.predict_note : txt(t, 'testRun', prog.test_note) })
 			]);
 		};
 
+		/** The official VEX activity (secondary; the launch button is in the launch panel). */
 		App.prototype.act3VexLinks = function (key) {
 			var t = this.t;
 			var d = this.act3Def(key);
 			return el('p', { className: 'tq-a3__links' }, [
-				this.externalLink('https://vr.vex.com/', txt(t, 'openVex', 'Open VEXcode VR'), 'tq-a3__btn tq-a3__btn--dark'),
 				this.externalLink(d.vex_link, txt(t, 'official', 'Official VEX activity'), 'tq-a3__btn')
 			]);
 		};
+
 
 		App.prototype.act3PredictionText = function (key) {
 			var d = this.act3Def(key);
@@ -1110,12 +1817,14 @@
 		/* ---- Steps: drive and grid (Activities 1 and 3) ---- */
 
 		App.prototype.act3Predict = function (key) {
-			var self = this;
 			var t = this.t;
 			var d = this.act3Def(key);
 			var v = this.editFor(key).values;
 			var labels = this.act3Labels();
-			var right = el('div', null, this.act3Head(txt(t, 'q1', 'Question 1 · Predict'), d.predict.prompt));
+			var right = el('div', { className: 'tq-a3__answers' }, [
+				el('p', { className: 'tq-a3__side-label', text: txt(t, 'whatThink', 'What do you think will happen?') }),
+				el('h2', { className: 'tq-a3__h2', tabindex: '-1', text: d.predict.prompt })
+			]);
 			var faceId = 'tq-a3-' + key + '-predq';
 			if (d.flow === 'grid') {
 				right.appendChild(el('p', { text: d.predict.grid_step }));
@@ -1139,9 +1848,13 @@
 			}, function (s) {
 				v.reason = s;
 			}));
-			void self;
-			return el('div', { className: 'tq-a3__split' }, [this.act3Code(key, 0), right]);
+			return el('div', null, [
+				el('p', { className: 'tq-a3__eyebrow', text: txt(t, 'q1', 'Question 1 · Predict') }),
+				this.act3PredictLaunch(),
+				el('div', { className: 'tq-a3__split' }, [this.act3Code(key, 0), right])
+			]);
 		};
+
 
 		/** Activity 3 grid: one tab stop, arrow keys move, Enter or Space chooses. */
 		App.prototype.act3Grid = function (key) {
@@ -1227,8 +1940,9 @@
 				el('div', { className: 'tq-a3__box' }, [el('b', { text: txt(t, 'myPrediction', 'My prediction') }), el('br'), this.act3PredictionText(key)]),
 				this.act3VexLinks(key)
 			]);
-			var right = el('div', null, [
+			var right = el('div', { className: 'tq-a3__answers' }, [
 				el('label', { className: 'tq-a3__tick', 'for': ranId }, [this.act3Field('ran', ran), ' ', d.test.ran]),
+				el('h3', { className: 'tq-a3__h3 tq-a3__saw', text: txt(t, 'sawTitle', 'What did you see in VEXcode VR?') }),
 				this.act3Select(key, 'where', d.test.where_label, d.test.where || [], function () {
 					return v.where;
 				}, function (s) {
@@ -1250,35 +1964,36 @@
 					v.explain = s;
 				})
 			]);
-			return el('div', null, this.act3Head(txt(t, 'q2', 'Question 2 · Test my prediction'), d.test.title, d.test.intro).concat([el('div', { className: 'tq-a3__split' }, [left, right])]));
+			return el('div', null, [this.act3LaunchPanel(txt(t, 'q2', 'Question 2 · Test my prediction')), el('div', { className: 'tq-a3__split' }, [left, right])]);
 		};
 
 		App.prototype.act3Apply = function (key, read) {
 			var t = this.t;
 			var d = this.act3Def(key);
 			var item = this.items[key];
-			var parts;
+			var parts = [this.act3LaunchPanel(txt(t, 'q3', 'Question 3 · Check my understanding')), el('p', { className: 'tq-a3__guide', text: txt(t, 'checkGuide', 'Choose your answer first. Then try it in VEXcode VR.') })];
 			if (d.flow === 'grid') {
-				parts = this.act3Head(txt(t, 'q3', 'Question 3 · Check my understanding'), d.apply.title, d.apply.intro);
-				parts.push(el('div', { className: 'tq-a3__box', text: d.apply.box }));
 				var map = el('div', { className: 'tq-a3__map', 'aria-live': 'polite' });
 				this.refs.a3map = map;
 				var labels = this.act3Labels();
-				var right = el('div', null, [
+				var right = el('div', { className: 'tq-a3__answers' }, [
 					el('div', { className: 'tq-a3__code' }, [
 						el('h3', { className: 'tq-a3__h3', text: d.apply.done }),
-						el('ol', { className: 'tq-a3__blocks' }, ((d.program && d.program.blocks) || []).map(function (b, i) {
-							return el('li', { className: 'tq-a3__block' + (isTurn(b.op) ? ' tq-a3__block--turn' : ''), text: (i + 1) + '. ' + blockText(labels, b) });
-						}))
+						this.act3Stack((d.program && d.program.blocks) || [], '')
 					]),
 					el('h3', { className: 'tq-a3__h3 tq-a3__h3--gap', text: d.apply.add_title }),
 					el('small', { text: d.apply.hint }),
 					this.act3Rows(key, read)
 				]);
-				parts.push(el('div', { className: 'tq-a3__split' }, [el('div', null, map), right]));
+				void labels;
+				parts.push(el('div', { className: 'tq-a3__split' }, [el('div', null, [
+					el('h3', { className: 'tq-a3__h3', text: d.apply.title }),
+					el('p', { text: d.apply.intro }),
+					el('div', { className: 'tq-a3__box', text: d.apply.box }),
+					map
+				]), right]));
 				this.act3PaintMap(key);
 			} else {
-				parts = this.act3Head(txt(t, 'q3', 'Question 3 · Check my understanding'), d.apply.prompt);
 				var result = el('div', { className: 'tq-a3__result', 'aria-live': 'polite' });
 				this.refs.a3result = result;
 				var self = this;
@@ -1286,8 +2001,8 @@
 					self.act3Preview(key);
 				} });
 				parts.push(el('div', { className: 'tq-a3__split' }, [
-					el('div', null, el('div', { className: 'tq-a3__box', text: d.apply.note })),
-					el('div', null, [el('h3', { className: 'tq-a3__h3', text: d.apply.title }), this.act3Rows(key, read), see, result])
+					el('div', null, [el('h3', { className: 'tq-a3__h3', text: d.apply.prompt }), el('div', { className: 'tq-a3__box', text: d.apply.note }), result]),
+					el('div', { className: 'tq-a3__answers' }, [el('h3', { className: 'tq-a3__h3', text: d.apply.title }), this.act3Rows(key, read), see])
 				]));
 			}
 			if (item && (item.status === 'submitted' || item.status === 'verified')) {
@@ -1435,11 +2150,11 @@
 				out.appendChild(el('p', { className: 'tq-a3__soft', text: fmt(txt(t, 'previewNeed', 'Choose the block and type a whole number from %1$s to %2$s.'), DRIVE.min, DRIVE.max) }));
 				return;
 			}
-			this.act3DrawRoute(out, d, v.blocks);
+			this.act3DrawRoute(out, d, v.blocks, { marker: true });
 		};
 
 		/** Route preview drawing (Activity 1), also used by the teacher's card. */
-		App.prototype.act3DrawRoute = function (out, d, blocks) {
+		App.prototype.act3DrawRoute = function (out, d, blocks, opts) {
 			var t = this.t;
 			var start = d.apply.start || { x: 0, y: 0, heading: 0 };
 			var r = simulate(start, blocks);
@@ -1463,7 +2178,22 @@
 				return p.join(',');
 			}).join(' '), fill: 'none', stroke: '#a33d91', 'stroke-width': 4, 'stroke-dasharray': '6 4' }));
 			var last = pts[pts.length - 1];
-			svg.appendChild(svgEl('path', { transform: 'translate(' + last[0] + ' ' + last[1] + ') rotate(' + r.d + ')', d: 'M0 -13L10 10L0 5L-10 10Z', fill: '#132241' }));
+			if (opts && opts.marker) {
+				// 0.15.0: the robot marker replays the block (learner screen only; the teacher's card keeps the arrow).
+				var bot = this.act3Marker(34);
+				var ps = poses(start, blocks).map(function (q) {
+					return [130 + q.x * 103 / m, 130 - q.y * 103 / m, q.a];
+				});
+				svg.appendChild(bot.node);
+				bot.set(ps[0][0], ps[0][1], ps[0][2]);
+				play(this.act3Anim(), ps.length - 1, 600, function (i, q) {
+					var a = ps[i];
+					var b = ps[i + 1];
+					bot.set(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q);
+				});
+			} else {
+				svg.appendChild(svgEl('path', { transform: 'translate(' + last[0] + ' ' + last[1] + ') rotate(' + r.d + ')', d: 'M0 -13L10 10L0 5L-10 10Z', fill: '#132241' }));
+			}
 			var where = coordText(r.x, r.y, t) || txt(t, 'atStart', 'At START');
 			out.appendChild(el('div', { className: 'tq-a3__box' }, [
 				el('b', { text: txt(t, 'routePreview', 'Route preview') }),
@@ -1479,11 +2209,11 @@
 			if (!map) {
 				return;
 			}
-			this.act3DrawMap(map, this.act3Def(key), this.editFor(key).values.blocks, 'tq-a3-squares');
+			this.act3DrawMap(map, this.act3Def(key), this.editFor(key).values.blocks, 'tq-a3-squares', { marker: true });
 		};
 
 		/** The home map drawing (Activity 3), also used by the teacher's card. */
-		App.prototype.act3DrawMap = function (map, d, blocks, patternId) {
+		App.prototype.act3DrawMap = function (map, d, blocks, patternId, opts) {
 			var t = this.t;
 			var v = { blocks: blocks };
 			var labels = this.act3Labels();
@@ -1549,10 +2279,25 @@
 			svg.appendChild(svgEl('circle', { cx: cx, cy: cy, r: 11, fill: '#fff', stroke: '#00837b', 'stroke-width': 4 }));
 			svg.appendChild(svgEl('polyline', { points: line(homePts), fill: 'none', stroke: '#fff', 'stroke-width': 5 }));
 			svg.appendChild(svgEl('polyline', { points: line(homePts), fill: 'none', stroke: '#b42877', 'stroke-width': 4, 'stroke-dasharray': '9 4' }));
-			var g = svgEl('g', { transform: 'translate(' + robot[0] + ' ' + robot[1] + ') rotate(' + home.d + ')' });
-			g.appendChild(svgEl('circle', { r: 16, fill: '#132241', stroke: '#fff', 'stroke-width': 2 }));
-			g.appendChild(svgEl('path', { d: 'M0 -12L9 9L0 5L-9 9Z', fill: '#08e1dd' }));
-			svg.appendChild(g);
+			if (opts && opts.marker) {
+				// 0.15.0: from the end of block 3, replay the learner's complete blocks; a new change cancels the old motion.
+				var bot = this.act3Marker(Math.max(30, Math.min(44, scale * 120)));
+				var ps = poses(start, v.blocks).map(function (q) {
+					return [cx + scale * q.x, cy - scale * q.y, q.a];
+				});
+				svg.appendChild(bot.node);
+				bot.set(ps[0][0], ps[0][1], ps[0][2]);
+				play(this.act3Anim(), ps.length - 1, 450, function (i, q) {
+					var a = ps[i];
+					var b = ps[i + 1];
+					bot.set(a[0] + (b[0] - a[0]) * q, a[1] + (b[1] - a[1]) * q, a[2] + (b[2] - a[2]) * q);
+				});
+			} else {
+				var g = svgEl('g', { transform: 'translate(' + robot[0] + ' ' + robot[1] + ') rotate(' + home.d + ')' });
+				g.appendChild(svgEl('circle', { r: 16, fill: '#132241', stroke: '#fff', 'stroke-width': 2 }));
+				g.appendChild(svgEl('path', { d: 'M0 -12L9 9L0 5L-9 9Z', fill: '#08e1dd' }));
+				svg.appendChild(g);
+			}
 			map.appendChild(svg);
 			map.appendChild(el('p', { className: 'tq-a3__readout' }, [el('b', { text: fmt(txt(t, 'afterBlock', 'After block %s'), afterN) }), ' · ' + fmt(txt(t, 'facing', 'Facing %s'), head), el('br'), where]));
 			if (home.count) {
@@ -1602,6 +2347,17 @@
 
 		/* ---- Steps: turns (Activity 2) ---- */
 
+		/** Saved predictions that are read-only (an observation is saved; no change asked for on Predict). */
+		App.prototype.act3TurnLocks = function (key) {
+			var item = this.items[key];
+			if (!item || this.preview) {
+				return turnLocks(null, true);
+			}
+			var steps = item.steps || null;
+			var open = item.status === 'revision' && (!steps || !steps.predict || steps.predict.state === 'revise');
+			return turnLocks(item.draft, open);
+		};
+
 		App.prototype.act3TurnPredict = function (key) {
 			var self = this;
 			var t = this.t;
@@ -1612,33 +2368,55 @@
 			var i = Math.max(0, Math.min(TRIALS - 1, ui.page || 0));
 			var trial = d.trials[i];
 			var qId = 'tq-a3-' + key + '-turnq';
-			var parts = this.act3Head(txt(t, 'q1', 'Question 1 · Predict'), fmt(d.predict.heading, i + 1), d.predict.intro);
-			parts.push(el('div', { className: 'tq-a3__split' }, [
-				el('div', { className: 'tq-a3__code' }, [
-					el('h3', { className: 'tq-a3__h3', text: d.test.start }),
-					el('div', { className: 'tq-a3__block tq-a3__block--turn', text: trial.block }),
-					el('small', { text: d.predict.think })
-				]),
-				el('div', null, [
-					el('h3', { className: 'tq-a3__h3', id: qId, text: fmt(d.predict.question, trial.turn) }),
-					this.act3Choices(key, 'p.' + i, labels.dirs || [], function () {
-						return v.p[i];
-					}, function (id) {
-						v.p[i] = id;
-						self.act3PaintAdvance(key);
-					}, qId),
-					this.act3Text(key, 'why.' + i, txt(t, 'reason', 'Why do you think so?'), function () {
-						return v.why[i];
-					}, function (s) {
-						v.why[i] = s;
-						self.act3PaintAdvance(key);
-					})
+			var locks = this.act3TurnLocks(key);
+			var stored = (this.items[key] && this.items[key].draft) || {};
+			var right = el('div', { className: 'tq-a3__answers' }, [
+				el('p', { className: 'tq-a3__side-label', text: txt(t, 'whatThink', 'What do you think will happen?') }),
+				el('h2', { className: 'tq-a3__h2', tabindex: '-1', text: fmt(d.predict.heading, i + 1) }),
+				el('h3', { className: 'tq-a3__h3', id: qId, text: fmt(d.predict.question, trial.turn) })
+			]);
+			if (locks.p[i]) {
+				v.p[i] = stored.p[i];
+				right.appendChild(el('p', { className: 'tq-a3__kept' }, [el('b', { text: label(labels.dirs, v.p[i]) || '—' })]));
+			} else {
+				right.appendChild(this.act3Choices(key, 'p.' + i, labels.dirs || [], function () {
+					return v.p[i];
+				}, function (id) {
+					v.p[i] = id;
+					self.act3PaintAdvance(key);
+				}, qId));
+			}
+			if (locks.why[i]) {
+				v.why[i] = stored.why[i];
+				right.appendChild(el('div', { className: 'tq-a3__field' }, [el('b', { className: 'tq-a3__label', text: txt(t, 'reason', 'Why do you think so?') }), el('p', { className: 'tq-a3__kept', text: v.why[i] })]));
+			} else {
+				right.appendChild(this.act3Text(key, 'why.' + i, txt(t, 'reason', 'Why do you think so?'), function () {
+					return v.why[i];
+				}, function (s) {
+					v.why[i] = s;
+					self.act3PaintAdvance(key);
+				}));
+			}
+			if (locks.p[i] || locks.why[i]) {
+				right.appendChild(el('p', { className: 'tq-a3__soft', role: 'note', text: txt(t, 'kept', 'Your first prediction is kept so you can compare.') }));
+			}
+			return el('div', null, [
+				el('p', { className: 'tq-a3__eyebrow', text: txt(t, 'q1', 'Question 1 · Predict') }),
+				this.act3PredictLaunch(),
+				el('p', { className: 'tq-a3__intro', text: d.predict.intro }),
+				el('div', { className: 'tq-a3__split' }, [
+					el('div', { className: 'tq-a3__code' }, [
+						el('h3', { className: 'tq-a3__h3', text: txt(t, 'yourProgram', 'Your program') }),
+						el('small', { text: d.test.start }),
+						this.act3Stack([{ op: trial.op, v: trial.v }], ''),
+						el('small', { className: 'tq-a3__code-note', text: d.predict.think })
+					]),
+					right
 				])
-			]));
-			return el('div', null, parts);
+			]);
 		};
 
-		/** Activity 2: the "Next prediction" button and the count follow the answers. */
+		/** Activity 2: the count follows the answers; the button is never disabled (0.15.0). */
 		App.prototype.act3PaintAdvance = function (key) {
 			var refs = this.refs;
 			if (!refs.a3advance) {
@@ -1648,10 +2426,8 @@
 			var ui = this.act3UI(key);
 			var v = this.editFor(key).values;
 			var i = ui.page || 0;
-			var ready = !!v.p[i] && !isBlank(v.why[i]);
-			var all = allPredicted(v);
-			refs.a3advance.disabled = !ready && !this.act3ReadOnly(key);
-			refs.a3advance.textContent = i < TRIALS - 1 ? d.predict.next : (all ? d.predict.go : d.predict.need);
+			refs.a3advance.disabled = false;
+			refs.a3advance.textContent = i < TRIALS - 1 ? d.predict.next : d.predict.go;
 			if (refs.a3count) {
 				var n = 0;
 				for (var j = 0; j < TRIALS; j++) {
@@ -1659,6 +2435,36 @@
 				}
 				refs.a3count.textContent = fmt(d.predict.count, n);
 			}
+		};
+
+		/** The automatic match table (learner's Compare and the teacher's review). */
+		App.prototype.act3MatchTable = function (d, v, opts) {
+			var self = this;
+			var t = this.t;
+			var o = opts || {};
+			var labels = this.act3Labels();
+			var r = turnResults(v.p, v.t);
+			var rows = (d.trials || []).map(function (trial, j) {
+				var st = r.status[j];
+				var text = { matched: txt(t, 'mMatched', '✓ Matched'), not_matched: txt(t, 'mNot', '≠ Not matched'), waiting: txt(t, 'mWait', '○ Waiting') }[st];
+				return el('div', { className: 'tq-a3m__row', role: 'row' }, [
+					el('div', { className: 'tq-a3m__head', role: 'rowheader' }, [
+						el('b', { text: fmt(txt(t, 'mHead', 'Test %1$s · %2$s'), j + 1, trial.label) }),
+						el('span', { className: 'tq-a3m__status tq-a3m__status--' + st, text: text })
+					]),
+					el('div', { className: 'tq-a3m__cell tq-a3m__cell--pred', role: 'cell' }, [el('small', { text: txt(t, 'mPred', 'My prediction') }), el('b', { text: label(labels.dirs, direction(v.p[j])) || '—' })]),
+					el('div', { className: 'tq-a3m__cell tq-a3m__cell--saw', role: 'cell' }, [el('small', { text: txt(t, 'mSaw', 'What I saw') }), el('b', { text: label(labels.dirs, direction(v.t[j])) || '—' })]),
+					o.view ? el('div', { className: 'tq-a3m__cell', role: 'cell' }, el('button', { type: 'button', className: 'tq-a3__link', text: fmt(d.test.view, j + 1), onclick: function () {
+						o.view(j);
+					} })) : null
+				]);
+			});
+			var count = r.recorded < TRIALS ? fmt(txt(t, 'mRecorded', '%1$s of 3 tests recorded · %2$s matched'), r.recorded, r.matched) : (o.teacher ? fmt(txt(t, 'mDoneT', '%s of 3 predictions matched what the learner saw.'), r.matched) : fmt(txt(t, 'mDone', '%s of 3 predictions matched what you saw.'), r.matched));
+			void self;
+			return el('div', { className: 'tq-a3m' }, [
+				el('div', { className: 'tq-a3m__table', role: 'table', 'aria-label': txt(t, 'mCaption', 'Your predictions and what you saw') }, rows),
+				el('p', { className: 'tq-a3m__count', role: o.teacher ? null : 'status', 'aria-live': o.teacher ? null : 'polite', text: count })
+			]);
 		};
 
 		App.prototype.act3TurnTest = function (key) {
@@ -1672,25 +2478,13 @@
 			var sent = item && (item.status === 'submitted' || item.status === 'verified');
 			var i = sent ? 3 : Math.max(0, Math.min(3, ui.trial || 0));
 			if (i === 3) {
-				var notes = d.trials.map(function (trial, j) {
-					return el('div', { className: 'tq-a3__note' }, [
-						el('b', { text: fmt(txt(t, 'testN', 'Test %s'), j + 1) + ' · ' + trial.label }),
-						el('span', { text: txt(t, 'predictionShort', 'Prediction') + ' · ' + (label(labels.dirs, v.p[j]) || '—') }),
-						el('span', { text: txt(t, 'resultShort', 'Result') + ' · ' + (label(labels.dirs, v.t[j]) || '—') }),
-						sent ? null : el('button', { type: 'button', className: 'tq-a3__link', text: fmt(d.test.view, j + 1), onclick: function () {
-							ui.trial = j;
-							self.act3Fill(key);
-							self.act3FocusStep();
-							self.act3Placed();
-						} })
-					]);
-				});
-				return el('div', null, this.act3Head(txt(t, 'q2', 'Question 2 · Test my prediction'), d.test.compare_title, d.test.compare_intro).concat(notes, [
-					this.act3Select(key, 'match', d.test.match_label, d.test.match || [], function () {
-						return v.match;
-					}, function (s) {
-						v.match = s;
-					}),
+				return el('div', null, this.act3Head(txt(t, 'q2', 'Question 2 · Test my prediction'), d.test.compare_title, d.test.compare_intro).concat([
+					this.act3MatchTable(d, v, { view: sent ? null : function (j) {
+						ui.trial = j;
+						self.act3Fill(key);
+						self.act3FocusStep();
+						self.act3Placed();
+					} }),
 					this.act3Text(key, 'explain', d.test.why, function () {
 						return v.explain;
 					}, function (s) {
@@ -1700,35 +2494,31 @@
 			}
 			var trial = d.trials[i];
 			var qId = 'tq-a3-' + key + '-faceq';
-			var parts = this.act3Head(txt(t, 'q2', 'Question 2 · Test my prediction'), fmt(d.test.heading, i + 1, trial.turn));
-			parts.push(el('div', { className: 'tq-a3__box' }, [el('b', { text: d.test.reset }), ' ' + d.test.reset_more]));
-			parts.push(el('div', { className: 'tq-a3__split' }, [
-				el('div', null, [
-					el('div', { className: 'tq-a3__code' }, [
-						el('p', { className: 'tq-a3__eyebrow', text: fmt(d.test.card, i + 1) }),
-						el('h3', { className: 'tq-a3__h3', text: d.test.start }),
-						el('div', { className: 'tq-a3__block tq-a3__block--turn', text: trial.block }),
-						el('small', { text: i ? d.test.next_note : d.test.first_note })
+			return el('div', null, [
+				this.act3LaunchPanel(txt(t, 'q2', 'Question 2 · Test my prediction')),
+				el('div', { className: 'tq-a3__split' }, [
+					el('div', null, [
+						el('div', { className: 'tq-a3__code' }, [
+							el('p', { className: 'tq-a3__eyebrow', text: fmt(txt(t, 'testOf', 'Test %s of 3'), i + 1) }),
+							el('h3', { className: 'tq-a3__h3', text: txt(t, 'yourProgram', 'Your program') }),
+							el('small', { text: d.test.start }),
+							this.act3Stack([{ op: trial.op, v: trial.v }], ''),
+							el('small', { className: 'tq-a3__code-note', text: txt(t, 'testRunTurn', '') + ' ' + d.test.reset })
+						]),
+						el('div', { className: 'tq-a3__box' }, [txt(t, 'myPrediction', 'My prediction') + ' · ', el('b', { text: label(labels.dirs, v.p[i]) || '—' })]),
+						this.act3VexLinks(key)
 					]),
-					this.act3VexLinks(key)
-				]),
-				el('div', null, [
-					el('h3', { className: 'tq-a3__h3', text: d.test.where }),
-					el('ol', { className: 'tq-a3__steps' }, [
-						el('li', { text: d.test.step_reset }),
-						el('li', { text: fmt(i ? d.test.step_change : d.test.step_add, trial.turn) }),
-						el('li', { text: d.test.step_run })
-					]),
-					el('div', { className: 'tq-a3__box' }, [txt(t, 'myPrediction', 'My prediction') + ' · ', el('b', { text: label(labels.dirs, v.p[i]) || '—' })]),
-					el('h3', { className: 'tq-a3__h3', id: qId, text: d.test.face }),
-					this.act3Choices(key, 't.' + i, labels.dirs || [], function () {
-						return v.t[i];
-					}, function (id) {
-						v.t[i] = id;
-					}, qId)
+					el('div', { className: 'tq-a3__answers' }, [
+						el('h3', { className: 'tq-a3__h3 tq-a3__saw', text: txt(t, 'sawTitle', 'What did you see in VEXcode VR?') }),
+						el('p', { className: 'tq-a3__q', id: qId, text: d.test.face }),
+						this.act3Choices(key, 't.' + i, labels.dirs || [], function () {
+							return v.t[i];
+						}, function (id) {
+							v.t[i] = id;
+						}, qId)
+					])
 				])
-			]));
-			return el('div', null, parts);
+			]);
 		};
 
 		App.prototype.act3TurnApply = function (key) {
@@ -1739,22 +2529,31 @@
 			var item = this.items[key];
 			var a = d.apply;
 			var qId = 'tq-a3-' + key + '-pickq';
-			var parts = this.act3Head(txt(t, 'q3', 'Question 3 · Check my understanding'), a.title, a.intro);
-			parts.push(el('div', { className: 'tq-a3__box tq-a3__turnbox' }, [
-				el('div', null, [a.start, el('br'), el('b', { className: 'tq-a3__big', text: label(labels.dirs, a.from) })]),
-				el('b', { text: a.one }),
-				el('div', null, [a.finish, el('br'), el('b', { className: 'tq-a3__big', text: label(labels.dirs, a.to) })])
-			]));
-			parts.push(el('h3', { className: 'tq-a3__h3', id: qId, text: a.question }));
-			parts.push(this.act3Choices(key, 'pick', a.choices || [], function () {
-				return v.pick;
-			}, function (id) {
-				v.pick = id;
-			}, qId));
+			var left = el('div', null, [
+				el('h3', { className: 'tq-a3__h3', text: a.title }),
+				el('p', { text: a.intro }),
+				el('div', { className: 'tq-a3__turnpair' }, [
+					el('div', null, [el('span', { text: a.start }), this.act3Still(a.from, 64), el('strong', { text: label(labels.dirs, a.from) })]),
+					el('b', { className: 'tq-a3__turnpair-one', text: a.one }),
+					el('div', null, [el('span', { text: a.finish }), this.act3Still(a.to, 64), el('strong', { text: label(labels.dirs, a.to) })])
+				])
+			]);
+			var right = el('div', { className: 'tq-a3__answers' }, [
+				el('h3', { className: 'tq-a3__h3', id: qId, text: a.question }),
+				this.act3Choices(key, 'pick', a.choices || [], function () {
+					return v.pick;
+				}, function (id) {
+					v.pick = id;
+				}, qId)
+			]);
 			if (item && (item.status === 'submitted' || item.status === 'verified')) {
 				this.act3SentNote(key);
 			}
-			return el('div', null, parts);
+			return el('div', null, [
+				this.act3LaunchPanel(txt(t, 'q3', 'Question 3 · Check my understanding')),
+				el('p', { className: 'tq-a3__guide', text: txt(t, 'checkGuide', 'Choose your answer first. Then try it in VEXcode VR.') }),
+				el('div', { className: 'tq-a3__split' }, [left, right])
+			]);
 		};
 
 		/* ---- Evidence (optional): the item's file, in a "Evidence · Optional" box ---- */
@@ -1798,12 +2597,15 @@
 				}
 				primary = el('button', { type: 'button', className: 'tq-a3__btn tq-a3__btn--go', onclick: function () {
 					var v = self.editFor(key).values;
-					if (!(v.p[i] && !isBlank(v.why[i])) && !self.act3ReadOnly(key)) {
+					var miss = self.act3ReadOnly(key) ? [] : nextMissing(v, i, i === TRIALS - 1);
+					if (miss.length) {
+						self.act3NeedStart(key, miss, 'next', { page: i, toTest: i === TRIALS - 1 }); // 0.15.0
 						return;
 					}
+					self.editFor(key).need = null;
 					if (i < TRIALS - 1) {
 						self.act3Go(key, 0, { page: i + 1 });
-					} else if (allPredicted(v) || self.act3ReadOnly(key)) {
+					} else {
 						self.act3Go(key, 1, { trial: 0 });
 					}
 				} });
@@ -1897,11 +2699,12 @@
 			return foot;
 		};
 
-		/* ---- Submit: browser pre-check, server refusals ---- */
+		/* ---- Missing work (0.15.0): one notice for the browser check and a 422 from the server ---- */
 
+		/** The instruction for a missing field (uses the real prompt; never says an answer is wrong). */
 		App.prototype.act3NeedText = function (key, field) {
 			var t = this.t;
-			var need = txt(t, 'need', {});
+			var need = txt(t, 'needN', {});
 			var d = this.act3Def(key);
 			var m = /^(p|why|t)\.(\d)$/.exec(field);
 			if (m) {
@@ -1915,29 +2718,255 @@
 			if (field === 'pred') {
 				return d.flow === 'grid' ? need.predFace : need.pred;
 			}
-			if (field === 'match' && d.flow === 'turns') {
-				return need.matchTurns;
+			if (field === 'ran') {
+				return fmt(need.ran || '%s', (d.test && d.test.ran) || '');
+			}
+			if (field === 'explain') {
+				return fmt(need.explain || '%s', (d.test && d.test.why) || '');
 			}
 			return need[field] || t.needAnswers || '';
 		};
 
-		/** Opens the step of the first missing field, focuses it and says what is needed. */
-		App.prototype.act3ShowNeed = function (key, fields) {
+		/** Where a missing field is (step, test or prediction) and the label of its button. */
+		App.prototype.act3NeedPlace = function (key, field) {
+			var t = this.t;
 			var d = this.act3Def(key);
-			var e = this.editFor(key);
-			var field = fields[0];
+			var steps = txt(t, 'steps', ['Predict', 'Test my prediction', 'Check my understanding']);
 			var place = stepOf(d.flow, field);
+			var m = /^(p|why|t)\.(\d)$/.exec(field);
+			var where = steps[place.step] || '';
+			var button;
+			if (m && m[1] === 't') {
+				where += ' · ' + fmt(txt(t, 'testN', 'Test %s'), parseInt(m[2], 10) + 1);
+				button = fmt(txt(t, 'goTest', 'Go to Test %s'), parseInt(m[2], 10) + 1);
+			} else if (m) {
+				where += ' · ' + fmt(d.predict.heading || '%s', parseInt(m[2], 10) + 1);
+				button = m[1] === 'why' ? txt(t, 'writeMine', 'Write my explanation') : fmt(txt(t, 'goPrediction', 'Go to prediction %s'), parseInt(m[2], 10) + 1);
+			} else if (field === 'ran') {
+				button = txt(t, 'goBox', 'Go to the checkbox');
+			} else if (field === 'reason' || field === 'explain') {
+				button = txt(t, 'writeMine', 'Write my explanation');
+			} else {
+				button = [txt(t, 'goPredict', 'Go to Predict'), txt(t, 'goTestStep', 'Go to Test my prediction'), txt(t, 'goCheck', 'Go to Check my understanding')][place.step];
+			}
+			return { where: where, text: this.act3NeedText(key, field), button: button, place: place };
+		};
+
+		/** The fields still missing for the open notice, in learning order. */
+		App.prototype.act3NeedNow = function (key) {
+			var e = this.editFor(key);
+			var d = this.act3Def(key);
+			if (!e.need) {
+				return [];
+			}
+			if (e.need.mode === 'next') {
+				return nextMissing(e.values, e.need.page, e.need.toTest);
+			}
+			var now = missing(d.flow, e.values, d);
+			// A 422 may name a field the browser check does not know: it stays until the next change.
+			(e.need.extra || []).forEach(function (f) {
+				if (now.indexOf(f) < 0) {
+					now.push(f);
+				}
+			});
+			return now;
+		};
+
+		/** Opens the notice (mode 'submit' or 'next') for these fields, in view, heading focused. */
+		App.prototype.act3NeedStart = function (key, fields, mode, extra) {
+			var e = this.editFor(key);
 			var ui = this.act3UI(key);
-			var same = ui.step === place.step && (place.page === undefined || place.page === ui.page) && (place.trial === undefined || place.trial === ui.trial);
-			if (!same) {
-				this.act3Go(key, place.step, { page: place.page, trial: place.trial, noFocus: true });
+			var x = extra || {};
+			e.need = { mode: mode, open: true, target: null, page: x.page || 0, toTest: !!x.toTest, extra: x.extra || [], origin: { step: ui.step, page: ui.page, trial: ui.trial } };
+			e.need.list = fields.length ? fields.slice() : this.act3NeedNow(key);
+			if (e.state === 'needAnswers') {
+				this.setState(key, e.dirty ? 'unsaved' : 'idle');
 			}
-			e.needMsg = this.act3NeedText(key, field);
-			this.setState(key, 'needAnswers');
-			var node = this.refs.fields && (this.refs.fields[field] || this.refs.fields[field.replace(/\.(op|v)$/, '.op')] || this.refs.fields.blocks);
+			this.act3PaintNotice(key, true);
+		};
+
+		/** Draws (or redraws in place) the notice at the top of the step card. */
+		App.prototype.act3PaintNotice = function (key, focus) {
+			var card = this.refs.a3card;
+			var e = this.editFor(key);
+			if (!card) {
+				return;
+			}
+			var old = card.querySelector('.tq-a3n');
+			if (!e.need) {
+				if (old) {
+					old.parentNode.removeChild(old);
+				}
+				return;
+			}
+			var box = this.act3NoticeEl(key);
+			if (old) {
+				card.replaceChild(box, old);
+			} else {
+				card.insertBefore(box, card.firstChild);
+			}
+			this.act3MarkTarget(key);
+			if (focus) {
+				var heading = box.querySelector('.tq-a3n__title');
+				if (heading) {
+					heading.focus();
+				}
+				if (box.scrollIntoView) {
+					box.scrollIntoView({ block: 'start' });
+				}
+			}
+		};
+
+		App.prototype.act3NoticeEl = function (key) {
+			var self = this;
+			var t = this.t;
+			var e = this.editFor(key);
+			var need = e.need;
+			var left = need.list;
+			var submit = need.mode === 'submit';
+			var box = el('section', { className: 'tq-a3n' + (left.length ? '' : ' tq-a3n--ready') + (need.open || !left.length ? '' : ' tq-a3n--compact'), 'aria-labelledby': 'tq-a3n-title' });
+			var title;
+			if (!left.length) {
+				title = txt(t, submit ? 'nReady' : 'nReadyGo', submit ? 'Ready to submit' : 'Ready to continue');
+			} else if (left.length === 1) {
+				title = txt(t, submit ? 'nSubmitOne' : 'nContinueOne', '');
+			} else {
+				title = fmt(txt(t, submit ? 'nSubmitMany' : 'nContinueMany', '%s'), left.length);
+			}
+			box.appendChild(el('h2', { id: 'tq-a3n-title', className: 'tq-a3n__title', tabindex: '-1' }, [el('span', { className: 'tq-a3n__icon', 'aria-hidden': 'true', text: left.length ? '⚠' : '✓' }), ' ', el('span', { text: title })]));
+			if (!left.length) {
+				box.appendChild(el('button', { type: 'button', className: 'tq-a3__btn tq-a3__btn--go tq-a3n__btn', text: txt(t, submit ? 'nReturn' : 'nContinue', ''), onclick: function () {
+					self.act3NeedDone(key);
+				} }));
+				return box;
+			}
+			if (!need.open) {
+				box.appendChild(el('p', { className: 'tq-a3n__left', text: fmt(txt(t, 'nLeft', '%s left to finish'), left.length) }));
+				box.appendChild(el('div', { className: 'tq-a3__row' }, [
+					el('button', { type: 'button', className: 'tq-a3__btn tq-a3__btn--go tq-a3n__btn', text: txt(t, 'nNext', 'Go to next missing answer'), onclick: function () {
+						self.act3NeedGo(key, self.act3NeedNext(key));
+					} }),
+					el('button', { type: 'button', className: 'tq-a3__btn tq-a3n__btn', text: txt(t, 'nShow', 'Show the list'), onclick: function () {
+						e.need.open = true;
+						self.act3PaintNotice(key, true);
+					} })
+				]));
+				return box;
+			}
+			box.appendChild(el('ol', { className: 'tq-a3n__list' }, left.map(function (field) {
+				var p = self.act3NeedPlace(key, field);
+				return el('li', { className: 'tq-a3n__item' }, [
+					el('b', { className: 'tq-a3n__where', text: p.where }),
+					el('p', { className: 'tq-a3n__text', text: p.text }),
+					el('button', { type: 'button', className: 'tq-a3__btn tq-a3__btn--go tq-a3n__btn', text: p.button + ' →', onclick: function () {
+						self.act3NeedGo(key, field);
+					} })
+				]);
+			})));
+			return box;
+		};
+
+		/** The next missing field after the one just visited. */
+		App.prototype.act3NeedNext = function (key) {
+			var e = this.editFor(key);
+			var left = e.need ? e.need.list : [];
+			var i = e.need && e.need.target ? left.indexOf(e.need.target) : -1;
+			return left[i + 1] || left[0];
+		};
+
+		/** One click: opens the step, test or section, scrolls to the field and focuses it. */
+		App.prototype.act3NeedGo = function (key, field) {
+			var e = this.editFor(key);
+			if (!e.need || !field) {
+				return;
+			}
+			var place = stepOf(this.act3Def(key).flow, field);
+			e.need.open = false;
+			e.need.target = field;
+			this.act3Go(key, place.step, { page: place.page, trial: place.trial, noFocus: true });
+			var node = this.act3NeedNode(field);
 			if (node) {
-				node.focus();
+				if (node.scrollIntoView) {
+					node.scrollIntoView({ block: 'center' });
+				}
+				node.focus(); // A group: its first option, never selected.
 			}
+		};
+
+		App.prototype.act3NeedNode = function (field) {
+			var f = this.refs.fields || {};
+			return f[field] || f[field.replace(/\.(op|v)$/, '.op')] || (/^blocks/.test(field) ? f.blocks : null) || null;
+		};
+
+		/** Highlights the visited field with the instruction beside it (cleared when it is done). */
+		App.prototype.act3MarkTarget = function (key) {
+			var card = this.refs.a3card;
+			var e = this.editFor(key);
+			if (!card) {
+				return;
+			}
+			Array.prototype.forEach.call(card.querySelectorAll('[data-tq-need]'), function (n) {
+				n.removeAttribute('data-tq-need');
+				n.removeAttribute('aria-invalid');
+				n.removeAttribute('aria-describedby');
+				n.classList.remove('tq-a3__need');
+			});
+			var oldMsg = card.querySelector('.tq-a3n__inline');
+			if (oldMsg) {
+				oldMsg.parentNode.removeChild(oldMsg);
+			}
+			if (!e.need || !e.need.target || e.need.list.indexOf(e.need.target) < 0) {
+				return;
+			}
+			var node = this.act3NeedNode(e.need.target);
+			if (!node) {
+				return;
+			}
+			var group = node.closest ? node.closest('.tq-a3__choice, .tq-a3__grid, .tq-a3__tick, .tq-a3__line') : null;
+			var target = group && !/^(SELECT|TEXTAREA|INPUT)$/.test(node.tagName) ? group : node;
+			var holder = node.closest ? (node.closest('.tq-a3__field, .tq-a3__lineset, .tq-a3__gridwrap, .tq-a3__tick') || target) : target;
+			var msg = el('p', { id: 'tq-a3n-inline', className: 'tq-a3n__inline', text: this.act3NeedText(key, e.need.target) });
+			holder.parentNode.insertBefore(msg, holder.nextSibling);
+			[node, target].forEach(function (n) {
+				n.setAttribute('data-tq-need', '1');
+				n.setAttribute('aria-describedby', 'tq-a3n-inline');
+				if (/^(SELECT|TEXTAREA|INPUT)$/.test(n.tagName) || n.getAttribute('role') === 'group') {
+					n.setAttribute('aria-invalid', 'true');
+				}
+			});
+			target.classList.add('tq-a3__need');
+		};
+
+		/** After the last correction: back to Submit (or the blocked Next); never submits by itself. */
+		App.prototype.act3NeedDone = function (key) {
+			var e = this.editFor(key);
+			var need = e.need;
+			e.need = null;
+			if (!need) {
+				return;
+			}
+			if (need.mode === 'submit') {
+				this.act3Go(key, 2, { noFocus: true });
+				if (this.refs.submitBtn) {
+					this.refs.submitBtn.focus();
+				}
+				return;
+			}
+			this.act3Go(key, need.origin.step, { page: need.origin.page, trial: need.origin.trial, noFocus: true });
+			if (this.refs.a3advance) {
+				this.refs.a3advance.focus();
+			}
+		};
+
+		/** A change: recheck the open notice and the highlighted field. */
+		App.prototype.act3NeedRecheck = function (key) {
+			var e = this.editFor(key);
+			if (!e.need) {
+				return;
+			}
+			e.need.extra = [];
+			e.need.list = this.act3NeedNow(key);
+			this.act3PaintNotice(key, false);
 		};
 
 		App.prototype.act3Check = function (key) {
@@ -1945,23 +2974,57 @@
 			var v = this.editFor(key).values;
 			var fields = missing(d.flow, v, d);
 			if (fields.length) {
-				this.act3ShowNeed(key, fields);
+				this.act3NeedStart(key, fields, 'submit');
 				return false;
 			}
+			this.editFor(key).need = null;
 			return true;
 		};
 
 		App.prototype.act3Invalid = function (key, fields) {
+			var d = this.act3Def(key);
+			var known = /^(p|why|t)\.\d$|^(point|pred|reason|ran|where|face|match|explain|pick|blocks)$|^blocks\.\d+\.(op|v)$/;
 			var list = (fields || []).map(function (f) {
 				return String(f).replace(/^response\./, '');
 			}).filter(function (f) {
-				return f !== 'response' && f !== 'lock_version' && f !== 'request_id';
+				return known.test(f) && !(d.flow === 'turns' && f === 'match');
 			});
 			if (list.length) {
-				this.act3ShowNeed(key, list);
+				var now = missing(d.flow, this.editFor(key).values, d);
+				this.act3NeedStart(key, list, 'submit', { extra: list.filter(function (f) {
+					return now.indexOf(f) < 0;
+				}) });
 			} else {
 				this.setState(key, 'needAnswers');
 			}
+		};
+
+		/** 0.15.0: after a confirmed submit a Home learner goes back to Home (one message there). */
+		App.prototype.act3Home = function (key, item) {
+			var url = this.cfg && this.cfg.homeAfterSubmit;
+			if (!url || this.preview || !item || (item.status !== 'submitted' && item.status !== 'verified')) {
+				return;
+			}
+			try {
+				window.sessionStorage.setItem('tq-submitted', JSON.stringify({ key: key, sub: Number(item.submission_id) || 0, chapter: String(this.cfg.chapterId) }));
+			} catch (err) {
+				// Storage off: Home shows the statuses without the message.
+			}
+			if (this.wsLeave && this.ws && this.ws.dash) {
+				this.wsLeave(true, url);
+			} else {
+				window.location.replace(url);
+			}
+		};
+
+		/** 0.15.0: ?tq_step=predict|test|check opens that step once (Home's "asked for changes" link). */
+		App.prototype.act3DeepStep = function (key) {
+			if (this.act3DeepUsed || typeof window === 'undefined' || window.location.hash !== '#tq-' + key) {
+				return -1;
+			}
+			this.act3DeepUsed = true;
+			var m = /[?&]tq_step=(predict|test|check)(?:&|$)/.exec(window.location.search || '');
+			return m ? ['predict', 'test', 'check'].indexOf(m[1]) : -1;
 		};
 
 		App.prototype.act3UnsavedText = function (key, values) {
@@ -1974,7 +3037,8 @@
 				d.trials.forEach(function (trial, i) {
 					lines.push(trial.label + ': ' + (label(labels.dirs, values.p[i]) || '—') + ' → ' + (label(labels.dirs, values.t[i]) || '—') + '\n' + (values.why[i] || ''));
 				});
-				lines.push(d.test.match_label + ' ' + (label(d.test.match, values.match) || '—'));
+				var res = turnResults(values.p, values.t);
+				lines.push(fmt(txt(t, 'mRecorded', '%1$s of 3 tests recorded · %2$s matched'), res.recorded, res.matched));
 				lines.push(d.test.why + '\n' + (values.explain || ''));
 				lines.push(d.apply.question + ' ' + (label(d.apply.choices, values.pick) || '—'));
 				return lines.join('\n\n');

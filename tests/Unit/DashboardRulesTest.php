@@ -183,5 +183,16 @@ foreach ( array( array( '', true, true ), array( '#', true, true ), array( '#tq-
 	tq_check( 'redirect(' . var_export( $c[0], true ) . ', ' . var_export( $c[1], true ) . ')', $c[2], D::lesson_redirect( $c[0], $c[1] ) );
 }
 
+// 0.15.0: submitted totals and the My project card state.
+$k = array( 'activity-1', 'activity-2', 'activity-3' );
+tq_check( 'submitted: none', 0, D::submitted_count( array(), $k ) );
+tq_check( 'submitted: verified counts once', 3, D::submitted_count( array( 'activity-1' => 'verified', 'activity-2' => 'submitted', 'activity-3' => 'submitted' ), $k ) );
+tq_check( 'submitted: changes requested is not submitted', 1, D::submitted_count( array( 'activity-1' => 'verified', 'activity-2' => 'revision', 'activity-3' => 'draft' ), $k ) );
+tq_check( 'project: all three submitted, none verified = waiting', array( 'state' => 'waiting', 'key' => '' ), D::project_state( array( 'activity-1' => 'submitted', 'activity-2' => 'submitted', 'activity-3' => 'submitted' ), $k, false ) );
+tq_check( 'project: two verified, one submitted = waiting', array( 'state' => 'waiting', 'key' => '' ), D::project_state( array( 'activity-1' => 'verified', 'activity-2' => 'verified', 'activity-3' => 'submitted' ), $k, false ) );
+tq_check( 'project: changes asked for come first', array( 'state' => 'revise', 'key' => 'activity-3' ), D::project_state( array( 'activity-1' => 'verified', 'activity-2' => 'draft', 'activity-3' => 'revision' ), $k, false ) );
+tq_check( 'project: next unfinished activity', array( 'state' => 'todo', 'key' => 'activity-2' ), D::project_state( array( 'activity-1' => 'submitted', 'activity-2' => 'draft' ), $k, false ) );
+tq_check( 'project: unlocked = ready', array( 'state' => 'ready', 'key' => '' ), D::project_state( array( 'activity-1' => 'verified', 'activity-2' => 'verified', 'activity-3' => 'verified' ), $k, true ) );
+
 echo PHP_EOL . ( $checks - $failures ) . ' of ' . $checks . ' checks passed.' . PHP_EOL;
 exit( $failures > 0 ? 1 : 0 );

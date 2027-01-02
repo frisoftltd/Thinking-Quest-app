@@ -100,6 +100,32 @@ final class ContentRepository {
 	}
 
 	/**
+	 * 0.15.0: every other published version 3-shape activity version of the chapter, by id, so
+	 * an item or a submission started on an older one (version 3) keeps its own questions.
+	 *
+	 * @param array $chapter    Normalised chapter row.
+	 * @param int   $except_id  The chapter's current activity version (sent on its own).
+	 * @return array<int, array> id => content
+	 */
+	public function other_activity_versions( $chapter, $except_id ) {
+		if ( ! Migrator::activities_v3_ready() ) {
+			return array();
+		}
+		global $wpdb;
+		$table = Tables::content_versions();
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name comes from Tables.
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE chapter_id = %d AND status = %s AND schema_version >= 3 AND id <> %d ORDER BY id", (int) $chapter['id'], self::STATUS_PUBLISHED, (int) $except_id ) );
+		$out = array();
+		foreach ( (array) $ids as $id ) {
+			$version = $this->version( $chapter, (int) $id );
+			if ( self::is_v3( $version ) ) {
+				$out[ (int) $id ] = $version['content'];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * One activity definition from a version's content.
 	 *
 	 * @param array|null $version Version (published_for() shape).

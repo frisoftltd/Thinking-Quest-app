@@ -947,6 +947,16 @@ final class ChapterShortcode {
 		);
 		if ( $ws ) {
 			$config['i18n']['ws'] = LearnerMenu::strings( '' !== (string) $ws['dash'] );
+			// 0.15.0: a Home learner goes back to Home (this course and chapter) after a confirmed submit.
+			if ( '' !== (string) $ws['dash'] && ! $preview ) {
+				$config['homeAfterSubmit'] = add_query_arg(
+					array(
+						'tq_course'  => (int) $chapter['tutor_course_id'],
+						'tq_chapter' => (int) $chapter['id'],
+					),
+					(string) $ws['dash']
+				);
+			}
 		}
 		// 0.9.0: step reviews (absent with the setting off or below schema 14, as in 0.8.4).
 		if ( StepService::active() ) {

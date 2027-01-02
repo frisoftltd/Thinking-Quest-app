@@ -722,6 +722,139 @@ final class ChapterHome {
 			'predictionShort' => __( 'Prediction', 'tangnest-thinking-quest' ),
 			'resultShort'     => __( 'Result', 'tangnest-thinking-quest' ),
 			'previewSubmit'   => __( 'Preview: nothing is saved and Submit is turned off.', 'tangnest-thinking-quest' ),
+			// 0.15.0: blocks, practice, launch panel, automatic matching, missing work, sending.
+			'robotUrl' => \Tangnest\ThinkingQuest\Settings::robot_picture_url(),
+			'blocksTitle' => __( 'Blocks you\'ll use', 'tangnest-thinking-quest' ),
+			'example' => __( 'Example', 'tangnest-thinking-quest' ),
+			'yourProgram' => __( 'Your program', 'tangnest-thinking-quest' ),
+			'or' => __( 'or', 'tangnest-thinking-quest' ),
+			'whenStarted' => __( 'when started', 'tangnest-thinking-quest' ),
+			'blockDrive' => __( 'drive', 'tangnest-thinking-quest' ),
+			'blockTurn' => __( 'turn', 'tangnest-thinking-quest' ),
+			'blockFor' => __( 'for', 'tangnest-thinking-quest' ),
+			'dirForward' => __( 'forward', 'tangnest-thinking-quest' ),
+			'dirReverse' => __( 'reverse', 'tangnest-thinking-quest' ),
+			'dirLeft' => __( 'left', 'tangnest-thinking-quest' ),
+			'dirRight' => __( 'right', 'tangnest-thinking-quest' ),
+			'unitMm' => __( 'mm', 'tangnest-thinking-quest' ),
+			'unitDeg' => __( 'degrees', 'tangnest-thinking-quest' ),
+			'p1Intro' => __( 'Choose forward or reverse. Pick a distance. Try the block.', 'tangnest-thinking-quest' ),
+			'direction' => __( 'Direction', 'tangnest-thinking-quest' ),
+			'distance' => __( 'Distance', 'tangnest-thinking-quest' ),
+			'tryBlock' => __( 'Try the block', 'tangnest-thinking-quest' ),
+			'p1Foot' => __( 'Practice is not saved. Each try starts again at START.', 'tangnest-thinking-quest' ),
+			'p2Intro' => __( 'The robot turns on the spot. Each turn starts where the last turn ended.', 'tangnest-thinking-quest' ),
+			'p3Summary' => __( 'Practice here · Drive, turn and drive again', 'tangnest-thinking-quest' ),
+			'p3Lead' => __( 'Where will your robot stop?', 'tangnest-thinking-quest' ),
+			'p3Intro' => __( 'Pick a distance. Picture the next spot before you drive. Try a turn. Can you describe where the robot is now?', 'tangnest-thinking-quest' ),
+			'turnLeft90' => __( 'Turn left 90°', 'tangnest-thinking-quest' ),
+			'turnRight90' => __( 'Turn right 90°', 'tangnest-thinking-quest' ),
+			/* translators: %s: distance in millimetres. */
+			'driveMm' => __( 'Drive forward %s mm', 'tangnest-thinking-quest' ),
+			'movesTitle' => __( 'Your moves', 'tangnest-thinking-quest' ),
+			'noMoves' => __( 'No moves yet.', 'tangnest-thinking-quest' ),
+			/* translators: 1: distance in millimetres, 2: direction word such as "north". */
+			'moveDrive' => __( 'Drive forward %1$s mm %2$s', 'tangnest-thinking-quest' ),
+			/* translators: %s: millimetres. */
+			'scaleKey' => __( 'Each square is %s mm', 'tangnest-thinking-quest' ),
+			'positionTitle' => __( 'Position from START', 'tangnest-thinking-quest' ),
+			'facingTitle' => __( 'Facing', 'tangnest-thinking-quest' ),
+			/* translators: %s: millimetres. */
+			'posN' => __( '%s mm north', 'tangnest-thinking-quest' ),
+			/* translators: %s: millimetres. */
+			'posS' => __( '%s mm south', 'tangnest-thinking-quest' ),
+			/* translators: %s: millimetres. */
+			'posE' => __( '%s mm east', 'tangnest-thinking-quest' ),
+			/* translators: %s: millimetres. */
+			'posW' => __( '%s mm west', 'tangnest-thinking-quest' ),
+			'and' => __( ' and ', 'tangnest-thinking-quest' ),
+			/* translators: %s: an area such as "northeast". */
+			'quadrant' => __( 'in the %s part of the map', 'tangnest-thinking-quest' ),
+			/* translators: 1: a place, 2: a direction. */
+			'live' => __( 'Position from START: %1$s. Facing %2$s.', 'tangnest-thinking-quest' ),
+			/* translators: %s: where the robot is. */
+			'practiceMap' => __( 'Practice map. %s', 'tangnest-thinking-quest' ),
+			'tryItTitle' => __( 'Try it', 'tangnest-thinking-quest' ),
+			'tryIt' => __( 'Start facing north. Drive 400 mm twice. Turn right 90°. Drive 200 mm. Before you try it, point to where you think the robot will stop.', 'tangnest-thinking-quest' ),
+			'starter' => __( 'I think the robot will stop ___ mm ___ and ___ mm ___ from START. It will face ___.', 'tangnest-thinking-quest' ),
+			'tryAfter' => __( 'Where did it stop? Which move changed the way it faced?', 'tangnest-thinking-quest' ),
+			'predictLaunch' => __( 'Open VEXcode VR. Choose the Castle Crasher playground. Build the program shown here. Wait before you press Run. First, tell us what you think will happen.', 'tangnest-thinking-quest' ),
+			'launchVex'    => __( 'Open VEXcode VR', 'tangnest-thinking-quest' ),
+			'newTab' => __( 'Opens in a new tab. Come back here to answer.', 'tangnest-thinking-quest' ),
+			'launchTitle' => __( 'Open Castle Crasher in VEXcode VR', 'tangnest-thinking-quest' ),
+			'launchText' => __( 'Choose the Castle Crasher playground. Reset the playground. Keep your blocks.', 'tangnest-thinking-quest' ),
+			'whatThink' => __( 'What do you think will happen?', 'tangnest-thinking-quest' ),
+			'testRun' => __( 'Start facing north ↑. Connect the blocks under When started. Press Run once. Watch until the robot stops.', 'tangnest-thinking-quest' ),
+			'testRunTurn' => __( 'Start facing north ↑. Run just this turn. Which way does the robot face now?', 'tangnest-thinking-quest' ),
+			/* translators: %s: test number. */
+			'testOf' => __( 'Test %s of 3', 'tangnest-thinking-quest' ),
+			'sawTitle' => __( 'What did you see in VEXcode VR?', 'tangnest-thinking-quest' ),
+			'checkGuide' => __( 'Choose your answer first. Then try it in VEXcode VR.', 'tangnest-thinking-quest' ),
+			'kept' => __( 'Your first prediction is kept so you can compare.', 'tangnest-thinking-quest' ),
+			/* translators: 1: test number, 2: a turn such as "Right 90°". */
+			'mHead' => __( 'Test %1$s · %2$s', 'tangnest-thinking-quest' ),
+			'mPred' => __( 'My prediction', 'tangnest-thinking-quest' ),
+			'mSaw' => __( 'What I saw', 'tangnest-thinking-quest' ),
+			'mMatched' => __( '✓ Matched', 'tangnest-thinking-quest' ),
+			'mNot' => __( '≠ Not matched', 'tangnest-thinking-quest' ),
+			'mWait' => __( '○ Waiting', 'tangnest-thinking-quest' ),
+			/* translators: 1: tests with an observation, 2: matches. */
+			'mRecorded' => __( '%1$s of 3 tests recorded · %2$s matched', 'tangnest-thinking-quest' ),
+			/* translators: %s: matches. */
+			'mDone' => __( '%s of 3 predictions matched what you saw.', 'tangnest-thinking-quest' ),
+			'mDoneT' => __( '%s of 3 predictions matched what the learner saw.', 'tangnest-thinking-quest' ),
+			'mCaption' => __( 'Your predictions and what you saw', 'tangnest-thinking-quest' ),
+			'nSubmitOne' => __( 'One more step before you submit', 'tangnest-thinking-quest' ),
+			/* translators: %s: number of things. */
+			'nSubmitMany' => __( '%s things to finish before you submit', 'tangnest-thinking-quest' ),
+			'nContinueOne' => __( 'One more step before you continue', 'tangnest-thinking-quest' ),
+			/* translators: %s: number of things. */
+			'nContinueMany' => __( '%s things to finish before you continue', 'tangnest-thinking-quest' ),
+			'nNext' => __( 'Go to next missing answer', 'tangnest-thinking-quest' ),
+			'nReady' => __( 'Ready to submit', 'tangnest-thinking-quest' ),
+			'nReadyGo' => __( 'Ready to continue', 'tangnest-thinking-quest' ),
+			'nReturn' => __( 'Return to Submit activity', 'tangnest-thinking-quest' ),
+			'nContinue' => __( 'Continue', 'tangnest-thinking-quest' ),
+			/* translators: %s: number of things. */
+			'nLeft' => __( '%s left to finish', 'tangnest-thinking-quest' ),
+			'nShow' => __( 'Show the list', 'tangnest-thinking-quest' ),
+			'goPredict' => __( 'Go to Predict', 'tangnest-thinking-quest' ),
+			'goTestStep' => __( 'Go to Test my prediction', 'tangnest-thinking-quest' ),
+			'goCheck' => __( 'Go to Check my understanding', 'tangnest-thinking-quest' ),
+			/* translators: %s: test number. */
+			'goTest' => __( 'Go to Test %s', 'tangnest-thinking-quest' ),
+			/* translators: %s: prediction number. */
+			'goPrediction' => __( 'Go to prediction %s', 'tangnest-thinking-quest' ),
+			'goBox' => __( 'Go to the checkbox', 'tangnest-thinking-quest' ),
+			'writeMine' => __( 'Write my explanation', 'tangnest-thinking-quest' ),
+			'sending' => __( 'Sending…', 'tangnest-thinking-quest' ),
+			'sendFailed' => __( 'We couldn\'t send your activity. Please try again.', 'tangnest-thinking-quest' ),
+			// 0.15.0: what the missing-work notice asks for. Never says that an answer is wrong.
+			'needN' => array(
+				'point' => __( 'Tap the square where you think the robot will stop.', 'tangnest-thinking-quest' ),
+				'pred' => __( 'Choose where you think the robot will stop.', 'tangnest-thinking-quest' ),
+				'predFace' => __( 'Choose which way you think the robot will face.', 'tangnest-thinking-quest' ),
+				'reason' => __( 'Write why you think so.', 'tangnest-thinking-quest' ),
+				/* translators: %s: the checkbox text. */
+				'ran' => __( 'Run your program in VEXcode VR. Then tick “%s”', 'tangnest-thinking-quest' ),
+				'where' => __( 'Choose where the robot stopped.', 'tangnest-thinking-quest' ),
+				'face' => __( 'Choose which way the robot faced.', 'tangnest-thinking-quest' ),
+				'match' => __( 'Choose whether the robot did what you thought.', 'tangnest-thinking-quest' ),
+				/* translators: %s: the question. */
+				'explain' => __( 'Answer this question: %s', 'tangnest-thinking-quest' ),
+				'blocks' => __( 'Add your instructions.', 'tangnest-thinking-quest' ),
+				/* translators: %s: instruction number. */
+				'blockOp' => __( 'Choose a block for instruction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: instruction number. */
+				'blockV' => __( 'Type a whole number for instruction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: prediction number. */
+				'p' => __( 'Choose a direction for prediction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: prediction number. */
+				'why' => __( 'Write why for prediction %s.', 'tangnest-thinking-quest' ),
+				/* translators: %s: test number. */
+				't' => __( 'Choose which way the robot faced after Test %s.', 'tangnest-thinking-quest' ),
+				'pick' => __( 'Choose one Turn For block.', 'tangnest-thinking-quest' ),
+			),
 			// What a submission still needs. Never says that an answer is wrong.
 			'need'            => array(
 				'point'      => __( 'Before you submit: tap the square where you think the robot will stop.', 'tangnest-thinking-quest' ),

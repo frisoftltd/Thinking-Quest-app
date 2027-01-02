@@ -77,8 +77,9 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 19 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 19', 19, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 20 without gaps', array( 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 20', 20, Migrator::target_version() );
+tq_check( 'content version 4 needs schema 20', 20, Migrator::ACTIVITIES_V4_SCHEMA );
 tq_check( 'migration 18 is the chapter examination (0.13.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration018Exam', Migrator::migrations()[18] );
 tq_check( 'the examination needs schema 18', 18, Migrator::EXAM_SCHEMA );
 tq_check( 'migration 19 is the report summaries (0.14.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration019ReportNotes', Migrator::migrations()[19] );

@@ -78,5 +78,21 @@ check('no script, link or image', false, /<script|<a[\s>]|href|<image|<foreignOb
 check('decorative', true, /aria-hidden="true"/.test(art));
 check('is an svg', true, /^<svg[\s\S]*<\/svg>\s*$/.test(art));
 
+// 0.15.0: the one-time message after a submit (from the real statuses) and the refresh pace.
+var rows3 = function (a, b, c) {
+	return [{ key: 'activity-1', status: a, title: 'One', open: true }, { key: 'activity-2', status: b, title: 'Two', open: b !== 'locked' }, { key: 'activity-3', status: c, title: 'Three', open: c !== 'locked' }];
+};
+var m1 = D.sentMessage(rows3('submitted', 'start', 'locked'), 'activity-1', {});
+check('sent: one activity, next open', ['One submitted!', 'Waiting for teacher feedback. You can continue with the next activity while you wait.'], [m1.title, m1.lines[0]]);
+var m2 = D.sentMessage(rows3('verified', 'verified', 'submitted'), 'activity-3', {});
+check('sent: all three in, one waiting', ["You've submitted all 3 activities!", 'Waiting for teacher feedback', 'My Project will unlock when your teacher verifies all 3 activities.'], [m2.title].concat(m2.lines));
+var m3 = D.sentMessage(rows3('verified', 'submitted', 'locked'), 'activity-2', {});
+check('sent: no next activity offered when none is open', ['Waiting for teacher feedback.'], m3.lines);
+check('sent: nothing when the status is not submitted', null, D.sentMessage(rows3('revise', 'start', 'locked'), 'activity-1', {}));
+check('sent: nothing for an unknown key', null, D.sentMessage(rows3('submitted', 'start', 'locked'), 'activity-9', {}));
+check('refresh: not within 30 seconds', false, D.refreshDue(100000, 80000));
+check('refresh: after 30 seconds', true, D.refreshDue(110000, 80000));
+
+
 console.log('\n' + (checks - failures) + ' of ' + checks + ' checks passed.');
 process.exit(failures ? 1 : 0);
