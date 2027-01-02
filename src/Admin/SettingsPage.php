@@ -214,6 +214,9 @@ final class SettingsPage {
 				<?php esc_html_e( 'Not mapped. Until it is mapped, only administrators can open the chapter.', 'tangnest-thinking-quest' ); ?>
 			<?php endif; ?>
 		</p>
+		<?php if ( ChapterRepository::is_mapped( $chapter ) && Migrator::classrooms_ready() ) : ?>
+			<p><a class="button" href="<?php echo esc_url( ClassroomsPage::url( array( 'course' => (int) $chapter['tutor_course_id'] ) ) ); ?>"><?php esc_html_e( 'Manage classrooms', 'tangnest-thinking-quest' ); ?></a></p>
+		<?php endif; ?>
 
 		<?php if ( ChapterRepository::is_mapped( $chapter ) ) : ?>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">

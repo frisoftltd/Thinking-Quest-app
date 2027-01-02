@@ -157,6 +157,24 @@ final class Tables {
 		return $wpdb->prefix . 'tq_exam_answers';
 	}
 
+	/** @return string Classrooms of a course (0.16.0, schema 21). */
+	public static function classrooms() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_classrooms';
+	}
+
+	/** @return string Current classroom of a learner in a course, one row per learner and course (0.16.0). */
+	public static function placements() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_placements';
+	}
+
+	/** @return string Classroom change history; ids and reasons only, no message text or links (0.16.0). */
+	public static function classroom_events() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_classroom_events';
+	}
+
 	/** @return string Progress report summaries (0.14.0, schema 19). */
 	public static function report_notes() {
 		global $wpdb;

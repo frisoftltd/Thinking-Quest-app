@@ -9,6 +9,7 @@ namespace Tangnest\ThinkingQuest;
 
 use Tangnest\ThinkingQuest\Access\AccessPolicy;
 use Tangnest\ThinkingQuest\Access\AccessService;
+use Tangnest\ThinkingQuest\Admin\ClassroomsPage;
 use Tangnest\ThinkingQuest\Admin\LessonEditorButton;
 use Tangnest\ThinkingQuest\Admin\PrivateContentPage;
 use Tangnest\ThinkingQuest\Admin\SettingsPage;
@@ -17,6 +18,7 @@ use Tangnest\ThinkingQuest\Data\AwardRepository;
 use Tangnest\ThinkingQuest\Data\ExamRepository;
 use Tangnest\ThinkingQuest\Data\ReportNotesRepository;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
+use Tangnest\ThinkingQuest\Data\ClassroomRepository;
 use Tangnest\ThinkingQuest\Data\ContentRepository;
 use Tangnest\ThinkingQuest\Data\FileRepository;
 use Tangnest\ThinkingQuest\Data\FileStore;
@@ -30,6 +32,7 @@ use Tangnest\ThinkingQuest\Data\PrivateContentRepository;
 use Tangnest\ThinkingQuest\Data\ProgressRepository;
 use Tangnest\ThinkingQuest\Data\ReviewRepository;
 use Tangnest\ThinkingQuest\Domain\BadgeService;
+use Tangnest\ThinkingQuest\Domain\ClassroomService;
 use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\ExamService;
 use Tangnest\ThinkingQuest\Domain\ExamState;
@@ -164,6 +167,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			( new SettingsPage( $adapter, $chapters, $audit, $mapping, $items ) )->register();
 			( new PrivateContentPage( $chapters, new PrivateContentRepository(), $access, $audit ) )->register(); // 0.7.0
+			( new ClassroomsPage( $adapter, $chapters, new ClassroomService( $adapter, new ClassroomRepository() ) ) )->register(); // 0.16.0
 		}
 	}
 }

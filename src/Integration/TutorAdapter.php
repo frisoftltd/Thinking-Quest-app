@@ -97,6 +97,38 @@ final class TutorAdapter {
 	}
 
 	/**
+	 * 0.16.0: completed enrolments of the course with their time: learner id => enrolment time
+	 * ('Y-m-d H:i:s', the earliest completed record). Same records as enrolled_user_ids(). Read only.
+	 *
+	 * @param int $course_id Course id.
+	 * @return array<int, string>
+	 */
+	public function enrolment_times( $course_id ) {
+		$course_id = (int) $course_id;
+		if ( $course_id <= 0 || ! $this->is_available() ) {
+			return array();
+		}
+		global $wpdb;
+		$type = function_exists( 'tutor' ) && isset( tutor()->enrollment_post_type ) ? (string) tutor()->enrollment_post_type : 'tutor_enrolled';
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT p.post_author AS user_id, MIN(p.post_date) AS enrolled_at FROM {$wpdb->posts} p INNER JOIN {$wpdb->users} u ON u.ID = p.post_author WHERE p.post_type = %s AND p.post_parent = %d AND p.post_status = %s GROUP BY p.post_author",
+				$type,
+				$course_id,
+				'completed'
+			),
+			ARRAY_A
+		);
+		$out = array();
+		foreach ( (array) $rows as $row ) {
+			if ( (int) $row['user_id'] > 0 ) {
+				$out[ (int) $row['user_id'] ] = (string) $row['enrolled_at'];
+			}
+		}
+		return $out;
+	}
+
+	/**
 	 * Approved instructor (or co-instructor) of the course.
 	 *
 	 * @param int $user_id   User id.

@@ -1,0 +1,43 @@
+/* 0.16.0: Thinking Quest → Classrooms (wp-admin). Every status has its text; colour only adds. */
+.tq-cr__counts { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0 4px; padding: 0; list-style: none; }
+.tq-cr__counts li { flex: 1 1 160px; margin: 0; padding: 12px 16px; background: #fff; border: 1px solid #c3c4c7; border-radius: 4px; }
+.tq-cr__num { display: block; font-size: 28px; font-weight: 600; line-height: 1.2; }
+.tq-cr__label { font-size: 14px; }
+.tq-cr__round { font-size: 15px; font-weight: 600; margin: 12px 0; }
+.tq-cr__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tq-cr__addteacher { margin-left: 4px; }
+.tq-cr__filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; margin: 16px 0; }
+.tq-cr__filters label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; }
+.tq-cr__inline { display: inline-block; margin: 2px 0; }
+.tq-cr__rowactions .button { margin: 2px 0; }
+.tq-cr__hint { color: #50575e; font-style: italic; }
+.tq-cr__status { display: inline-block; padding: 2px 8px; border-radius: 10px; border: 1px solid #8c8f94; background: #f6f7f7; font-weight: 600; }
+.tq-cr__status--active, .tq-cr__status--ready { border-color: #00a32a; background: #edfaef; }
+.tq-cr__status--full { border-color: #2271b1; background: #f0f6fc; }
+.tq-cr__status--paused { border-color: #996800; background: #fcf9e8; }
+.tq-cr__status--needs_teacher { border-color: #d63638; background: #fcf0f1; }
+.tq-cr__learners { columns: 3 220px; margin: 8px 0 8px 24px; }
+.tq-cr__learners li { break-inside: avoid; }
+.tq-cr__pick, .tq-cr__exception { margin: 16px 0; padding: 12px 16px; border: 1px solid #c3c4c7; background: #fff; }
+.tq-cr__pick legend, .tq-cr__exception legend { font-weight: 600; padding: 0 4px; }
+.tq-cr__exception label { display: inline-block; margin: 6px 6px 6px 0; font-weight: 600; }
+.tq-cr__next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tq-cr__next input[type="number"] { width: 5em; }
+.tq-cr__compare { display: flex; flex-wrap: wrap; gap: 16px; }
+.tq-cr__compare > div { flex: 1 1 280px; padding: 0 16px; background: #fff; border: 1px solid #c3c4c7; }
+.tq-cr__facts { margin: 8px 0; }
+.tq-cr__changed { font-weight: 600; }
+.tq-cr__plus { color: #007017; }
+.tq-cr__time label { margin-right: 4px; }
+.tq-cr__time select, .tq-cr__time input { margin-right: 12px; }
+.tq-cr a:focus, .tq-cr button:focus, .tq-cr input:focus, .tq-cr select:focus { outline: 2px solid #2271b1; outline-offset: 2px; }
+@media (max-width: 782px) {
+	.tq-cr__table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+	.tq-cr__table tr, .tq-cr__table td, .tq-cr__table th { display: block; width: auto; }
+	.tq-cr__table tr { border-bottom: 1px solid #c3c4c7; padding: 8px 0; }
+	.tq-cr__table td[data-label]::before, .tq-cr__table th[data-label]::before { content: attr(data-label) ": "; font-weight: 600; }
+	.tq-cr__table td:empty { display: none; }
+	.tq-cr__learners { columns: 1; }
+	.tq-cr__filters label, .tq-cr__filters select, .tq-cr__filters input { width: 100%; }
+	.tq-cr__time select, .tq-cr__time input { display: block; margin: 4px 0 8px; }
+}

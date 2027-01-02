@@ -2,9 +2,11 @@
 
 ## Version
 
-- Released: 0.15.0 (Chapter 1 activity corrections: robot marker, blocks, practices, launch panel, automatic
-  matching in Activity 2, prediction lock, missing-work notice, return to Home after submit; content version 4).
-- Previous: 0.14.2 (one font: Nunito, shipped with the plugin, on every screen in our shell),
+- Released: 0.16.0 (classrooms and placements: administrator screen Thinking Quest → Classrooms, rounds of 5,
+  exception, move, remove, change teacher, pause, archive; nothing changes for teachers or learners).
+- Previous: 0.15.0 (Chapter 1 activity corrections: robot marker, blocks, practices, launch panel, automatic
+  matching in Activity 2, prediction lock, missing-work notice, return to Home after submit; content version 4),
+  0.14.2 (one font: Nunito, shipped with the plugin, on every screen in our shell),
   0.14.1 (Class overview fixes: "Badges awarded" counts learners with an active badge; the
   "Eligible" ring counts learners ready for the next chapter when the chapter has an examination),
   0.14.0 (progress reports: a teacher list of every learner with verified steps, the
@@ -57,7 +59,9 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 20 with 0.15.0 (migration 20: imports content version 4 of Chapter 1 and moves the chapter's
+- Database schema: 21 with 0.16.0 (migration 21: tables `tq_classrooms`, `tq_placements`, `tq_classroom_events`,
+  InnoDB, dbDelta only; nobody placed, no existing row touched, no notification sent; running it twice changes nothing).
+- Database schema before: 20 with 0.15.0 (migration 20: imports content version 4 of Chapter 1 and moves the chapter's
   activity version from 3 to 4 only when it points to 3; items already started on version 3 keep version 3; no
   answer, submission or review touched, no notification sent; running it twice changes nothing).
 - Database schema before: 19 with 0.14.0 to 0.14.2 (0.14.1 and 0.14.2 have no migration) (migration 19: table `tq_report_notes`, dbDelta only, no existing row
@@ -1098,6 +1102,44 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Classrooms and placements (0.16.0)
+
+Brief (pasted, not in the repo) plus Part C of the handoff. Migration 21 (schema 21). Nothing changes for teachers
+or learners: every course instructor still sees the whole course (the screen says so). 0.17.0 adds the switch.
+
+- Tables (InnoDB): `tq_classrooms` (course, name unique in the course, teacher NULL, state draft / ready / paused /
+  archived, rotation order, weekday 1-7 / start / end NULL, version, created by / at, updated at),
+  `tq_placements` (one row per course and learner, index on classroom), `tq_classroom_events` (operation id, type,
+  actor, course, classroom, learner, old / new classroom and teacher, reason; UNIQUE operation + type + learner; no
+  message text, no links). Active, Full and Needs teacher are derived, never stored. The migration places nobody.
+- `Domain/PlacementRules` (pure): target = min( floor(count / 5), rotation order, id ) over classrooms that are
+  ready, not paused, staffed and below 25; learners in enrolment time order, then id; overflow stays unassigned.
+- `Domain/ClassroomService`: every write checks tq_manage and the nonce `tq_classrooms`, takes GET_LOCK per course,
+  then one transaction: classrooms FOR UPDATE in id order, enrolment check, preview token (every classroom id and
+  version of the course) compared, enrolment / teacher / state / seats checked again, placement + event written.
+  Any failure rolls back. The same operation id twice = one effect ("already saved").
+- Enrolment check on every screen load and every write: a placement whose learner is no longer enrolled is closed
+  (seat freed, `enrolment_ended` event, work untouched); a returning learner goes through Unassigned.
+- `Admin/ClassroomsPage` (Thinking Quest → Classrooms, tq_manage): see RELEASE.md. Names appear on this screen only.
+- Choices (where the brief and handoff left one):
+  - Learner = completed Tutor enrolment, minus Tutor's instructors of the course, site administrators and accounts
+    whose role name contains "parent". Enrolment time = the earliest completed enrolment record.
+  - Teacher who may lead = an approved Tutor instructor of the course whose account exists.
+  - One preview token for the whole course: any change in any classroom makes a preview (rounds, exception, move)
+    stale; the administrator makes a new one.
+  - Rounds preview lists the learners without a seat and confirms only the placed ones; the named exception is all
+    or nothing ("VR 02 has 2 seats left. You selected 3 learners. ...").
+  - An emptied classroom without a teacher goes back to Draft; a classroom with learners cannot go back to Draft
+    (Pause new placements instead). Edit does not change the teacher (own screen).
+  - Archived names stay used in the course. The history shows the last 20 changes.
+  - "Manage classrooms" sits beside the Chapter 1 mapping on the Thinking Quest page (not on Tutor's course page).
+  - Add teacher = links to WordPress users and Tutor instructors in a new tab (the form stays); no invitation, no e-mail.
+  - Weekly time is plain text for people (day, HH:MM, "Kigali time"), no time-zone conversion; the overlap warning
+    needs a day, a start and an end on both classrooms and never blocks. No meeting link on a classroom.
+  - No notification in 0.16.0.
+- Rollback: install the 0.15.0 zip. Schema stays 21; 0.15.0 ignores the three tables (they stay, with their rows);
+  learners and teachers work as before (checked: `tests/Browser/v0160/rb0150_body.php`, 8 of 8).
+
 ### Activity corrections (0.15.0)
 
 Brief (pasted, not in the repo) with the combined developer handoff Parts A and B (kept outside the repo; Part C
@@ -1490,6 +1532,21 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.16.0, outside the repo unless named: `php -l` on every touched PHP file; unit tests 44 suites, 3099 checks (PHP 32 suites 2412, JS 687; new
+  `PlacementRulesTest` 69 checks: every row of the allocation table, 12 + 11, 76 + 24, 10/8/10/10, pause and
+  catch-up, a late classroom, the 101st child, statuses, exceptions, names, weekly times; `MigratorReadyTest` for
+  schema 21; JS 12 suites unchanged). Database flow (`tests/Browser/v0160/flow0160_body.php`, throwaway MariaDB)
+  130 of 130: migration 21 (InnoDB, nothing changed, nobody placed, twice), rights and nonce, create rules, counts
+  without staff / parent / pending, the handoff's table in the database to 100, child 101, one classroom 25 + 1,
+  two PHP processes for seat 25 and at 4/0/0/0 (exactly one wins, the other is refused as stale, no duplicate
+  history), stale preview, the same operation twice, a failure on the 3rd learner (database trigger: nothing
+  saved, versions unchanged), three learners with two seats, already placed, another course, full then open move,
+  archive refused then allowed, pause / resume, teacher removed / replaced / no longer teaching, enrolment ended,
+  the screen and its forms. Overview with 110 enrolled / 100 placed: 25 queries. Rollback (0.15.0 code on the
+  schema-21 database) 8 of 8. The 0.15.0 flow on this code: 1519 of 1522, the 3 differences are its
+  "target schema 20" checks. Headless Edge (`tests/Browser/v0160/bro0160.py`, mock wp-admin frame) 70 of 70 at
+  1440, 1024 and 390: no sideways scrolling, every field labelled, keyboard reaches every action with visible
+  focus, stacked rows with text labels on phones. Leak checks: 0 new.
 - 0.15.0, outside the repo unless named: `php -l` on the touched PHP files; unit tests 43 suites 3022 checks (PHP 31
   suites 2335, new `ActivityV3RulesTest` 53, `ContentV4Test` 11; JS 12 suites 687). Database flow
   (`tests/Browser/t080/flow0150.php`, throwaway MariaDB) 1522 of 1522: phase V4 = schema 19 with version 3 work,
@@ -2061,6 +2118,23 @@ One font (0.14.2) — NOT RUN (owner, after the release; backup first):
    preview: all in Nunito; Tutor's icons still show.
 4. The public site, the course builder and wp-admin look as before. Setting "New Home dashboard" OFF: pages as
    0.14.1.
+
+Classrooms (0.16.0) — NOT RUN (owner, after the release; backup first; made-up accounts only):
+1. Update Now; plugin 0.16.0; `tq_db_version` = 21; Thinking Quest → Classrooms opens for an administrator only.
+2. The counts: Enrolled learners = learners only (no teacher, administrator or parent); Assigned 0.
+3. Create VR 01 to VR 04 with four made-up approved instructors, order 1 to 4, Ready for learners.
+4. Assign: Preview next 6 → five to VR 01, one to VR 02; Confirm; a second Confirm says "already saved".
+5. Preview next 6 more and Confirm: 5 / 5 / 2 / 0; the round text names VR 03.
+6. In a second browser (another administrator) make a preview; confirm in the first one; confirm the second:
+   refused, nothing saved; a new preview goes on correctly.
+7. Exception: choose 3 learners for a classroom with 2 seats left (or fill one to 23 first): refused with the seats
+   message; with 2 learners and a reason: placed.
+8. Open roster → Preview move to another classroom → Confirm; the learner's work is still there.
+9. Archive a classroom with learners: refused; remove them, archive: done; the history keeps the changes.
+10. Pause a classroom: new placements skip it; Resume: it catches up first.
+11. Change teacher (the list shows classrooms, learners and open reviews); set No teacher: "Needs teacher" warning.
+12. Remove a made-up learner's enrolment in Tutor, reload Classrooms: the seat is free, their work is kept. As a
+    teacher and a learner: everything looks exactly as in 0.15.0.
 
 Activity corrections (0.15.0) — NOT RUN (owner, after the release; backup first; made-up accounts only):
 1. Update Now; plugin 0.15.0; `tq_db_version` = 20.
@@ -2882,8 +2956,8 @@ Phase 1 and earlier:
 ## Next action
 
 Now: on staging, run the staging test at the top of "Tests NOT RUN" (27 steps, made-up accounts only; backup
-first), the 0.14.2 one-font list and the 0.15.0 activity-corrections list (12 steps), writing PASSED / FAILED.
-Part C (classroom management) is not started.
+first), the 0.14.2 one-font list, the 0.15.0 activity-corrections list (12 steps) and the 0.16.0 classrooms list
+(12 steps), writing PASSED / FAILED. 0.17.0 (each teacher sees only their classrooms) follows.
 
 After the 0.13.0 release: on staging, take a database backup, upload the checked chapter file on the Private
 content page, update, check `tq_db_version` = 18 (migration 18), run the 0.13.0 NOT RUN list (made-up accounts
