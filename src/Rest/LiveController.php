@@ -172,8 +172,8 @@ final class LiveController {
 			return $gate;
 		}
 		$session = $this->live->find( (int) $request['id'] );
-		if ( ! $session || ! $this->live->can_manage( (int) $session['course_id'] ) ) {
-			return $this->not_found();
+		if ( ! $session || ! $this->live->can_manage( (int) $session['course_id'] ) || 'manage' !== $this->live->session_access( $session ) ) {
+			return $this->not_found(); // 0.17.0: another classroom's class answers like a missing one.
 		}
 		$this->checked[ (int) $session['id'] ] = $session;
 		return true;

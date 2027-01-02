@@ -253,8 +253,8 @@ final class ReviewController {
 		if ( ! $chapter || ! in_array( $key, $this->keys( $chapter ), true ) ) {
 			return $this->not_found();
 		}
-		$learners = $this->learners( $chapter );
 		$only     = (int) $request->get_param( 'learner' );
+		$learners = $this->learners( $chapter, $only <= 0 );
 		if ( $only > 0 ) {
 			if ( ! isset( $learners[ $only ] ) || ! $this->access->can_review_learner( $chapter, $only ) ) {
 				return $this->not_found();
@@ -302,7 +302,7 @@ final class ReviewController {
 	public function get_learner( $request ) {
 		$chapter  = $this->checked_chapter( $request );
 		$user_id  = (int) $request['user_id'];
-		$learners = $chapter ? $this->learners( $chapter ) : array();
+		$learners = $chapter ? $this->learners( $chapter, false ) : array();
 		if ( ! $chapter || ! isset( $learners[ $user_id ] ) || ! $this->access->can_review_learner( $chapter, $user_id ) ) {
 			return $this->not_found();
 		}
@@ -680,7 +680,7 @@ final class ReviewController {
 	 * @param array $chapter Chapter.
 	 * @return array<int, string>
 	 */
-	private function learners( $chapter ) {
+	private function learners( $chapter, $view = true ) {
 		$me  = (int) get_current_user_id();
 		$ids = array_values(
 			array_filter(
@@ -690,6 +690,10 @@ final class ReviewController {
 				}
 			)
 		);
+		// 0.17.0: only the learners of the teacher's classrooms (switch on); lists also follow
+		// the "My classrooms" choice, direct addresses only the classroom scope.
+		$course = (int) $chapter['tutor_course_id'];
+		$ids    = $view ? $this->access->view_ids( $course, $ids ) : $this->access->scope_ids( $course, $ids );
 		return $this->names( $ids );
 	}
 

@@ -43,6 +43,18 @@ final class StaffMenu {
 		$this->adapter = $adapter;
 	}
 
+	/** @var \Tangnest\ThinkingQuest\Integration\TutorGuard|null 0.17.0 */
+	private static $guard = null;
+
+	/**
+	 * 0.17.0: Tutor's learner pages leave "Course tools" for a teacher limited to their classrooms.
+	 *
+	 * @param \Tangnest\ThinkingQuest\Integration\TutorGuard $guard Guard.
+	 */
+	public static function set_guard( $guard ) {
+		self::$guard = $guard;
+	}
+
 	/**
 	 * @param array $o {
 	 *     @type string $context 'chapter' or 'tutor'.
@@ -131,6 +143,23 @@ final class StaffMenu {
 		$slug   = isset( $o['slug'] ) ? (string) $o['slug'] : '';
 		$kids   = $this->adapter->is_kids_mode();
 		$groups = MenuRules::teacher( $this->adapter->instructor_nav_items(), $urls, TeacherShell::labels(), $locked );
+		if ( self::$guard ) {
+			foreach ( $groups as $g => $group ) {
+				$groups[ $g ]['entries'] = array_values(
+					array_filter(
+						$group['entries'],
+						static function ( $e ) {
+							$key = 'tutor' === $e['kind'] ? ( isset( $e['tutor_key'] ) ? (string) $e['tutor_key'] : (string) $e['key'] ) : ( 'tutor-home' === $e['key'] ? 'tutor-home' : '' );
+							return '' === $key || ! self::$guard->hides( $key );
+						}
+					)
+				);
+				if ( ! $groups[ $g ]['entries'] && 'tools' === $group['key'] ) {
+					unset( $groups[ $g ] );
+				}
+			}
+			$groups = array_values( $groups );
+		}
 		foreach ( $groups as $g => $group ) {
 			foreach ( $group['entries'] as $i => $e ) {
 				$cur = 'tutor' === $context && MenuRules::teacher_current( $e, $slug );

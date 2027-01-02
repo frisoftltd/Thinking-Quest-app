@@ -322,7 +322,7 @@
 				el('span', { className: 'tq-live__badge', text: this.liveT('next') }),
 				el('h3', { className: 'tq-live__name', text: x.title }),
 				el('p', { className: 'tq-live__when', text: this.liveWhen(x) }),
-				el('p', { className: 'tq-live__meta', text: fmt(this.liveT('length'), x.minutes) + (x.teacher ? ' · ' + fmt(this.liveT('with'), x.teacher) : '') })
+				el('p', { className: 'tq-live__meta', text: fmt(this.liveT('length'), x.minutes) + (x.teacher ? ' · ' + fmt(this.liveT('with'), x.teacher) : '') + (x.classroom ? ' · ' + x.classroom : '') })
 			];
 			if (x.note) {
 				kids.push(el('p', { className: 'tq-live__note-text', text: x.note }));
@@ -343,7 +343,7 @@
 			var kids = [
 				el('div', { className: 'tq-live__row-main' }, [
 					el('p', { className: 'tq-live__row-when', text: this.liveWhen(x) }),
-					el('p', { className: 'tq-live__row-title', text: x.title + (x.status === 'cancelled' ? ' · ' + this.liveT('cancelled') : '') })
+					el('p', { className: 'tq-live__row-title', text: x.title + (x.classroom ? ' · ' + x.classroom : '') + (x.status === 'cancelled' ? ' · ' + this.liveT('cancelled') : '') })
 				])
 			];
 			var actions = el('div', { className: 'tq-live__row-actions' });
@@ -363,8 +363,8 @@
 		/** Edit and Cancel for a coming planned class (teacher). */
 		App.prototype.liveManage = function (actions, x) {
 			var self = this;
-			if (x.status !== 'planned') {
-				return;
+			if (x.status !== 'planned' || x.editable === false) {
+				return; // 0.17.0: another classroom's or a whole-course class (administrators change it).
 			}
 			actions.appendChild(el('button', { type: 'button', className: 'tq-live__btn tq-live__btn--line', 'data-tq-live-edit': x.id, 'aria-label': fmt(this.liveT('editAria'), x.title), text: this.liveT('edit'), onclick: function () {
 				self.liveOpenForm(x);

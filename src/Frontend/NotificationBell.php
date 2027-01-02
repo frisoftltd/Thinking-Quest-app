@@ -12,7 +12,6 @@
 
 namespace Tangnest\ThinkingQuest\Frontend;
 
-use Tangnest\ThinkingQuest\Data\NotificationRepository;
 use Tangnest\ThinkingQuest\Domain\NotificationService;
 use Tangnest\ThinkingQuest\Rest\RestController;
 
@@ -77,7 +76,7 @@ final class NotificationBell {
 			return '';
 		}
 		self::enqueue();
-		$unread = ( new NotificationRepository() )->unread( (int) get_current_user_id() );
+		$unread = NotificationService::unread_for( (int) get_current_user_id() ); // 0.17.0: filtered by classroom.
 		/* translators: %d: number of unread notifications. */
 		$label = $unread > 0 ? sprintf( __( 'Notifications, %d new', 'tangnest-thinking-quest' ), $unread ) : __( 'Notifications', 'tangnest-thinking-quest' );
 		$h     = '<div class="tq-bell tq-bell--' . esc_attr( $context ) . '" data-tq-bell>';

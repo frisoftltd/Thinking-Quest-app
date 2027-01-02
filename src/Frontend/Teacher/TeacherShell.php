@@ -339,7 +339,8 @@ final class TeacherShell {
 		$course    = isset( $t['tshell']['course'] ) ? (string) $t['tshell']['course'] : '';
 		$learner   = isset( $t['tshell']['learner'] ) ? (string) $t['tshell']['learner'] : '';
 		$h         = '<header class="tq-tb tq-tb--shell tq-tb--teacher" data-tq-topbar>';
-		$h        .= '<div class="tq-tb__who"><p class="tq-tb__title"><span class="tq-tb__kicker">' . esc_html__( 'Chapter workspace', 'tangnest-thinking-quest' ) . '</span>' . ( '' !== $course ? '<span class="tq-tb__course">' . esc_html( $course ) . '</span>' : '' ) . '</p></div>';
+		$h        .= '<div class="tq-tb__who"><p class="tq-tb__title"><span class="tq-tb__kicker">' . esc_html__( 'Chapter workspace', 'tangnest-thinking-quest' ) . '</span>' . ( '' !== $course ? '<span class="tq-tb__course">' . esc_html( $course ) . '</span>' : '' ) . '</p>'
+			. ClassroomBar::html( isset( $t['tshell']['classes'] ) ? $t['tshell']['classes'] : null, isset( $t['tshell']['back'] ) ? (string) $t['tshell']['back'] : '' ) . '</div>'; // 0.17.0
 		$h        .= '<div class="tq-tb__tools">';
 		$h        .= self::demo_link( '' !== $learner ? $learner : '#tq-home' ); // 0.9.3
 		$h        .= '<select class="tq-tb__pick" id="' . esc_attr( $select_id ) . '" data-tq-chapter-pick aria-label="' . esc_attr__( 'Chapter', 'tangnest-thinking-quest' ) . '">';

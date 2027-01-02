@@ -34,11 +34,15 @@ final class NotificationRules {
 	const EXAM_SUBMITTED = 'exam_submitted';
 	const EXAM_RELEASED  = 'exam_released';
 
+	/** 0.17.0: a learner's classroom or a classroom's teacher changed (in-app only, never e-mailed). */
+	const CLASSROOM = 'classroom_changed';
+
 	const REF_SESSION = 'session';
 	const REF_THREAD  = 'thread';
 	const REF_POST    = 'post';
 	const REF_AWARD   = 'award';
 	const REF_EXAM    = 'exam_attempt';
+	const REF_CLASSROOM = 'classroom';
 
 	const PAGE = 20;
 
@@ -50,7 +54,7 @@ final class NotificationRules {
 	 * @return string[]
 	 */
 	public static function types() {
-		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY, self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY, self::BADGE, self::EXAM_SUBMITTED, self::EXAM_RELEASED );
+		return array( self::PLANNED, self::CHANGED, self::CANCELLED, self::TODAY, self::MESSAGE, self::POST_WAITING, self::POST_APPROVED, self::POST_REPLY, self::BADGE, self::EXAM_SUBMITTED, self::EXAM_RELEASED, self::CLASSROOM );
 	}
 
 	/**

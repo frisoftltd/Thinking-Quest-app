@@ -585,7 +585,7 @@ final class ExamService {
 		$uid = (int) $a['learner_id'];
 		$to  = array_values(
 			array_filter(
-				array_map( 'intval', (array) $this->adapter->instructor_ids( (int) $chapter['tutor_course_id'] ) ),
+				array_map( 'intval', $this->access->teachers_of( (int) $chapter['tutor_course_id'], $uid ) ), // 0.17.0: the classroom's teacher.
 				static function ( $id ) use ( $uid ) {
 					return $id > 0 && $id !== $uid;
 				}
@@ -695,7 +695,7 @@ final class ExamService {
 	 */
 	public function learner_attempts( $chapter, $learner_id ) {
 		if ( ! $chapter || ! $this->access->can_review_learner( $chapter, (int) $learner_id ) ) {
-			return array( 'status' => 403 );
+			return array( 'status' => $this->refused( $chapter ) );
 		}
 		$list = array();
 		foreach ( array_reverse( $this->attempts( $chapter, (int) $learner_id ) ) as $a ) {
@@ -722,7 +722,7 @@ final class ExamService {
 		}
 		$chapter = $this->chapter( (int) $a['chapter_id'] );
 		if ( ! $chapter || ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $a['course_id'] || ! $this->access->can_review_learner( $chapter, (int) $a['learner_id'] ) || (int) $a['learner_id'] === (int) get_current_user_id() ) {
-			return array( 'status' => 403 );
+			return array( 'status' => $this->refused( $chapter ) );
 		}
 		$slots = $this->slots_of( (int) $a['private_version_id'] );
 		if ( null === $slots ) {
@@ -784,7 +784,7 @@ final class ExamService {
 		$chapter = $this->chapter( (int) $a['chapter_id'] );
 		$uid     = (int) get_current_user_id();
 		if ( ! $chapter || ! ChapterRepository::is_mapped( $chapter ) || (int) $chapter['tutor_course_id'] !== (int) $a['course_id'] || ! $this->access->can_review_learner( $chapter, (int) $a['learner_id'] ) || (int) $a['learner_id'] === $uid ) {
-			return array( 'status' => 403 );
+			return array( 'status' => $this->refused( $chapter ) );
 		}
 		if ( ExamRules::RELEASED === $a['status'] ) {
 			// Release twice: the same result (idempotent). A released result is never edited.
@@ -925,8 +925,22 @@ final class ExamService {
 	 * @param array $chapter Chapter.
 	 * @return array<int, string>
 	 */
-	public function learners( $chapter ) {
-		$key = 'l' . (int) $chapter['id'];
+	public function learners( $chapter, $view = true ) {
+		// 0.17.0: only the teacher's classrooms (lists also follow the "My classrooms" choice).
+		$all    = $this->all_learners( $chapter );
+		$course = (int) $chapter['tutor_course_id'];
+		$keep   = $view ? $this->access->view_ids( $course, array_keys( $all ) ) : $this->access->scope_ids( $course, array_keys( $all ) );
+		return array_intersect_key( $all, array_flip( $keep ) );
+	}
+
+	/**
+	 * Every learner of the course (no classroom limit), cached per user and chapter.
+	 *
+	 * @param array $chapter Chapter.
+	 * @return array<int, string>
+	 */
+	private function all_learners( $chapter ) {
+		$key = 'l' . (int) $chapter['id'] . '_' . (int) get_current_user_id();
 		if ( isset( $this->cache[ $key ] ) ) {
 			return $this->cache[ $key ];
 		}
@@ -959,6 +973,18 @@ final class ExamService {
 		}
 		$this->cache[ $key ] = $out;
 		return $out;
+	}
+
+	/**
+	 * 0.17.0: a refused attempt or learner answers like a missing one while the course's switch is
+	 * on (403 as in 0.15.0 while it is off).
+	 *
+	 * @param array|null $chapter Chapter.
+	 * @return int
+	 */
+	private function refused( $chapter ) {
+		$cs = $this->access->class_scope();
+		return $chapter && ChapterRepository::is_mapped( $chapter ) && $cs && $cs->is_on( (int) $chapter['tutor_course_id'] ) ? 404 : 403;
 	}
 
 	/**

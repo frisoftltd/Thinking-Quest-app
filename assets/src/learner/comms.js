@@ -1186,13 +1186,14 @@
 			art.appendChild(el('p', { className: 'tq-cm__post-meta' }, [
 				el('b', { text: p.mine ? this.cmT('you') : p.author }),
 				p.teacher ? el('span', { className: 'tq-cm__tag', text: this.cmT('teacherTag') }) : null,
+				p.classroom ? el('span', { className: 'tq-cm__tag tq-cm__tag--class', text: p.classroom }) : null,
 				' ', when(p.at)
 			]));
 			if (p.status === 'pending' && !teacher) {
 				art.appendChild(el('p', { className: 'tq-cm__waiting', text: this.cmT('waiting') }));
 			}
 			art.appendChild(el('p', { className: 'tq-cm__post-text', text: p.body }));
-			if (teacher) {
+			if (teacher && p.manage !== false) { // 0.17.0: a whole-course or other classroom's post is read-only
 				var acts = el('div', { className: 'tq-cm__actions' });
 				var act = function (action, label, flash, main) {
 					acts.appendChild(el('button', { type: 'button', className: 'tq-cm__btn' + (main ? ' tq-cm__btn--main' : ' tq-cm__btn--line'), 'data-tq-cm-act': action, 'aria-label': label + ': ' + p.title, text: label, onclick: function (e) {

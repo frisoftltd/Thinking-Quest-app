@@ -77,8 +77,9 @@ function tq_check( $name, $expected, $actual ) {
 }
 
 echo '--- Migration list' . PHP_EOL;
-tq_check( 'migrations are numbered 1 to 21 without gaps', range( 1, 21 ), array_keys( Migrator::migrations() ) );
-tq_check( 'target schema is 21', 21, Migrator::target_version() );
+tq_check( 'migrations are numbered 1 to 22 without gaps', range( 1, 22 ), array_keys( Migrator::migrations() ) );
+tq_check( 'target schema is 22', 22, Migrator::target_version() );
+tq_check( 'classroom access needs schema 22', 22, Migrator::CLASS_ACCESS_SCHEMA );
 tq_check( 'classrooms need schema 21', 21, Migrator::CLASSROOMS_SCHEMA );
 tq_check( 'content version 4 needs schema 20', 20, Migrator::ACTIVITIES_V4_SCHEMA );
 tq_check( 'migration 18 is the chapter examination (0.13.0)', 'Tangnest\\ThinkingQuest\\Install\\Migrations\\Migration018Exam', Migrator::migrations()[18] );
@@ -222,6 +223,12 @@ foreach ( array( 'option missing' => array( null, false ), 'schema 20 (0.15.0)' 
 }
 $tq_options = array( Migrator::OPTION => 21 );
 tq_check( 'schema 21: reports_ready too', true, Migrator::reports_ready() );
+foreach ( array( 'option missing' => array( null, false ), 'schema 21 (0.16.0)' => array( 21, false ), 'schema 22' => array( 22, true ), 'string "22"' => array( '22', true ), 'junk value' => array( 'abc', false ), 'schema 23 (later)' => array( 23, true ) ) as $name => $case ) {
+	$tq_options = null === $case[0] ? array() : array( Migrator::OPTION => $case[0] );
+	tq_check( $name . ': class_access_ready', $case[1], Migrator::class_access_ready() );
+}
+$tq_options = array( Migrator::OPTION => 22 );
+tq_check( 'schema 22: classrooms_ready too', true, Migrator::classrooms_ready() );
 
 echo '--- Migration 7' . PHP_EOL;
 $wpdb->queries = array();

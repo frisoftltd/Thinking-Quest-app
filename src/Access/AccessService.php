@@ -27,10 +27,198 @@ final class AccessService {
 	/** @var AuditLog */
 	private $audit;
 
-	public function __construct( TutorAdapter $adapter, AccessPolicy $policy, AuditLog $audit ) {
+	/** @var ClassScope|null 0.17.0: null = no classroom limits (tests of older versions). */
+	private $scope;
+
+	public function __construct( TutorAdapter $adapter, AccessPolicy $policy, AuditLog $audit, ?ClassScope $scope = null ) {
 		$this->adapter = $adapter;
 		$this->policy  = $policy;
 		$this->audit   = $audit;
+		$this->scope   = $scope;
+	}
+
+	/* ---------------- 0.17.0: classroom scope (ONE rule, ONE place) ---------------- */
+
+	/**
+	 * The learners the current user may see in the course: 'all', or a list of learner ids.
+	 *
+	 * 'all' = an administrator with tq_view_private_records, or the course's switch "Teachers see
+	 * only their own classrooms" is off (0.15.0 behaviour). Otherwise the learners placed in the
+	 * classrooms the current user leads in the course (an empty list = no classroom yet). A
+	 * learner's own records are never limited by this (see scoped()).
+	 *
+	 * @param int $course_id Course.
+	 * @return string|int[]
+	 */
+	public function learner_scope( $course_id ) {
+		$course_id = (int) $course_id;
+		if ( ! $this->limited( $course_id ) ) {
+			return 'all';
+		}
+		$user_id = (int) get_current_user_id();
+		return $this->scope->learners_in( $course_id, array_keys( $this->scope->teacher_rooms( $course_id, $user_id ) ) );
+	}
+
+	/**
+	 * Is the current user limited to their classrooms in the course?
+	 *
+	 * @param int $course_id Course.
+	 * @return bool
+	 */
+	public function limited( $course_id ) {
+		if ( ! $this->scope || (int) $course_id <= 0 || ! $this->scope->is_on( (int) $course_id ) ) {
+			return false;
+		}
+		$user_id = (int) get_current_user_id();
+		return ! ( $user_id > 0 && Capabilities::can_manage( $user_id ) && Capabilities::has_private_access( $user_id ) );
+	}
+
+	/**
+	 * May the current user see this learner of the course (classroom scope only)?
+	 *
+	 * @param int $course_id  Course.
+	 * @param int $learner_id Learner.
+	 * @return bool
+	 */
+	public function in_scope( $course_id, $learner_id ) {
+		$scope = $this->learner_scope( $course_id );
+		return 'all' === $scope || in_array( (int) $learner_id, $scope, true );
+	}
+
+	/**
+	 * Keeps only the learners the current user may see (order kept).
+	 *
+	 * @param int   $course_id Course.
+	 * @param int[] $ids       User ids.
+	 * @return int[]
+	 */
+	public function scope_ids( $course_id, $ids ) {
+		$scope = $this->learner_scope( $course_id );
+		$ids   = array_map( 'intval', (array) $ids );
+		if ( 'all' === $scope ) {
+			return $ids;
+		}
+		$keep = array_flip( $scope );
+		return array_values(
+			array_filter(
+				$ids,
+				static function ( $id ) use ( $keep ) {
+					return isset( $keep[ $id ] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * Lists on the teacher's screens: scope_ids() and then the teacher's chosen classroom
+	 * ("My classrooms" selector; the choice is checked again here on every request).
+	 *
+	 * @param int   $course_id Course.
+	 * @param int[] $ids       User ids.
+	 * @return int[]
+	 */
+	public function view_ids( $course_id, $ids ) {
+		$ids = $this->scope_ids( $course_id, $ids );
+		$room = $this->chosen_room( $course_id );
+		if ( $room <= 0 ) {
+			return $ids;
+		}
+		$keep = array_flip( $this->scope->learners_in( (int) $course_id, array( $room ) ) );
+		return array_values(
+			array_filter(
+				$ids,
+				static function ( $id ) use ( $keep ) {
+					return isset( $keep[ $id ] );
+				}
+			)
+		);
+	}
+
+	/**
+	 * The current teacher's chosen classroom in the course (0 = all of their classrooms, or the
+	 * user is not limited).
+	 *
+	 * @param int $course_id Course.
+	 * @return int
+	 */
+	public function chosen_room( $course_id ) {
+		if ( ! $this->limited( $course_id ) ) {
+			return 0;
+		}
+		return $this->scope->choice( (int) $course_id, (int) get_current_user_id() );
+	}
+
+	/**
+	 * Who teaches the learner in the course, for notifications: every instructor of the course
+	 * while the switch is off (0.15.0); with it on, only the teacher of the learner's classroom
+	 * while that teacher is still an approved instructor of the course (none = no classroom, or
+	 * the classroom needs a teacher).
+	 *
+	 * @param int $course_id  Course.
+	 * @param int $learner_id Learner.
+	 * @return int[]
+	 */
+	public function teachers_of( $course_id, $learner_id ) {
+		$course_id = (int) $course_id;
+		if ( ! $this->scope || ! $this->scope->is_on( $course_id ) ) {
+			return array_map( 'intval', (array) $this->adapter->instructor_ids( $course_id ) );
+		}
+		$room = $this->scope->room_of( $course_id, (int) $learner_id );
+		if ( ! $room || $room['teacher_id'] <= 0 || 'archived' === $room['state'] ) {
+			return array();
+		}
+		return $this->adapter->is_course_instructor( $room['teacher_id'], $course_id ) ? array( $room['teacher_id'] ) : array();
+	}
+
+	/**
+	 * Keeps the users (not only the current one) who may see the learner under the classroom
+	 * scope: everyone while the switch is off; with it on, administrators with
+	 * tq_view_private_records, the learner, and the teacher of the learner's classroom.
+	 *
+	 * @param int   $course_id  Course.
+	 * @param int   $learner_id Learner.
+	 * @param int[] $user_ids   Users.
+	 * @return int[]
+	 */
+	public function may_see_learner( $course_id, $learner_id, $user_ids ) {
+		$user_ids = array_values( array_unique( array_map( 'intval', (array) $user_ids ) ) );
+		if ( ! $this->scope || ! $this->scope->is_on( (int) $course_id ) ) {
+			return $user_ids;
+		}
+		$room    = $this->scope->room_of( (int) $course_id, (int) $learner_id );
+		$teacher = $room && 'archived' !== $room['state'] ? $room['teacher_id'] : 0;
+		return array_values(
+			array_filter(
+				$user_ids,
+				static function ( $id ) use ( $learner_id, $teacher ) {
+					return $id > 0 && ( $id === (int) $learner_id || $id === $teacher || ( Capabilities::can_manage( $id ) && Capabilities::has_private_access( $id ) ) );
+				}
+			)
+		);
+	}
+
+	/**
+	 * @return ClassScope|null
+	 */
+	public function class_scope() {
+		return $this->scope;
+	}
+
+	/**
+	 * A decision about someone else's learner record, limited to the classroom scope. The
+	 * owner's own access is never limited.
+	 *
+	 * @param string  $decision  Policy decision.
+	 * @param Subject $subject   Subject.
+	 * @param int     $owner_id  Owner.
+	 * @param int     $course_id Course.
+	 * @return string
+	 */
+	private function scoped( $decision, Subject $subject, $owner_id, $course_id ) {
+		if ( AccessPolicy::DENY === $decision || (int) $owner_id === $subject->user_id ) {
+			return $decision;
+		}
+		return $this->in_scope( $course_id, (int) $owner_id ) ? $decision : AccessPolicy::DENY;
 	}
 
 	/**
@@ -91,7 +279,7 @@ final class AccessService {
 	 */
 	public function can_view_record( $record ) {
 		$subject  = $this->subject_for_course( (int) $record['course_id'] );
-		$decision = $this->policy->record_decision( $subject, (int) $record['user_id'] );
+		$decision = $this->scoped( $this->policy->record_decision( $subject, (int) $record['user_id'] ), $subject, (int) $record['user_id'], (int) $record['course_id'] );
 		if ( AccessPolicy::ALLOW_LOGGED === $decision ) {
 			$this->audit->log( $subject->user_id, 'private_record_viewed', 'progress', (int) $record['id'] );
 		}
@@ -131,7 +319,7 @@ final class AccessService {
 			return false;
 		}
 		$subject  = $this->subject_for_course( (int) $item['course_id'] );
-		$decision = $this->policy->file_decision( $subject, (int) $item['user_id'], (bool) $submitted );
+		$decision = $this->scoped( $this->policy->file_decision( $subject, (int) $item['user_id'], (bool) $submitted ), $subject, (int) $item['user_id'], (int) $item['course_id'] );
 		if ( AccessPolicy::ALLOW_LOGGED === $decision ) {
 			$this->audit->log( $subject->user_id, 'private_file_viewed', 'file', (int) $file['id'] );
 		}
@@ -174,6 +362,9 @@ final class AccessService {
 		$subject = $this->subject_for_course( $course );
 		if ( AccessPolicy::DENY === $this->policy->review_decision( $subject ) ) {
 			return false; // No enrolment lookup for someone who may not review at all.
+		}
+		if ( ! $this->in_scope( $course, (int) $user_id ) ) {
+			return false; // 0.17.0: outside the teacher's classrooms (answers like a missing learner).
 		}
 		return AccessPolicy::DENY !== $this->policy->review_learner_decision( $subject, (int) $user_id, $this->adapter->is_enrolled( $course, (int) $user_id ) );
 	}

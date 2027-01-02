@@ -191,6 +191,10 @@ final class LiveService {
 		if ( ! $check['ok'] ) {
 			return array( 'ok' => false, 'fields' => $check['fields'] );
 		}
+		$room = $this->new_session_room( $course_id, isset( $in['classroom'] ) ? (int) $in['classroom'] : 0 ); // 0.17.0
+		if ( $room < 0 ) {
+			return array( 'ok' => false, 'fields' => array( 'classroom' ) );
+		}
 		$chapter = $this->chapter_of_course( $course_id );
 		$v       = $check['value'];
 		$result  = $this->sessions->insert(
@@ -202,8 +206,9 @@ final class LiveService {
 				'minutes'    => $v['minutes'],
 				'meet_url'   => $v['meet_url'],
 				'note'       => $v['note'],
-				'created_by' => (int) get_current_user_id(),
-				'request_id' => (string) $request_id,
+				'created_by'   => (int) get_current_user_id(),
+				'request_id'   => (string) $request_id,
+				'classroom_id' => $room,
 			)
 		);
 		$session = $this->sessions->find( $result['id'] );
@@ -280,6 +285,9 @@ final class LiveService {
 	 * @return array Row with mirror_post_id.
 	 */
 	private function sync_mirror( $session ) {
+		if ( ! empty( $session['classroom_id'] ) ) {
+			return $session; // 0.17.0: a classroom class is never copied to the Tutor calendar.
+		}
 		$author = get_userdata( (int) $session['created_by'] );
 		$post   = $this->mirror->save( $session, ( $author && isset( $author->user_email ) ) ? (string) $author->user_email : '', self::tz() );
 		if ( $post !== (int) $session['mirror_post_id'] ) {
@@ -358,6 +366,23 @@ final class LiveService {
 	}
 
 	/**
+	 * 0.17.0: who hears about a class: every learner of the course for a whole-course class; only
+	 * the classroom's current learners for a classroom class.
+	 *
+	 * @param array $session Row.
+	 * @return int[]
+	 */
+	public function audience( $session ) {
+		$all  = $this->learners( $session['course_id'] );
+		$room = isset( $session['classroom_id'] ) ? (int) $session['classroom_id'] : 0;
+		$cs   = $this->access->class_scope();
+		if ( $room <= 0 || ! $cs ) {
+			return $all;
+		}
+		return array_values( array_intersect( $all, $cs->learners_in( (int) $session['course_id'], array( $room ) ) ) );
+	}
+
+	/**
 	 * @param array  $session Row.
 	 * @param string $type    Type.
 	 */
@@ -371,7 +396,7 @@ final class LiveService {
 		$ts   = (int) SessionRules::ts( $session['starts_at'] );
 		/* translators: 1: class title, 2: weekday and date, 3: start time. */
 		$body = sprintf( __( '%1$s: %2$s, %3$s', 'tangnest-thinking-quest' ), $session['title'], self::format( $ts, 'l j F' ), self::format( $ts, 'H:i' ) );
-		$this->notes->notify( $this->learners( $session['course_id'] ), $type, $titles[ $type ], $body, $this->learner_url( $session['course_id'] ), NotificationRules::REF_SESSION, $session['id'] );
+		$this->notes->notify( $this->audience( $session ), $type, $titles[ $type ], $body, $this->learner_url( $session['course_id'] ), NotificationRules::REF_SESSION, $session['id'] );
 	}
 
 	/* ---------------- Read ---------------- */
@@ -389,6 +414,9 @@ final class LiveService {
 		$out  = array();
 		$rows = $this->sessions->for_courses( array( (int) $course_id ) );
 		foreach ( $rows as $s ) {
+			if ( '' === $this->session_access( $s ) ) {
+				continue; // 0.17.0: another classroom's class.
+			}
 			$coming = SessionRules::is_coming( $s, $now );
 			if ( ( 'coming' === $scope && ! $coming ) || ( 'past' === $scope && $coming ) ) {
 				continue;
@@ -413,6 +441,14 @@ final class LiveService {
 	public function next_for( $course_ids ) {
 		$now  = $this->now();
 		$rows = $this->sessions->planned_after( $course_ids, gmdate( 'Y-m-d H:i:s', $now ), gmdate( 'Y-m-d H:i:s', $now + 86400 * SessionRules::HOME_DAYS ) );
+		$rows = array_values(
+			array_filter(
+				$rows,
+				function ( $s ) {
+					return '' !== $this->session_access( $s ); // 0.17.0
+				}
+			)
+		);
 		$next = SessionRules::next( $rows, $now );
 		return $next ? $this->dto( $next ) : null;
 	}
@@ -442,11 +478,127 @@ final class LiveService {
 			'opensAt'  => self::format( $start - SessionRules::EARLY, 'H:i' ),
 			'date'     => SessionRules::utc_to_local( $s['starts_at'], $tz, 'Y-m-d' ),
 			'timeIn'   => SessionRules::utc_to_local( $s['starts_at'], $tz, 'H:i' ),
-			'url'      => SessionRules::STATUS_PLANNED === $s['status'] ? $s['meet_url'] : '',
+			'url'      => SessionRules::STATUS_PLANNED === $s['status'] && ! $this->link_hidden( $s ) ? $s['meet_url'] : '',
 			'note'     => $s['note'],
 			'teacher'  => ( $teacher && isset( $teacher->display_name ) ) ? (string) $teacher->display_name : '',
 			'mirrored' => (int) $s['mirror_post_id'] > 0,
+			'classroom' => $this->room_name( $s ), // 0.17.0: '' = whole course.
+			'editable'  => 'manage' === $this->session_access( $s ),
 		);
+	}
+
+	/* ---------------- 0.17.0: classroom classes ---------------- */
+
+	/**
+	 * Classroom limit of the current user in the course: null = none (switch off, or an
+	 * administrator with private access); else array( 'rooms' => classrooms whose classes the
+	 * user sees, 'manage' => the user plans them (their teacher) ).
+	 *
+	 * @param int $course_id Course.
+	 * @return array|null
+	 */
+	public function room_rule( $course_id ) {
+		$course_id = (int) $course_id;
+		$cs        = $this->access->class_scope();
+		if ( ! $cs || ! $cs->is_on( $course_id ) || ! $this->access->limited( $course_id ) ) {
+			return null;
+		}
+		$uid = (int) get_current_user_id();
+		if ( $this->access->can_manage_sessions( $course_id ) ) {
+			return array(
+				'rooms'  => array_keys( $cs->teacher_rooms( $course_id, $uid ) ),
+				'manage' => true,
+			);
+		}
+		$room = $cs->room_of( $course_id, $uid );
+		return array(
+			'rooms'  => $room && 'archived' !== $room['state'] ? array( $room['id'] ) : array(),
+			'manage' => false,
+		);
+	}
+
+	/**
+	 * What the current user may do with a class: 'manage', 'view' or '' (treated as missing).
+	 * Whole-course classes: everyone in the course sees them; with the switch on only
+	 * administrators with private access change them.
+	 *
+	 * @param array $s Row.
+	 * @return string
+	 */
+	public function session_access( $s ) {
+		$course = (int) $s['course_id'];
+		$rule   = $this->room_rule( $course );
+		if ( ! $rule ) {
+			if ( $this->access->can_manage_sessions( $course ) ) {
+				return 'manage';
+			}
+			return $this->access->can_view_sessions( $course ) ? 'view' : '';
+		}
+		$room = isset( $s['classroom_id'] ) ? (int) $s['classroom_id'] : 0;
+		if ( $room <= 0 ) {
+			return $this->access->can_view_sessions( $course ) ? 'view' : '';
+		}
+		if ( ! in_array( $room, $rule['rooms'], true ) ) {
+			return '';
+		}
+		return $rule['manage'] ? 'manage' : 'view';
+	}
+
+	/**
+	 * Classroom of a new class: 0 = whole course, -1 = refused (a limited teacher without a
+	 * classroom). Teachers: the asked classroom they lead, else their "My classrooms" choice,
+	 * else their first classroom. Administrators with private access: the asked classroom of the
+	 * course, else the whole course.
+	 *
+	 * @param int $course_id Course.
+	 * @param int $asked     Requested classroom.
+	 * @return int
+	 */
+	private function new_session_room( $course_id, $asked ) {
+		$cs = $this->access->class_scope();
+		if ( ! $cs || ! $cs->is_on( (int) $course_id ) ) {
+			return 0;
+		}
+		$rule = $this->room_rule( $course_id );
+		if ( ! $rule ) {
+			$room = $asked > 0 ? $cs->room( $asked ) : null;
+			return $room && (int) $room['course_id'] === (int) $course_id && 'archived' !== $room['state'] ? (int) $room['id'] : 0;
+		}
+		if ( ! $rule['rooms'] ) {
+			return -1;
+		}
+		if ( $asked > 0 && in_array( (int) $asked, $rule['rooms'], true ) ) {
+			return (int) $asked;
+		}
+		$chosen = $this->access->chosen_room( $course_id );
+		return $chosen > 0 ? $chosen : (int) $rule['rooms'][0];
+	}
+
+	/**
+	 * The Join link of a classroom class is hidden while the classroom needs a teacher.
+	 *
+	 * @param array $s Row.
+	 * @return bool
+	 */
+	private function link_hidden( $s ) {
+		$room_id = isset( $s['classroom_id'] ) ? (int) $s['classroom_id'] : 0;
+		$cs      = $this->access->class_scope();
+		if ( $room_id <= 0 || ! $cs || ! $cs->is_on( (int) $s['course_id'] ) ) {
+			return false;
+		}
+		$room = $cs->room( $room_id );
+		return ! $room || 'archived' === $room['state'] || $room['teacher_id'] <= 0 || ! $this->adapter->is_course_instructor( $room['teacher_id'], (int) $s['course_id'] );
+	}
+
+	/**
+	 * @param array $s Row.
+	 * @return string
+	 */
+	private function room_name( $s ) {
+		$id   = isset( $s['classroom_id'] ) ? (int) $s['classroom_id'] : 0;
+		$cs   = $this->access->class_scope();
+		$room = $id > 0 && $cs ? $cs->room( $id ) : null;
+		return $room ? $room['name'] : '';
 	}
 
 	/**

@@ -15,7 +15,9 @@
  * Learners only: course instructors, site administrators and accounts with a parent role are
  * never counted or placed. Names are shown on the administrator's screen only; events hold ids.
  *
- * Nothing here changes what teachers or learners see in 0.16.0.
+ * Nothing here changes what teachers or learners see in 0.16.0. 0.17.0: while the course's
+ * switch "Teachers see only their own classrooms" is on, a move or a teacher change sends one
+ * in-app notification per person concerned (never e-mailed).
  *
  * @package Tangnest\ThinkingQuest
  */
@@ -23,6 +25,7 @@
 namespace Tangnest\ThinkingQuest\Domain;
 
 use Tangnest\ThinkingQuest\Access\Capabilities;
+use Tangnest\ThinkingQuest\Access\ClassScope;
 use Tangnest\ThinkingQuest\Data\ClassroomRepository;
 use Tangnest\ThinkingQuest\Install\Migrator;
 use Tangnest\ThinkingQuest\Integration\TutorAdapter;
@@ -51,9 +54,199 @@ final class ClassroomService {
 	/** @var array<string, bool> Teacher eligibility for this request ("teacher:course"). */
 	private $teacher_cache = array();
 
-	public function __construct( TutorAdapter $adapter, ClassroomRepository $repo ) {
+	/** @var NotificationService|null 0.17.0 */
+	private $notes;
+
+	/** @var ClassScope|null 0.17.0 */
+	private $classes;
+
+	public function __construct( TutorAdapter $adapter, ClassroomRepository $repo, ?NotificationService $notes = null, ?ClassScope $classes = null ) {
 		$this->adapter = $adapter;
 		$this->repo    = $repo;
+		$this->notes   = $notes;
+		$this->classes = $classes;
+	}
+
+	/* ------------------------------------------------------------------
+	 * 0.17.0: after a move or a teacher change (switch on only)
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * Is the course's switch "Teachers see only their own classrooms" on?
+	 *
+	 * @param int $course_id Course.
+	 * @return bool
+	 */
+	public function switch_on( $course_id ) {
+		return $this->classes && $this->classes->is_on( (int) $course_id );
+	}
+
+	/**
+	 * One in-app notification per person concerned by a move: the learner, the new teacher and
+	 * the old teacher. The old teacher's unread notifications about the learner are marked read.
+	 * Never e-mailed; nothing about other learners.
+	 *
+	 * @param int   $course_id Course.
+	 * @param int   $learner   Learner.
+	 * @param array $from      Old classroom row.
+	 * @param array $to        New classroom row.
+	 */
+	private function after_move( $course_id, $learner, array $from, array $to ) {
+		if ( ! $this->switch_on( $course_id ) ) {
+			return;
+		}
+		$old = $this->valid_teacher( (int) $from['teacher_id'], $course_id );
+		$new = $this->valid_teacher( (int) $to['teacher_id'], $course_id );
+		if ( $old > 0 && $old !== $new ) {
+			$this->repo->silence_notes( array( $old ), $course_id, $learner );
+		}
+		if ( ! $this->notes ) {
+			return;
+		}
+		$ref = (int) $to['id'];
+		/* translators: %s: classroom name. */
+		$this->notes->notify( array( $learner ), NotificationRules::CLASSROOM, __( 'Your class changed', 'tangnest-thinking-quest' ), sprintf( __( 'You are now in %s. All your work stays with you.', 'tangnest-thinking-quest' ), $to['name'] ), '', NotificationRules::REF_CLASSROOM, $ref );
+		if ( $new > 0 ) {
+			// No learner name: the note stays readable after the teacher loses the learner.
+			/* translators: %s: classroom name. */
+			$this->notes->notify( array( $new ), NotificationRules::CLASSROOM, __( 'A learner joined your classroom', 'tangnest-thinking-quest' ), sprintf( __( 'A learner moved into %s. Open the Class overview to see them.', 'tangnest-thinking-quest' ), $to['name'] ), '', NotificationRules::REF_CLASSROOM, $ref );
+		}
+		if ( $old > 0 && $old !== $new ) {
+			/* translators: %s: classroom name. */
+			$this->notes->notify( array( $old ), NotificationRules::CLASSROOM, __( 'A learner left your classroom', 'tangnest-thinking-quest' ), sprintf( __( 'A learner moved out of %s.', 'tangnest-thinking-quest' ), $from['name'] ), '', NotificationRules::REF_CLASSROOM, (int) $from['id'] );
+		}
+	}
+
+	/**
+	 * One in-app notification per person concerned by a teacher change: the new teacher, the old
+	 * teacher and each learner of the classroom. The old teacher's unread notifications about
+	 * those learners are marked read.
+	 *
+	 * @param int   $course_id Course.
+	 * @param array $room      Classroom row (before the change).
+	 * @param int   $old       Old teacher.
+	 * @param int   $new       New teacher (0 = none).
+	 * @param int[] $learners  The classroom's learners.
+	 */
+	private function after_teacher_change( $course_id, array $room, $old, $new, array $learners ) {
+		if ( ! $this->switch_on( $course_id ) ) {
+			return;
+		}
+		$old = $this->valid_teacher( (int) $old, $course_id );
+		$new = (int) $new;
+		if ( $old > 0 ) {
+			foreach ( $learners as $learner ) {
+				$this->repo->silence_notes( array( $old ), $course_id, (int) $learner );
+			}
+		}
+		if ( ! $this->notes ) {
+			return;
+		}
+		$ref = (int) $room['id'];
+		if ( $new > 0 ) {
+			/* translators: %s: classroom name. */
+			$this->notes->notify( array( $new ), NotificationRules::CLASSROOM, __( 'You lead a new classroom', 'tangnest-thinking-quest' ), sprintf( __( 'You are now the teacher of %s.', 'tangnest-thinking-quest' ), $room['name'] ), '', NotificationRules::REF_CLASSROOM, $ref );
+		}
+		if ( $old > 0 ) {
+			/* translators: %s: classroom name. */
+			$this->notes->notify( array( $old ), NotificationRules::CLASSROOM, __( 'Classroom change', 'tangnest-thinking-quest' ), sprintf( __( 'You are no longer the teacher of %s.', 'tangnest-thinking-quest' ), $room['name'] ), '', NotificationRules::REF_CLASSROOM, $ref );
+		}
+		$learners = array_values( array_filter( array_map( 'intval', $learners ) ) );
+		if ( $learners ) {
+			$body = $new > 0
+				/* translators: %s: classroom name. */
+				? sprintf( __( 'Your class %s has a new teacher.', 'tangnest-thinking-quest' ), $room['name'] )
+				/* translators: %s: classroom name. */
+				: sprintf( __( 'Your class %s will get a new teacher soon.', 'tangnest-thinking-quest' ), $room['name'] );
+			$this->notes->notify( $learners, NotificationRules::CLASSROOM, __( 'Your teacher changed', 'tangnest-thinking-quest' ), $body, '', NotificationRules::REF_CLASSROOM, $ref );
+		}
+	}
+
+	/**
+	 * What turning the switch on would mean for the course (the check page): learners without a
+	 * classroom (only administrators will see them), classrooms without a teacher, and approved
+	 * instructors of the course who lead no classroom with learners (they will see nobody).
+	 *
+	 * @param int $course_id Course.
+	 * @return array{on: bool, ready: bool, unassigned: int[], no_teacher: array[], idle: int[]}
+	 */
+	public function switch_check( $course_id ) {
+		$course_id = (int) $course_id;
+		$data      = $this->overview( $course_id );
+		$leading   = array();
+		foreach ( $data['rooms'] as $room ) {
+			if ( PlacementRules::STATE_ARCHIVED !== $room['state'] && $room['staffed'] && $room['count'] > 0 ) {
+				$leading[ (int) $room['teacher_id'] ] = true;
+			}
+		}
+		return array(
+			'on'         => $this->switch_on( $course_id ),
+			'ready'      => (bool) ( $this->classes && $this->classes->ready() ),
+			'unassigned' => $data['unassigned'],
+			'no_teacher' => $data['needs_teacher'],
+			'idle'       => array_values( array_diff( array_keys( $this->eligible_teachers( $course_id ) ), array_keys( $leading ) ) ),
+		);
+	}
+
+	/**
+	 * Turns the switch on or off (administrators, nonce). Changes no learner record, placement,
+	 * classroom or message; sends no notification. The change is written to the history.
+	 *
+	 * @param int    $course_id Course.
+	 * @param bool   $on        On.
+	 * @param string $nonce     Nonce.
+	 * @return array Result.
+	 */
+	public function set_switch( $course_id, $on, $nonce ) {
+		$course_id = (int) $course_id;
+		if ( ! $this->classes || ! $this->classes->ready() ) {
+			return self::fail( 'schema', __( 'This is available after the database update (schema 22).', 'tangnest-thinking-quest' ) );
+		}
+		if ( ! $this->can_manage() || ! wp_verify_nonce( (string) $nonce, self::NONCE ) ) {
+			return self::fail( 'forbidden', __( 'You are not allowed to do this, or the page expired. Reload the page and try again.', 'tangnest-thinking-quest' ) );
+		}
+		$actor = (int) get_current_user_id();
+		if ( ! $this->classes->set( $course_id, (bool) $on, $actor ) ) {
+			return self::fail( 'write', self::write_text() );
+		}
+		$this->repo->event(
+			array(
+				'operation_id' => 'access-' . ( $on ? 'on' : 'off' ) . '-' . wp_generate_password( 20, false, false ),
+				'type'         => $on ? 'access_on' : 'access_off',
+				'actor_id'     => $actor,
+				'course_id'    => $course_id,
+				'classroom_id' => null,
+				'learner_id'   => 0,
+			)
+		);
+		return array(
+			'ok'      => true,
+			'code'    => 'ok',
+			'repeat'  => false,
+			'message' => $on
+				? __( 'Teachers now see only the learners of their own classrooms in this course.', 'tangnest-thinking-quest' )
+				: __( 'Teachers see every learner of this course again.', 'tangnest-thinking-quest' ),
+		);
+	}
+
+	/**
+	 * Open reviews of learners without a classroom (administrators see them): learner => count.
+	 *
+	 * @param int $course_id Course.
+	 * @return array<int, int>
+	 */
+	public function unassigned_reviews( $course_id ) {
+		$data = $this->overview( (int) $course_id );
+		return $this->repo->open_reviews_by_learner( (int) $course_id, $data['unassigned'] );
+	}
+
+	/**
+	 * @param int $teacher   User.
+	 * @param int $course_id Course.
+	 * @return int The user when still an approved instructor of the course, else 0.
+	 */
+	private function valid_teacher( $teacher, $course_id ) {
+		return $teacher > 0 && $this->teacher_ok( $teacher, $course_id ) ? $teacher : 0;
 	}
 
 	/**
@@ -511,12 +704,14 @@ final class ClassroomService {
 		$course_id = (int) $course_id;
 		$learner   = (int) $learner;
 		$to        = (int) $to;
-		return $this->run(
+		$rows      = array();
+		$result    = $this->run(
 			$course_id,
 			$operation,
 			$nonce,
-			function ( $actor ) use ( $course_id, $learner, $to, $token ) {
+			function ( $actor ) use ( $course_id, $learner, $to, $token, &$rows ) {
 				$rooms = $this->locked_rooms( $course_id, $token );
+				$rows  = $rooms;
 				$from  = $this->repo->classroom_of( $course_id, $learner );
 				if ( $from <= 0 || ! isset( $rooms[ $from ] ) ) {
 					throw new ClassroomConflict( 'unassigned', __( 'This learner is not in a classroom. Use Assign learners.', 'tangnest-thinking-quest' ) );
@@ -553,6 +748,10 @@ final class ClassroomService {
 				);
 			}
 		);
+		if ( ! empty( $result['ok'] ) && empty( $result['repeat'] ) && ! empty( $result['moved'] ) && isset( $rows[ $result['from'] ], $rows[ $result['to'] ] ) ) {
+			$this->after_move( $course_id, $learner, $rows[ $result['from'] ], $rows[ $result['to'] ] ); // 0.17.0
+		}
+		return $result;
 	}
 
 	/**
@@ -731,7 +930,7 @@ final class ClassroomService {
 		if ( $teacher_id > 0 && ! $this->teacher_ok( $teacher_id, $course_id ) ) {
 			return self::fail( 'teacher', __( 'This person cannot lead a classroom of this course. They must be an approved Tutor instructor of the course.', 'tangnest-thinking-quest' ) );
 		}
-		return $this->run(
+		$result = $this->run(
 			$course_id,
 			$operation,
 			$nonce,
@@ -774,6 +973,10 @@ final class ClassroomService {
 				);
 			}
 		);
+		if ( ! empty( $result['ok'] ) && empty( $result['repeat'] ) && isset( $result['new_teacher'] ) ) {
+			$this->after_teacher_change( $course_id, $room, (int) $result['old_teacher'], (int) $result['new_teacher'], (array) $result['learners'] ); // 0.17.0
+		}
+		return $result;
 	}
 
 	/**

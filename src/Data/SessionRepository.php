@@ -55,9 +55,13 @@ final class SessionRepository {
 		$table    = Tables::sessions();
 		$now      = Tables::now();
 		$previous = $wpdb->suppress_errors( true );
+		// 0.17.0: classroom_id only for a classroom class (the column exists from schema 22).
+		$room     = isset( $v['classroom_id'] ) ? (int) $v['classroom_id'] : 0;
+		$col      = $room > 0 ? ', classroom_id' : '';
+		$val      = $room > 0 ? ', ' . $room : '';
 		$ok       = $wpdb->query(
 			$wpdb->prepare(
-				"INSERT INTO {$table} (course_id, chapter_id, title, starts_at, minutes, meet_url, note, status, created_by, request_id, created_at, updated_at) VALUES (%d, %d, %s, %s, %d, %s, %s, 'planned', %d, %s, %s, %s)",
+				"INSERT INTO {$table} (course_id, chapter_id, title, starts_at, minutes, meet_url, note, status, created_by, request_id, created_at, updated_at{$col}) VALUES (%d, %d, %s, %s, %d, %s, %s, 'planned', %d, %s, %s, %s{$val})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				(int) $v['course_id'],
 				(int) $v['chapter_id'],
 				(string) $v['title'],
@@ -195,6 +199,7 @@ final class SessionRepository {
 			'reminded_at'    => empty( $row['reminded_at'] ) ? null : (string) $row['reminded_at'],
 			'created_at'     => (string) $row['created_at'],
 			'updated_at'     => (string) $row['updated_at'],
+			'classroom_id'   => empty( $row['classroom_id'] ) ? 0 : (int) $row['classroom_id'],
 		);
 	}
 }

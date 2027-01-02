@@ -179,15 +179,47 @@ final class ThreadRepository {
 	 *
 	 * @param int[] $course_ids Courses the viewer may review.
 	 * @param int   $viewer     The reader.
+	 * @param array $scopes     0.17.0: course id => 'all' | learner ids (missing = 'all').
 	 * @return array[]
 	 */
-	public function summaries_for_courses( $course_ids, $viewer ) {
-		$ids = array_values( array_filter( array_map( 'intval', (array) $course_ids ) ) );
-		if ( ! $ids ) {
+	public function summaries_for_courses( $course_ids, $viewer, $scopes = array() ) {
+		$where = self::courses_where( $course_ids, $scopes );
+		if ( ! $where ) {
 			return array();
 		}
-		$in = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-		return $this->summaries( "t.course_id IN ({$in}) AND t.learner_id <> %d", array_merge( $ids, array( (int) $viewer ) ), (int) $viewer );
+		return $this->summaries( $where[0] . ' AND t.learner_id <> %d', array_merge( $where[1], array( (int) $viewer ) ), (int) $viewer );
+	}
+
+	/**
+	 * 0.17.0: condition for "these courses", where a course can be limited to some learners
+	 * (the classroom scope). No learner allowed in a limited course = that course is left out.
+	 *
+	 * @param int[] $course_ids Courses.
+	 * @param array $scopes     course id => 'all' | int[] (missing = 'all').
+	 * @return array|null array( sql, args ), or null when nothing is allowed.
+	 */
+	private static function courses_where( $course_ids, $scopes ) {
+		$all   = array();
+		$parts = array();
+		$args  = array();
+		foreach ( array_values( array_unique( array_filter( array_map( 'intval', (array) $course_ids ) ) ) ) as $course ) {
+			$scope = isset( $scopes[ $course ] ) ? $scopes[ $course ] : 'all';
+			if ( 'all' === $scope ) {
+				$all[] = $course;
+				continue;
+			}
+			$learners = array_values( array_unique( array_filter( array_map( 'intval', (array) $scope ) ) ) );
+			if ( ! $learners ) {
+				continue;
+			}
+			$parts[] = '(t.course_id = %d AND t.learner_id IN (' . implode( ',', array_fill( 0, count( $learners ), '%d' ) ) . '))';
+			$args    = array_merge( $args, array( $course ), $learners );
+		}
+		if ( $all ) {
+			array_unshift( $parts, 't.course_id IN (' . implode( ',', array_fill( 0, count( $all ), '%d' ) ) . ')' );
+			$args = array_merge( $all, $args );
+		}
+		return $parts ? array( '(' . implode( ' OR ', $parts ) . ')', $args ) : null;
 	}
 
 	/**
@@ -230,7 +262,7 @@ final class ThreadRepository {
 	 * @param int[]  $courses Courses (scope 'courses').
 	 * @return int
 	 */
-	public function unread_total( $scope, $viewer, $courses = array() ) {
+	public function unread_total( $scope, $viewer, $courses = array(), $scopes = array() ) {
 		global $wpdb;
 		$t = Tables::threads();
 		$m = Tables::messages();
@@ -239,12 +271,12 @@ final class ThreadRepository {
 			$where = 't.learner_id = %d';
 			$args  = array( (int) $viewer );
 		} else {
-			$ids = array_values( array_filter( array_map( 'intval', (array) $courses ) ) );
-			if ( ! $ids ) {
+			$cond = self::courses_where( $courses, $scopes );
+			if ( ! $cond ) {
 				return 0;
 			}
-			$where = 't.course_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND t.learner_id <> %d';
-			$args  = array_merge( $ids, array( (int) $viewer ) );
+			$where = $cond[0] . ' AND t.learner_id <> %d';
+			$args  = array_merge( $cond[1], array( (int) $viewer ) );
 		}
 		$sql = "SELECT COUNT(*) FROM {$m} m INNER JOIN {$t} t ON t.id = m.thread_id LEFT JOIN {$r} rd ON rd.thread_id = t.id AND rd.user_id = %d WHERE m.sender_id <> %d AND m.id > COALESCE(rd.last_read_message_id, 0) AND {$where}";
 		return (int) $wpdb->get_var( $wpdb->prepare( $sql, array_merge( array( (int) $viewer, (int) $viewer ), $args ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared

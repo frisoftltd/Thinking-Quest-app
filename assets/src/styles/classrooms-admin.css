@@ -41,3 +41,23 @@
 	.tq-cr__filters label, .tq-cr__filters select, .tq-cr__filters input { width: 100%; }
 	.tq-cr__time select, .tq-cr__time input { display: block; margin: 4px 0 8px; }
 }
+
+/* 0.17.0: the switch and its check page. */
+.tq-cr .tq-cr__switch {
+	margin: 0 0 8px;
+}
+
+.tq-cr .tq-cr__check h3 {
+	margin: 18px 0 6px;
+	font-size: 14px;
+}
+
+.tq-cr .tq-cr__checklist {
+	margin: 0 0 0 18px;
+	list-style: disc;
+	columns: 3 14em;
+}
+
+.tq-cr .tq-cr__confirm {
+	margin-top: 18px;
+}

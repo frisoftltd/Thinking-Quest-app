@@ -443,8 +443,8 @@ final class BadgeService {
 	 * @param array $chapter Chapter (access checked).
 	 * @return array
 	 */
-	public function roster( $chapter ) {
-		$learners = $this->learners( $chapter );
+	public function roster( $chapter, $view = true ) {
+		$learners = $this->learners( $chapter, $view );
 		$rows     = $this->reviews->chapter_rows( (int) $chapter['tutor_course_id'], (int) $chapter['id'] );
 		$keys     = $this->keys( $chapter );
 		$rows     = array_intersect_key( $rows, array_flip( $keys ) );
@@ -515,7 +515,7 @@ final class BadgeService {
 	 * @param array $chapter Chapter.
 	 * @return array<int, string>
 	 */
-	private function learners( $chapter ) {
+	private function learners( $chapter, $view = true ) {
 		$me  = (int) get_current_user_id();
 		$ids = array();
 		foreach ( (array) $this->adapter->enrolled_user_ids( (int) $chapter['tutor_course_id'] ) as $id ) {
@@ -527,7 +527,9 @@ final class BadgeService {
 			}
 			$ids[] = (int) $id;
 		}
+		// 0.17.0: only the teacher's classrooms (and their "My classrooms" choice).
 		$ids = array_values( array_unique( $ids ) );
+		$ids = $view ? $this->access->view_ids( (int) $chapter['tutor_course_id'], $ids ) : $this->access->scope_ids( (int) $chapter['tutor_course_id'], $ids );
 		if ( ! $ids ) {
 			return array();
 		}

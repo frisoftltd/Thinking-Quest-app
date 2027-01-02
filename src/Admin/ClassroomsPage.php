@@ -18,6 +18,7 @@
 namespace Tangnest\ThinkingQuest\Admin;
 
 use Tangnest\ThinkingQuest\Access\Capabilities;
+use Tangnest\ThinkingQuest\Access\ClassScope;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Domain\ClassroomService;
 use Tangnest\ThinkingQuest\Domain\PlacementRules;
@@ -48,16 +49,20 @@ final class ClassroomsPage {
 	/** @var string Page hook suffix. */
 	private $hook = '';
 
-	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ClassroomService $service ) {
+	/** @var ClassScope|null 0.17.0 */
+	private $classes;
+
+	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters, ClassroomService $service, ?ClassScope $classes = null ) {
 		$this->adapter  = $adapter;
 		$this->chapters = $chapters;
 		$this->service  = $service;
+		$this->classes  = $classes;
 	}
 
 	public function register() {
 		add_action( 'admin_menu', array( $this, 'menu' ), 15 );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue' ) );
-		foreach ( array( 'create', 'edit', 'teacher', 'pause', 'resume', 'archive', 'assign', 'confirm', 'move', 'remove' ) as $action ) {
+		foreach ( array( 'create', 'edit', 'teacher', 'pause', 'resume', 'archive', 'assign', 'confirm', 'move', 'remove', 'switch' ) as $action ) {
 			add_action( 'admin_post_tq_cr_' . $action, array( $this, 'handle_' . $action ) );
 		}
 	}
@@ -133,11 +138,15 @@ final class ClassroomsPage {
 			echo '<p>' . esc_html__( 'Map Chapter 1 to a Tutor course first (Thinking Quest → Chapter 1 mapping).', 'tangnest-thinking-quest' ) . '</p></div>';
 			return;
 		}
-		echo '<div class="notice notice-info inline tq-cr__scope"><p>' . esc_html__( 'In this version, teachers still see every learner of the course. Classrooms do not limit what teachers can see yet.', 'tangnest-thinking-quest' ) . '</p></div>';
-
 		$view = $this->get_key( 'view' );
+		if ( 'access' !== $view ) {
+			$this->render_access_box( $course );
+		}
 		$data = $this->service->overview( $course );
 		switch ( $view ) {
+			case 'access':
+				$this->render_access_check( $course ); // 0.17.0
+				break;
 			case 'create':
 				$this->render_form( $data, null );
 				break;
@@ -211,8 +220,161 @@ final class ClassroomsPage {
 		<?php
 		$this->render_search( $data, $names );
 		$this->render_table( $data, $names );
+		$this->render_unassigned_reviews( $course ); // 0.17.0
 		$this->render_assign( $data, $names );
 		$this->render_history( $data, $names );
+	}
+
+	/* ------------------------------------------------------------------
+	 * 0.17.0: "Teachers see only their own classrooms"
+	 * ------------------------------------------------------------------ */
+
+	/**
+	 * The switch's state and its button (the check page turns it on).
+	 *
+	 * @param int $course Course.
+	 */
+	private function render_access_box( $course ) {
+		if ( ! $this->classes || ! $this->classes->ready() ) {
+			echo '<div class="notice notice-info inline tq-cr__scope"><p>' . esc_html__( 'Teachers still see every learner of the course. Classrooms do not limit what teachers can see yet.', 'tangnest-thinking-quest' ) . '</p></div>';
+			return;
+		}
+		if ( $this->classes->is_on( $course ) ) {
+			echo '<div class="notice notice-success inline tq-cr__scope"><p><strong>' . esc_html__( 'Teachers see only their own classrooms: On.', 'tangnest-thinking-quest' ) . '</strong> '
+				. esc_html__( 'Each teacher sees the learners of the classrooms they lead. Administrators see every learner. Tutor LMS pages are not fully private: see the note below.', 'tangnest-thinking-quest' ) . '</p>';
+			echo '<div class="tq-cr__switch">';
+			$this->post_button( 'switch', array( 'course' => $course, 'on' => 0 ), __( 'Turn off', 'tangnest-thinking-quest' ), __( '"Teachers see only their own classrooms"', 'tangnest-thinking-quest' ), 'button' );
+			echo '</div>';
+			echo '<p class="description">' . esc_html__( 'Tutor LMS pages (Students, Quiz attempts, Assignments, Q&A, Analytics) are hidden from teachers and send them back to the Class overview, but Tutor itself does not know about classrooms: this is not full privacy inside Tutor.', 'tangnest-thinking-quest' ) . '</p></div>';
+			return;
+		}
+		echo '<div class="notice notice-info inline tq-cr__scope"><p>' . esc_html__( 'Teachers see every learner of this course (Teachers see only their own classrooms: Off).', 'tangnest-thinking-quest' ) . '</p>';
+		echo '<p><a class="button" href="' . esc_url( self::url( array( 'course' => $course, 'view' => 'access' ) ) ) . '">' . esc_html__( 'Check and turn on "Teachers see only their own classrooms"', 'tangnest-thinking-quest' ) . '</a></p></div>';
+	}
+
+	/**
+	 * The check page before turning the switch on.
+	 *
+	 * @param int $course Course.
+	 */
+	private function render_access_check( $course ) {
+		$check = $this->service->switch_check( $course );
+		$names = $this->service->names( array_merge( $check['unassigned'], $check['idle'] ) );
+		echo '<h2>' . esc_html__( 'Teachers see only their own classrooms', 'tangnest-thinking-quest' ) . '</h2>';
+		if ( ! $check['ready'] ) {
+			echo '<p>' . esc_html__( 'This is available after the database update (schema 22). Reload this page.', 'tangnest-thinking-quest' ) . '</p>';
+			$this->back_link( $course );
+			return;
+		}
+		if ( $check['on'] ) {
+			echo '<p>' . esc_html__( 'This is already on for this course.', 'tangnest-thinking-quest' ) . '</p>';
+			$this->back_link( $course );
+			return;
+		}
+		echo '<p>' . esc_html__( 'When this is on, each teacher sees only the learners of the classrooms they lead: reviews, messages, files, badges, examinations, reports, live classes and new discussion topics. Administrators still see everyone. Learners are never blocked. You can turn it off again at any time; nothing is deleted.', 'tangnest-thinking-quest' ) . '</p>';
+
+		$sections = array(
+			array(
+				/* translators: %d: number of learners. */
+				sprintf( _n( '%d learner has no classroom. Only administrators will see their work.', '%d learners have no classroom. Only administrators will see their work.', count( $check['unassigned'] ), 'tangnest-thinking-quest' ), count( $check['unassigned'] ) ),
+				array_map(
+					static function ( $id ) use ( $names ) {
+						return $names[ $id ] ?? '#' . $id;
+					},
+					$check['unassigned']
+				),
+			),
+			array(
+				/* translators: %d: number of classrooms. */
+				sprintf( _n( '%d classroom has no teacher. Only administrators will see its learners.', '%d classrooms have no teacher. Only administrators will see their learners.', count( $check['no_teacher'] ), 'tangnest-thinking-quest' ), count( $check['no_teacher'] ) ),
+				array_column( $check['no_teacher'], 'name' ),
+			),
+			array(
+				/* translators: %d: number of instructors. */
+				sprintf( _n( '%d instructor leads no classroom with learners and will see nobody.', '%d instructors lead no classroom with learners and will see nobody.', count( $check['idle'] ), 'tangnest-thinking-quest' ), count( $check['idle'] ) ),
+				array_map(
+					static function ( $id ) use ( $names ) {
+						return $names[ $id ] ?? '#' . $id;
+					},
+					$check['idle']
+				),
+			),
+		);
+		echo '<div class="tq-cr__check">';
+		foreach ( $sections as $i => $section ) {
+			echo '<h3>' . esc_html( $section[0] ) . '</h3>';
+			if ( $section[1] ) {
+				$shown = array_slice( $section[1], 0, 50 );
+				echo '<ul class="tq-cr__checklist">';
+				foreach ( $shown as $name ) {
+					echo '<li>' . esc_html( (string) $name ) . '</li>';
+				}
+				echo '</ul>';
+				if ( count( $section[1] ) > count( $shown ) ) {
+					/* translators: %d: number of names not shown. */
+					echo '<p class="description">' . esc_html( sprintf( __( 'And %d more.', 'tangnest-thinking-quest' ), count( $section[1] ) - count( $shown ) ) ) . '</p>';
+				}
+			}
+		}
+		echo '</div>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="tq-cr__confirm">';
+		echo '<input type="hidden" name="action" value="tq_cr_switch"><input type="hidden" name="course" value="' . esc_attr( (string) $course ) . '"><input type="hidden" name="on" value="1">';
+		wp_nonce_field( ClassroomService::NONCE );
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Turn on "Teachers see only their own classrooms"', 'tangnest-thinking-quest' ) . '</button> ';
+		echo '<a class="button" href="' . esc_url( self::url( array( 'course' => $course ) ) ) . '">' . esc_html__( 'Cancel', 'tangnest-thinking-quest' ) . '</a></p></form>';
+	}
+
+	/**
+	 * Open reviews of learners without a classroom (administrators handle them).
+	 *
+	 * @param int $course Course.
+	 */
+	private function render_unassigned_reviews( $course ) {
+		$open = $this->service->unassigned_reviews( $course );
+		echo '<h2 id="tq-cr-unassigned-reviews">' . esc_html__( 'Open reviews of learners without a classroom', 'tangnest-thinking-quest' ) . '</h2>';
+		if ( ! $open ) {
+			echo '<p>' . esc_html__( 'None.', 'tangnest-thinking-quest' ) . '</p>';
+			return;
+		}
+		$names = $this->service->names( array_keys( $open ) );
+		$base  = $this->teacher_url( $course );
+		echo '<table class="widefat striped tq-cr__table"><thead><tr><th scope="col">' . esc_html__( 'Learner', 'tangnest-thinking-quest' ) . '</th><th scope="col">' . esc_html__( 'Open reviews', 'tangnest-thinking-quest' ) . '</th><th scope="col">' . esc_html__( 'Open', 'tangnest-thinking-quest' ) . '</th></tr></thead><tbody>';
+		foreach ( $open as $id => $n ) {
+			$name = $names[ $id ] ?? '#' . $id;
+			echo '<tr><td data-label="' . esc_attr__( 'Learner', 'tangnest-thinking-quest' ) . '">' . esc_html( $name ) . '</td><td data-label="' . esc_attr__( 'Open reviews', 'tangnest-thinking-quest' ) . '">' . esc_html( number_format_i18n( $n ) ) . '</td><td data-label="' . esc_attr__( 'Open', 'tangnest-thinking-quest' ) . '">';
+			if ( '' !== $base ) {
+				/* translators: %s: learner's name. */
+				echo '<a href="' . esc_url( $base . '#tq-learner-' . (int) $id ) . '">' . esc_html__( 'Review work', 'tangnest-thinking-quest' ) . '<span class="screen-reader-text"> ' . esc_html( sprintf( __( 'of %s', 'tangnest-thinking-quest' ), $name ) ) . '</span></a>';
+			}
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+	}
+
+	/**
+	 * The Teacher dashboard address of the course's first published chapter ('' = none).
+	 *
+	 * @param int $course Course.
+	 * @return string
+	 */
+	private function teacher_url( $course ) {
+		foreach ( $this->chapters->find_mapped_by_course( (int) $course ) as $chapter ) {
+			if ( ChapterRepository::is_published( $chapter ) ) {
+				$lesson = (string) $this->adapter->lesson_url( (int) $chapter['tutor_lesson_id'] );
+				return '' !== $lesson ? add_query_arg( 'tq_view', 'teacher', $lesson ) : '';
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Turn the switch on (from the check page) or off.
+	 */
+	public function handle_switch() {
+		$this->guard();
+		$course = $this->post_int( 'course' );
+		$r      = $this->service->set_switch( $course, 1 === $this->post_int( 'on' ), $this->nonce() );
+		$this->finish( $r, array( 'course' => $course ) );
 	}
 
 	/**
@@ -396,19 +558,7 @@ final class ClassroomsPage {
 	 * @return string "Tuesday 16:00–17:00 (Kigali time)" or "No time yet".
 	 */
 	public static function time_text( array $room ) {
-		$days = array( 1 => __( 'Monday', 'tangnest-thinking-quest' ), __( 'Tuesday', 'tangnest-thinking-quest' ), __( 'Wednesday', 'tangnest-thinking-quest' ), __( 'Thursday', 'tangnest-thinking-quest' ), __( 'Friday', 'tangnest-thinking-quest' ), __( 'Saturday', 'tangnest-thinking-quest' ), __( 'Sunday', 'tangnest-thinking-quest' ) );
-		$parts = array();
-		if ( ! empty( $room['weekday'] ) && isset( $days[ (int) $room['weekday'] ] ) ) {
-			$parts[] = $days[ (int) $room['weekday'] ];
-		}
-		if ( '' !== (string) $room['start_time'] ) {
-			$parts[] = $room['start_time'] . ( '' !== (string) $room['end_time'] ? '–' . $room['end_time'] : '' );
-		}
-		if ( ! $parts ) {
-			return __( 'No time yet', 'tangnest-thinking-quest' );
-		}
-		/* translators: %s: day and time. */
-		return sprintf( __( '%s (Kigali time)', 'tangnest-thinking-quest' ), implode( ' ', $parts ) );
+		return \Tangnest\ThinkingQuest\Frontend\Teacher\ClassroomBar::time_text( $room ); // 0.17.0: shared with the teacher bar.
 	}
 
 	/**
@@ -622,6 +772,8 @@ final class ClassroomsPage {
 			'created'          => __( 'Created', 'tangnest-thinking-quest' ),
 			'updated'          => __( 'Edited', 'tangnest-thinking-quest' ),
 			'enrolment_ended'  => __( 'Enrolment ended (seat freed, work kept)', 'tangnest-thinking-quest' ),
+			'access_on'        => __( 'Teachers see only their own classrooms: turned on', 'tangnest-thinking-quest' ),
+			'access_off'       => __( 'Teachers see only their own classrooms: turned off', 'tangnest-thinking-quest' ),
 		);
 		echo '<h2>' . esc_html__( 'Latest changes', 'tangnest-thinking-quest' ) . '</h2><table class="widefat striped tq-cr__table"><thead><tr><th scope="col">' . esc_html__( 'When (UTC)', 'tangnest-thinking-quest' ) . '</th><th scope="col">' . esc_html__( 'Change', 'tangnest-thinking-quest' ) . '</th><th scope="col">' . esc_html__( 'Classroom', 'tangnest-thinking-quest' ) . '</th><th scope="col">' . esc_html__( 'Learner or teacher', 'tangnest-thinking-quest' ) . '</th><th scope="col">' . esc_html__( 'Reason', 'tangnest-thinking-quest' ) . '</th></tr></thead><tbody>';
 		foreach ( $events as $e ) {
@@ -945,7 +1097,7 @@ final class ClassroomsPage {
 				</table>
 			</fieldset>
 			<p class="description"><?php esc_html_e( 'Only approved Tutor instructors of this course are listed.', 'tangnest-thinking-quest' ); ?> <?php $this->add_teacher_links(); ?></p>
-			<p class="description"><?php esc_html_e( 'Messages and reviews keep their original author and time. In this version, every course instructor still sees the whole course.', 'tangnest-thinking-quest' ); ?></p>
+			<p class="description"><?php echo esc_html( $this->classes && $this->classes->is_on( (int) $room['course_id'] ) ? __( 'Messages and reviews keep their original author and time. The new teacher sees the learners\' history and open reviews at once; the old teacher loses access at once.', 'tangnest-thinking-quest' ) : __( 'Messages and reviews keep their original author and time. While "Teachers see only their own classrooms" is off, every course instructor sees the whole course.', 'tangnest-thinking-quest' ) ); ?></p>
 			<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Confirm teacher', 'tangnest-thinking-quest' ); ?></button></p>
 		</form>
 		<?php

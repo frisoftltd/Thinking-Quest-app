@@ -209,7 +209,7 @@ final class MessageService {
 		$uid = (int) get_current_user_id();
 		$ok  = $uid === (int) $item['user_id'] ? $this->access->can_work_on_item( $item, $chapter ) : $this->access->can_review_item( $item, $chapter );
 		if ( ! $ok ) {
-			return array( 'status' => 403 );
+			return array( 'status' => $this->refused_status( (int) $item['course_id'] ) );
 		}
 		$result = $this->threads->find_or_create( (int) $item['course_id'], (int) $item['chapter_id'], (int) $item['user_id'], $ctx['type'], (int) $item['id'], $ctx['key'] );
 		if ( ! $result['thread'] ) {
@@ -239,7 +239,7 @@ final class MessageService {
 			$ok = $this->access->can_review_learner( $chapter, $learner );
 		}
 		if ( ! $ok ) {
-			return array( 'status' => 403 );
+			return array( 'status' => $this->refused_status( (int) $course_id ) );
 		}
 		$result = $this->threads->find_or_create( (int) $course_id, (int) $chapter['id'], $learner, CommsRules::CTX_GENERAL, (int) $course_id, '' );
 		if ( ! $result['thread'] ) {
@@ -308,7 +308,7 @@ final class MessageService {
 	 */
 	private function summary_for( $thread, $role ) {
 		$uid  = (int) get_current_user_id();
-		$rows = self::LEARNER === $role ? $this->threads->summaries_for_learner( $uid ) : $this->threads->summaries_for_courses( array( (int) $thread['course_id'] ), $uid );
+		$rows = self::LEARNER === $role ? $this->threads->summaries_for_learner( $uid ) : $this->threads->summaries_for_courses( array( (int) $thread['course_id'] ), $uid, $this->scopes( array( (int) $thread['course_id'] ) ) );
 		foreach ( $rows as $row ) {
 			if ( (int) $row['id'] === (int) $thread['id'] ) {
 				return $this->dto( $row, $role );
@@ -356,7 +356,7 @@ final class MessageService {
 		$uid     = (int) get_current_user_id();
 		$courses = $this->managed_courses();
 		$list    = array();
-		foreach ( $this->threads->summaries_for_courses( array_keys( $courses ), $uid ) as $row ) {
+		foreach ( $this->threads->summaries_for_courses( array_keys( $courses ), $uid, $this->scopes( array_keys( $courses ) ) ) as $row ) {
 			if ( self::TEACHER !== $this->role( $row ) ) {
 				continue; // The learner left the course, or the chapter closed.
 			}
@@ -389,7 +389,7 @@ final class MessageService {
 		$courses = array_keys( $this->managed_courses() );
 		return array(
 			'learner' => $this->threads->unread_total( 'learner', $uid ),
-			'teacher' => $courses ? $this->threads->unread_total( 'courses', $uid, $courses ) : 0,
+			'teacher' => $courses ? $this->threads->unread_total( 'courses', $uid, $courses, $this->scopes( $courses ) ) : 0,
 		);
 	}
 
@@ -519,10 +519,14 @@ final class MessageService {
 			$title = __( 'Your teacher replied', 'tangnest-thinking-quest' );
 			$url   = $this->lesson_url( (int) $thread['chapter_id'], '#tq-msg-' . (int) $thread['id'] );
 		} else {
-			$to = $this->adapter->instructor_ids( (int) $thread['course_id'] );
+			// 0.17.0: with the switch on, the learner's classroom teacher (none while the
+			// classroom needs a teacher: administrators see it in the inbox) instead of every
+			// instructor; earlier writers only while they may still read the conversation.
+			$to = $this->access->teachers_of( (int) $thread['course_id'], (int) $thread['learner_id'] );
 			foreach ( $this->threads->senders( (int) $thread['id'] ) as $id ) {
 				$to[] = (int) $id;
 			}
+			$to = $this->access->may_see_learner( (int) $thread['course_id'], (int) $thread['learner_id'], $to );
 			$to = array_values(
 				array_filter(
 					array_unique( $to ),
@@ -569,6 +573,32 @@ final class MessageService {
 	}
 
 	/* ---------------- Helpers ---------------- */
+
+	/**
+	 * 0.17.0: a refusal answers like a missing record while the course's switch is on (403 as
+	 * in 0.15.0 while it is off).
+	 *
+	 * @param int $course_id Course.
+	 * @return int
+	 */
+	private function refused_status( $course_id ) {
+		$scope = $this->access->class_scope();
+		return $scope && $scope->is_on( (int) $course_id ) ? 404 : 403;
+	}
+
+	/**
+	 * 0.17.0: classroom scope of the current user per course (see AccessService::learner_scope()).
+	 *
+	 * @param int[] $courses Courses.
+	 * @return array course id => 'all' | int[]
+	 */
+	private function scopes( $courses ) {
+		$out = array();
+		foreach ( (array) $courses as $course ) {
+			$out[ (int) $course ] = $this->access->learner_scope( (int) $course );
+		}
+		return $out;
+	}
 
 	/**
 	 * @param int $id Item.

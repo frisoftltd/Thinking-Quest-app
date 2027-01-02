@@ -175,6 +175,12 @@ final class Tables {
 		return $wpdb->prefix . 'tq_classroom_events';
 	}
 
+	/** @return string Per-course switch "Teachers see only their own classrooms" (0.17.0, schema 22). */
+	public static function class_access() {
+		global $wpdb;
+		return $wpdb->prefix . 'tq_class_access';
+	}
+
 	/** @return string Progress report summaries (0.14.0, schema 19). */
 	public static function report_notes() {
 		global $wpdb;

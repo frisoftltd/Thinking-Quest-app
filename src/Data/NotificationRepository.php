@@ -78,7 +78,7 @@ final class NotificationRepository {
 		global $wpdb;
 		$table  = Tables::notifications();
 		$offset = ( NotificationRules::page( $page ) - 1 ) * NotificationRules::PAGE;
-		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT id, type, title, body, url, read_at, created_at FROM {$table} WHERE user_id = %d ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d", (int) $user_id, NotificationRules::PAGE + 1, $offset ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT id, type, title, body, url, read_at, created_at, ref_type, ref_id FROM {$table} WHERE user_id = %d ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d", (int) $user_id, NotificationRules::PAGE + 1, $offset ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$rows   = (array) $rows;
 		$more   = count( $rows ) > NotificationRules::PAGE;
 		$items  = array();
@@ -91,6 +91,8 @@ final class NotificationRepository {
 				'url'        => (string) $row['url'],
 				'read'       => ! empty( $row['read_at'] ),
 				'created_at' => (string) $row['created_at'],
+				'ref_type'   => (string) $row['ref_type'], // 0.17.0: removed before sending (NotificationService::page()).
+				'ref_id'     => (int) $row['ref_id'],
 			);
 		}
 		return array(
@@ -107,6 +109,29 @@ final class NotificationRepository {
 		global $wpdb;
 		$table = Tables::notifications();
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND read_at IS NULL", (int) $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	}
+
+	/**
+	 * 0.17.0: the user's unread notifications with their reference (newest first, at most 500),
+	 * for the classroom filter of the unread count.
+	 *
+	 * @param int $user_id User.
+	 * @return array[] id, type, ref_type, ref_id.
+	 */
+	public function unread_refs( $user_id ) {
+		global $wpdb;
+		$table = Tables::notifications();
+		$rows  = $wpdb->get_results( $wpdb->prepare( "SELECT id, type, ref_type, ref_id FROM {$table} WHERE user_id = %d AND read_at IS NULL ORDER BY id DESC LIMIT 500", (int) $user_id ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$out   = array();
+		foreach ( (array) $rows as $r ) {
+			$out[] = array(
+				'id'       => (int) $r['id'],
+				'type'     => (string) $r['type'],
+				'ref_type' => (string) $r['ref_type'],
+				'ref_id'   => (int) $r['ref_id'],
+			);
+		}
+		return $out;
 	}
 
 	/**

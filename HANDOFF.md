@@ -2,9 +2,12 @@
 
 ## Version
 
-- Released: 0.16.0 (classrooms and placements: administrator screen Thinking Quest → Classrooms, rounds of 5,
-  exception, move, remove, change teacher, pause, archive; nothing changes for teachers or learners).
-- Previous: 0.15.0 (Chapter 1 activity corrections: robot marker, blocks, practices, launch panel, automatic
+- Released: 0.17.0 (per course switch "Teachers see only their own classrooms", off by default; with it on a teacher
+  sees only the learners of their classrooms on every Thinking Quest screen; classroom live classes and topics;
+  "My classrooms" in the teacher bar; "Your class" on learner Home; Tutor's learner pages redirect for these teachers).
+- Previous: 0.16.0 (classrooms and placements: administrator screen Thinking Quest → Classrooms, rounds of 5,
+  exception, move, remove, change teacher, pause, archive; nothing changed for teachers or learners),
+  0.15.0 (Chapter 1 activity corrections: robot marker, blocks, practices, launch panel, automatic
   matching in Activity 2, prediction lock, missing-work notice, return to Home after submit; content version 4),
   0.14.2 (one font: Nunito, shipped with the plugin, on every screen in our shell),
   0.14.1 (Class overview fixes: "Badges awarded" counts learners with an active badge; the
@@ -59,7 +62,10 @@
   0.3.0 (Phase 2: activities, Tool Vault, drafts and submissions),
   0.2.4 (learner look), 0.2.3 (panel spacing), 0.2.2 (mapped-lesson layout),
   0.2.1 (Phase 1 fix), 0.2.0 (Phase 1), 0.1.1 (updater).
-- Database schema: 21 with 0.16.0 (migration 21: tables `tq_classrooms`, `tq_placements`, `tq_classroom_events`,
+- Database schema: 22 with 0.17.0 (migration 22: `classroom_id` bigint NULL on `tq_sessions` and `tq_posts` (NULL =
+  whole course, every existing row stays NULL), table `tq_class_access` (course, private_on, changed by / at; InnoDB;
+  no row = switch off); no other row touched, no notification sent; running it twice changes nothing).
+- Database schema 21 with 0.16.0 (migration 21: tables `tq_classrooms`, `tq_placements`, `tq_classroom_events`,
   InnoDB, dbDelta only; nobody placed, no existing row touched, no notification sent; running it twice changes nothing).
 - Database schema before: 20 with 0.15.0 (migration 20: imports content version 4 of Chapter 1 and moves the chapter's
   activity version from 3 to 4 only when it points to 3; items already started on version 3 keep version 3; no
@@ -1102,6 +1108,60 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Teachers see only their own classrooms (0.17.0)
+
+Brief (pasted, not in the repo) plus Part C of the handoff. Migration 22 (schema 22). Switch off (the default) =
+0.15.0 screens and access for teachers and learners.
+
+- ONE rule, ONE place: `AccessService::learner_scope( course )` = 'all' (switch off, or an administrator with
+  tq_view_private_records) or the learner ids placed in the non-archived classrooms the current user leads
+  (`Access/ClassScope`, per-request cache, invalidated by `ClassScope::bump()` on every classroom write). Around it:
+  `limited()`, `in_scope()`, `scope_ids()`, `view_ids()` (plus the "My classrooms" choice, checked again on every
+  request), `teachers_of()` (notification recipients: every instructor with the switch off, else the classroom's
+  teacher while still an approved instructor), `may_see_learner()` (other users). A learner's own records are never
+  limited. With the switch on a refused learner, thread, file, exam attempt, report, session or post answers 404 like
+  a missing one (403 as before with the switch off).
+- Routes through it: review overview / cards / learner / queue / review; files; messages (inbox, counts, thread,
+  send, start); discussions (list, counts, reply, moderate); live classes (list, plan, edit, cancel, Home card);
+  badges (grid, roster, award, revoke); examinations (list, learner, marking, marks, summary); reports (list, one,
+  summary); notifications (page and the bell count hide notes about learners the reader may no longer see and mark
+  them read; never deleted). The full use list with outcomes is in the 0.17.0 report.
+- Teacher bar (`Frontend/Teacher/ClassroomBar`): one classroom = name · time · N learners; several = "My classrooms"
+  form (admin-post `tq_classroom_choice`, nonce; user meta `tq_classroom_choice` = course => classroom, ignored when
+  no longer valid); none = "You have no assigned classroom yet.". Learner Home: "Your class" card (switch on only).
+- `Integration/ClassroomInfo::for_learner( learner, course )`: documented read-only function for the parent part
+  (classroom, teacher ('' = needs teacher), weekly time, next session without a join link). Nothing calls it yet; the
+  Robotics plugin is not touched.
+- `Integration/TutorGuard` (Tutor files not edited): for a limited teacher, Tutor's front pages students,
+  my-students, quiz-attempts, assignments, question-answer, discussions, analytics, gradebook, reports and "Tutor
+  statistics", and wp-admin pages tutor-students, tutor_quiz_attempts, question_answer, tutor(-)analytics,
+  tutor(-)assignments, tutor(-)gradebook, tutor(-)report redirect to the Class overview with a short message; the
+  menu entries are hidden. Still reachable on Tutor 4.2.5 (NOT limited, reported): Tutor AJAX actions
+  (Q&A: tutor_qna_create_update, tutor_qna_update, tutor_qna_single_action, tutor_qna_bulk_action,
+  tutor_q_and_a_load_more, tutor_qna_load_replies, tutor_delete_dashboard_question; quiz: review_quiz_answer,
+  tutor_review_quiz_answers, tutor_instructor_feedback, tutor_quiz_details, tutor_attempt_delete,
+  tutor_quiz_attempts_bulk_action, tutor_quiz_attempts_count; tutor_student_bulk_action), Tutor REST tutor/v1
+  (quiz-attempt-details/{quiz} lists every attempt for a user with course access), Announcements and My Courses
+  (kept). Classrooms do not make Tutor private.
+- Choices (where the brief and handoff left one):
+  - The switch is a row in `tq_class_access` (history rows access_on / access_off in the classroom history).
+  - Administrators without tq_view_private_records are limited like teachers on teacher screens (they lead no
+    classroom, so they see nobody there); the Classrooms admin screen still lists every learner for them.
+  - Whole-course topics and live classes stay readable by the whole course; with the switch on only administrators
+    with private access change them. A limited teacher does not see whole-course topics or replies written by
+    learners outside their classrooms (learners still see them, as before).
+  - A teacher's new topic or live class goes to the asked classroom if they lead it, else their "My classrooms"
+    choice, else their first classroom; a teacher without a classroom cannot post or plan (read only). A learner
+    without a classroom posts a whole-course topic that administrators moderate.
+  - Notifications on a move or teacher change only while the switch is on, in-app only, with no learner name (they
+    stay readable after the teacher loses the learner). Two notes about the same classroom within one minute are
+    kept once (existing repeat guard).
+  - The Home card only while the switch is on. The open reviews of learners without a classroom are always listed
+    for administrators on the Classrooms screen.
+- Rollback: install the 0.16.0 zip. Schema stays 22; 0.16.0 ignores the new table and columns (they stay, with
+  their rows). GOING BACK FROM 0.17.0 TO 0.16.0 MAKES INSTRUCTORS SEE THE WHOLE COURSE AGAIN, and classroom live
+  classes and topics become visible to the whole course (checked: `tests/Browser/v0170/rb0160_body.php`, 10 of 10).
+
 ### Classrooms and placements (0.16.0)
 
 Brief (pasted, not in the repo) plus Part C of the handoff. Migration 21 (schema 21). Nothing changes for teachers
@@ -1532,6 +1592,22 @@ Who gets what (only while "New Home dashboard" is on):
 
 ## Tests run
 
+- 0.17.0, outside the repo unless named: `php -l` on every touched PHP file; unit tests 44 suites, 3108 checks (PHP 32
+  suites 2421, JS 12 suites 687). Database flow (`tests/Browser/v0170/gen_flow0170.py`: the whole 0.15.0 flow with
+  the classroom-aware access layer, then the 0.17.0 phases; throwaway MariaDB) 1727 of 1727: the 0.15.0 flow
+  unchanged below schema 22 (1521 checks), migrations 21 and 22 (twice, nothing else changed, no notification), check
+  page and switch (rights, nonce, handler, history), two classrooms / two teachers / six placed learners: every list
+  (28 routes per teacher) and every direct address (learner, cards, review, file, thread, send, read, start, exam
+  learner, marking, report, report save, award, revoke) refused like a missing record, nothing written; messages,
+  topics, live classes and notifications go only to the right classroom; teacher bar one / two / none and the
+  choice; learner Home with and without a classroom; ClassroomInfo; Tutor redirects and menu; move (old teacher's
+  saved links refused, unread notes marked read, work unchanged, one note each, a retried move sends nothing);
+  teacher change and Needs teacher (join link hidden, placements stop, former teacher's attachment refused); 100
+  learners: teacher overview 21 queries with the switch on, 17 off; switch off = 0.15.0 again. Rollback
+  (`rb0160_body.php`, 0.16.0 code on the schema-22 database) 10 of 10. 0.16.0 flow on this code 128 of 130 (the 2
+  differences are expected: target schema 22 and the reworded notice). Browser (`bro0170.py`, headless Edge,
+  1440 / 1024 / 390, keyboard) 84 of 84; pictures in Downloads\tq-0.17.0-pictures (synthetic; the teacher pictures
+  put the real bar into the mock teacher page, whose numbers are mock data).
 - 0.16.0, outside the repo unless named: `php -l` on every touched PHP file; unit tests 44 suites, 3099 checks (PHP 32 suites 2412, JS 687; new
   `PlacementRulesTest` 69 checks: every row of the allocation table, 12 + 11, 76 + 24, 10/8/10/10, pause and
   catch-up, a late classroom, the 101st child, statuses, exceptions, names, weekly times; `MigratorReadyTest` for
@@ -2118,6 +2194,23 @@ One font (0.14.2) — NOT RUN (owner, after the release; backup first):
    preview: all in Nunito; Tutor's icons still show.
 4. The public site, the course builder and wp-admin look as before. Setting "New Home dashboard" OFF: pages as
    0.14.1.
+
+Teachers see only their own classrooms (0.17.0) — NOT RUN (owner, after the release; backup first; made-up accounts only):
+1. Update Now; plugin 0.17.0; `tq_db_version` = 22. Switch off: teachers and learners see exactly what they saw in 0.16.0.
+2. Classrooms: VR 01 with made-up Teacher A (2 learners), VR 02 with made-up Teacher B (2 learners), one learner unassigned.
+3. "Check and turn on": the page lists the unassigned learner and any instructor who leads nothing; confirm.
+4. As Teacher A: Class overview, My learners, queue, Messages, Discussions, Live classes, badges, Examinations, reports
+   and the bell show only VR 01 learners; the bar shows "VR 01 · time · 2 learners".
+5. As Teacher A, paste a VR 02 learner's address (learner view, a message, a file link, an exam marking link): "not found".
+6. As Teacher A, open Tutor's Students or Quiz Attempts: back on the Class overview with the short message.
+7. Teacher B plans a live class: only VR 02 learners see it; a VR 02 learner's new topic is seen by Teacher B only.
+8. As the unassigned learner: Home says "Your teacher and class time will appear here soon."; work opens as before.
+9. Move a VR 01 learner to VR 02: Teacher A's old links now say not found; Teacher B sees the work at once; one
+   notification each for the learner, Teacher A and Teacher B; no e-mail.
+10. Change VR 01's teacher to made-up Teacher C: Teacher A loses VR 01, Teacher C sees it; set No teacher on VR 02:
+    its live class has no Join link.
+11. Give Teacher A a second classroom: "My classrooms" appears; choosing one narrows the lists.
+12. Turn the switch off: everything is as in step 1.
 
 Classrooms (0.16.0) — NOT RUN (owner, after the release; backup first; made-up accounts only):
 1. Update Now; plugin 0.16.0; `tq_db_version` = 21; Thinking Quest → Classrooms opens for an administrator only.
@@ -2957,7 +3050,7 @@ Phase 1 and earlier:
 
 Now: on staging, run the staging test at the top of "Tests NOT RUN" (27 steps, made-up accounts only; backup
 first), the 0.14.2 one-font list, the 0.15.0 activity-corrections list (12 steps) and the 0.16.0 classrooms list
-(12 steps), writing PASSED / FAILED. 0.17.0 (each teacher sees only their classrooms) follows.
+(12 steps) and the 0.17.0 list (12 steps), writing PASSED / FAILED.
 
 After the 0.13.0 release: on staging, take a database backup, upload the checked chapter file on the Private
 content page, update, check `tq_db_version` = 18 (migration 18), run the 0.13.0 NOT RUN list (made-up accounts

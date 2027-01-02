@@ -8,6 +8,12 @@
 namespace Tangnest\ThinkingQuest;
 
 use Tangnest\ThinkingQuest\Access\AccessPolicy;
+use Tangnest\ThinkingQuest\Access\ClassScope;
+use Tangnest\ThinkingQuest\Access\NoteScope;
+use Tangnest\ThinkingQuest\Integration\ClassroomInfo;
+use Tangnest\ThinkingQuest\Integration\TutorGuard;
+use Tangnest\ThinkingQuest\Frontend\Teacher\StaffMenu;
+use Tangnest\ThinkingQuest\Frontend\Teacher\ClassroomBar;
 use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Admin\ClassroomsPage;
 use Tangnest\ThinkingQuest\Admin\LessonEditorButton;
@@ -103,7 +109,9 @@ final class Plugin {
 		$chapters = new ChapterRepository();
 		$progress = new ProgressRepository();
 		$audit    = new AuditLog();
-		$access   = new AccessService( $adapter, new AccessPolicy(), $audit );
+		$classes  = new ClassScope(); // 0.17.0: classroom scope (switch off = no limit).
+		$access   = new AccessService( $adapter, new AccessPolicy(), $audit, $classes );
+		ClassroomInfo::init( $classes, $adapter ); // 0.17.0: read-only facts for other plugins.
 		$mapping  = new MappingService( $adapter, $chapters, $audit );
 		$content  = new ContentRepository();
 		$items    = new ItemRepository();
@@ -121,10 +129,12 @@ final class Plugin {
 		$notes = new NotificationService( new NotificationRepository() );
 		$live  = new LiveService( $adapter, $chapters, new SessionRepository(), $notes, new MeetMirror( $adapter ), $access );
 		$home->set_live( $live );
+		$home->set_classes( $classes ); // 0.17.0
 		// 0.11.0: messages and discussions (setting on + schema 16; see MessageService::active()).
 		$msgs    = new MessageService( $adapter, $chapters, $items, new ThreadRepository(), $notes, $access );
 		$discuss = new DiscussionService( $adapter, new PostRepository(), $msgs, $notes, $access );
 		CommsState::init( $msgs, $discuss );
+		$notes->set_filter( new NoteScope( $access, new ThreadRepository(), new ExamRepository(), $discuss ) ); // 0.17.0
 		// 0.12.0: thinking badges and My learners (setting on + schema 17; see BadgeService::active()).
 		$reviews = new ReviewRepository();
 		$awards  = new AwardRepository();
@@ -137,7 +147,11 @@ final class Plugin {
 		$reports = new ReportService( $badges, $content, $items, $awards, new ReportNotesRepository() );
 		ReportState::init( $reports );
 
-		$staff     = new StaffLanding( $adapter, new TeacherNav( $adapter, $chapters, $access ) ); // 0.9.1
+		$tnav      = new TeacherNav( $adapter, $chapters, $access );
+		$staff     = new StaffLanding( $adapter, $tnav ); // 0.9.1
+		$guard     = new TutorGuard( $adapter, $access, $tnav ); // 0.17.0: Tutor's learner pages for limited teachers.
+		StaffMenu::set_guard( $guard );
+		$guard->register();
 		$dashboard = new TutorDashboard( $adapter, $home, $staff ); // 0.8.0; staff shell 0.9.1
 		// 0.8.3: the lesson page shows the dashboard's menu to a Home learner.
 		$shortcode = new ChapterShortcode( $adapter, $chapters, $progress, $access, $work, $home, $places, array( $dashboard, 'lesson_menu' ) );
@@ -155,6 +169,7 @@ final class Plugin {
 		$staff->register(); // 0.9.1: staff land on the Class overview (the 0.9.0 menu item is gone).
 		( new HomeController( $adapter, $home ) )->register(); // 0.8.0
 		$live->register(); // 0.10.0: reminder cron + course builder filter.
+		( new ClassroomBar( $access ) )->register(); // 0.17.0: "My classrooms" choice (admin-post).
 		( new LiveController( $live, $notes, $audit ) )->register(); // 0.10.0
 		( new CommsController( $msgs, $discuss, $audit ) )->register(); // 0.11.0
 		( new BadgeController( $badges, $audit ) )->register(); // 0.12.0
@@ -167,7 +182,7 @@ final class Plugin {
 		if ( is_admin() ) {
 			( new SettingsPage( $adapter, $chapters, $audit, $mapping, $items ) )->register();
 			( new PrivateContentPage( $chapters, new PrivateContentRepository(), $access, $audit ) )->register(); // 0.7.0
-			( new ClassroomsPage( $adapter, $chapters, new ClassroomService( $adapter, new ClassroomRepository() ) ) )->register(); // 0.16.0
+			( new ClassroomsPage( $adapter, $chapters, new ClassroomService( $adapter, new ClassroomRepository(), $notes, $classes ), $classes ) )->register(); // 0.16.0; access switch 0.17.0
 		}
 	}
 }

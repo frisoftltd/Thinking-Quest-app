@@ -8,6 +8,7 @@
 
 namespace Tangnest\ThinkingQuest\Data;
 
+use Tangnest\ThinkingQuest\Access\ClassScope;
 use Tangnest\ThinkingQuest\Domain\ItemRules;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -80,6 +81,7 @@ final class ClassroomRepository {
 	public function insert( array $data ) {
 		global $wpdb;
 		$ok = $wpdb->insert( Tables::classrooms(), $data );
+		ClassScope::bump();
 		return false === $ok ? 0 : (int) $wpdb->insert_id;
 	}
 
@@ -108,6 +110,7 @@ final class ClassroomRepository {
 		$args[] = Tables::now();
 		$args[] = (int) $id;
 		$r      = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET " . implode( ', ', $set ) . ' WHERE id = %d', $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		ClassScope::bump();
 		return false !== $r;
 	}
 
@@ -256,6 +259,7 @@ final class ClassroomRepository {
 				'assigned_at'  => Tables::now(),
 			)
 		);
+		ClassScope::bump();
 		return false !== $ok && 1 === (int) $wpdb->rows_affected;
 	}
 
@@ -273,6 +277,7 @@ final class ClassroomRepository {
 		global $wpdb;
 		$t = Tables::placements();
 		$r = $wpdb->query( $wpdb->prepare( "UPDATE {$t} SET classroom_id = %d, assigned_by = %d, assigned_at = %s WHERE course_id = %d AND learner_id = %d AND classroom_id = %d", (int) $to, (int) $actor_id, Tables::now(), (int) $course_id, (int) $learner_id, (int) $from ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		ClassScope::bump();
 		return 1 === (int) $r;
 	}
 
@@ -288,7 +293,37 @@ final class ClassroomRepository {
 		global $wpdb;
 		$t = Tables::placements();
 		$r = $wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE course_id = %d AND learner_id = %d AND classroom_id = %d", (int) $course_id, (int) $learner_id, (int) $from ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		ClassScope::bump();
 		return 1 === (int) $r;
+	}
+
+	/**
+	 * 0.17.0: marks read the users' unread notifications about one learner of the course
+	 * (conversations, examination attempts and discussion posts of that learner). Nothing is
+	 * deleted.
+	 *
+	 * @param int[] $user_ids   Users (the old teacher).
+	 * @param int   $course_id  Course.
+	 * @param int   $learner_id Learner.
+	 */
+	public function silence_notes( array $user_ids, $course_id, $learner_id ) {
+		global $wpdb;
+		$users = array_values( array_unique( array_filter( array_map( 'intval', $user_ids ) ) ) );
+		if ( ! $users ) {
+			return;
+		}
+		$n   = Tables::notifications();
+		$t   = Tables::threads();
+		$e   = Tables::exam_attempts();
+		$p   = Tables::posts();
+		$in  = implode( ',', $users );
+		$sql = "UPDATE {$n} SET read_at = %s WHERE read_at IS NULL AND user_id IN ({$in}) AND ("
+			. "(ref_type = 'thread' AND ref_id IN (SELECT id FROM {$t} WHERE course_id = %d AND learner_id = %d))"
+			. " OR (ref_type = 'exam_attempt' AND ref_id IN (SELECT id FROM {$e} WHERE course_id = %d AND learner_id = %d))"
+			. " OR (ref_type = 'post' AND ref_id IN (SELECT id FROM {$p} WHERE course_id = %d AND author_id = %d)))";
+		$prev = $wpdb->suppress_errors( true );
+		$wpdb->query( $wpdb->prepare( $sql, Tables::now(), (int) $course_id, (int) $learner_id, (int) $course_id, (int) $learner_id, (int) $course_id, (int) $learner_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$wpdb->suppress_errors( $prev );
 	}
 
 	/* ---------------- Events ---------------- */
@@ -351,6 +386,28 @@ final class ClassroomRepository {
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t} WHERE course_id = %d AND status = %s AND user_id IN (" . implode( ',', $ids ) . ')', (int) $course_id, ItemRules::STATUS_SUBMITTED ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 
+	/**
+	 * 0.17.0: open reviews (submitted items) per learner.
+	 *
+	 * @param int   $course_id Course.
+	 * @param int[] $learners  Learners.
+	 * @return array<int, int> learner => open reviews (learners with none left out).
+	 */
+	public function open_reviews_by_learner( $course_id, array $learners ) {
+		global $wpdb;
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $learners ) ) ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		$t    = Tables::items();
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, COUNT(*) AS n FROM {$t} WHERE course_id = %d AND status = %s AND user_id IN (" . implode( ',', $ids ) . ') GROUP BY user_id ORDER BY user_id', (int) $course_id, ItemRules::STATUS_SUBMITTED ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$out  = array();
+		foreach ( (array) $rows as $row ) {
+			$out[ (int) $row['user_id'] ] = (int) $row['n'];
+		}
+		return $out;
+	}
+
 	/* ---------------- Locks and transactions ---------------- */
 
 	/**
@@ -389,11 +446,13 @@ final class ClassroomRepository {
 
 	public function commit() {
 		global $wpdb;
+		ClassScope::bump();
 		return false !== $wpdb->query( 'COMMIT' );
 	}
 
 	public function rollback() {
 		global $wpdb;
 		$wpdb->query( 'ROLLBACK' );
+		ClassScope::bump();
 	}
 }

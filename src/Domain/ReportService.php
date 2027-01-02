@@ -251,7 +251,8 @@ final class ReportService {
 	 * @return array|null
 	 */
 	private function learner_row( $chapter, $learner_id ) {
-		foreach ( $this->roster( $chapter )['learners'] as $row ) {
+		// 0.17.0: a direct address checks the classroom scope, not the "My classrooms" choice.
+		foreach ( $this->roster( $chapter, false )['learners'] as $row ) {
 			if ( (int) $row['user_id'] === (int) $learner_id && (int) $learner_id > 0 ) {
 				return $row;
 			}
@@ -263,10 +264,10 @@ final class ReportService {
 	 * @param array $chapter Chapter.
 	 * @return array BadgeService::roster() result.
 	 */
-	private function roster( $chapter ) {
-		$id = (int) $chapter['id'];
+	private function roster( $chapter, $view = true ) {
+		$id = (int) $chapter['id'] . ( $view ? 'v' : 's' );
 		if ( ! isset( $this->rosters[ $id ] ) ) {
-			$this->rosters[ $id ] = $this->badges->roster( $chapter );
+			$this->rosters[ $id ] = $this->badges->roster( $chapter, $view );
 		}
 		return $this->rosters[ $id ];
 	}

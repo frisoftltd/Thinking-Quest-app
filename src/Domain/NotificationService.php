@@ -78,16 +78,75 @@ final class NotificationService {
 	 * @return array{items: array[], more: bool, unread: int}
 	 */
 	public function page( $user_id, $page ) {
-		$result           = $this->repo->page( $user_id, $page );
-		$result['unread'] = $this->repo->unread( $user_id );
+		$result = $this->repo->page( $user_id, $page );
+		$keep   = array();
+		$hidden = array();
+		foreach ( $result['items'] as $item ) {
+			// 0.17.0: a notification about a learner the user may no longer see (moved to another
+			// classroom, or the teacher changed) is left out, and marked read if it was unread.
+			if ( $this->filter && ! call_user_func( $this->filter, $item, (int) $user_id ) ) {
+				if ( ! $item['read'] ) {
+					$hidden[] = (int) $item['id'];
+				}
+				continue;
+			}
+			unset( $item['ref_type'], $item['ref_id'] );
+			$keep[] = $item;
+		}
+		if ( $hidden ) {
+			$this->repo->mark_read( $user_id, $hidden );
+		}
+		$result['items']  = $keep;
+		$result['unread'] = $this->unread( $user_id );
 		return $result;
 	}
 
+	/** @var callable|null 0.17.0: function( array $item, int $user_id ): bool (true = show). */
+	private $filter = null;
+
 	/**
+	 * 0.17.0: hides notifications about learners outside the user's classrooms.
+	 *
+	 * @param callable $filter Filter.
+	 */
+	public function set_filter( callable $filter ) {
+		$this->filter = $filter;
+		self::$shared = $this;
+	}
+
+	/** @var NotificationService|null 0.17.0: the filtered service, for the bell's count. */
+	private static $shared = null;
+
+	/**
+	 * 0.17.0: the unread count shown on the bell (filtered when a filter is set).
+	 *
+	 * @param int $user_id User.
+	 * @return int
+	 */
+	public static function unread_for( $user_id ) {
+		return self::$shared ? self::$shared->unread( $user_id ) : ( new NotificationRepository() )->unread( $user_id );
+	}
+
+	/**
+	 * Unread notifications the user may still see. 0.17.0: unread notifications about learners
+	 * the user may no longer see are marked read first (never deleted), so the count never
+	 * counts them.
+	 *
 	 * @param int $user_id User.
 	 * @return int
 	 */
 	public function unread( $user_id ) {
+		if ( $this->filter && ( ! $this->filter instanceof \Tangnest\ThinkingQuest\Access\NoteScope || $this->filter->active() ) ) {
+			$hidden = array();
+			foreach ( $this->repo->unread_refs( $user_id ) as $item ) {
+				if ( ! call_user_func( $this->filter, $item, (int) $user_id ) ) {
+					$hidden[] = (int) $item['id'];
+				}
+			}
+			if ( $hidden ) {
+				$this->repo->mark_read( $user_id, $hidden );
+			}
+		}
 		return $this->repo->unread( $user_id );
 	}
 
@@ -98,7 +157,7 @@ final class NotificationService {
 	 */
 	public function mark_read( $user_id, $ids ) {
 		$this->repo->mark_read( $user_id, $ids );
-		return $this->repo->unread( $user_id );
+		return $this->unread( $user_id );
 	}
 
 	/**
@@ -111,6 +170,6 @@ final class NotificationService {
 	 */
 	public function mark_read_ref( $user_id, $ref_type, $ref_id ) {
 		$this->repo->mark_read_ref( $user_id, $ref_type, $ref_id );
-		return $this->repo->unread( $user_id );
+		return $this->unread( $user_id );
 	}
 }

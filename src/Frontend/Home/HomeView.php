@@ -11,6 +11,7 @@
 
 namespace Tangnest\ThinkingQuest\Frontend\Home;
 
+use Tangnest\ThinkingQuest\Domain\LiveService;
 use Tangnest\ThinkingQuest\Domain\DashboardRules;
 use Tangnest\ThinkingQuest\Domain\HomeSummary;
 use Tangnest\ThinkingQuest\Frontend\BadgeArt;
@@ -450,7 +451,50 @@ final class HomeView {
 			case 'live':
 				$this->card_live( $card );
 				break;
+			case 'classroom':
+				$this->card_classroom( $card ); // 0.17.0
+				break;
 		}
+	}
+
+	/**
+	 * 0.17.0: "Your class": the learner's own classroom, teacher, weekly time and next class.
+	 *
+	 * @param array $c Card: info (ClassroomInfo::for_learner() or null).
+	 */
+	private function card_classroom( $c ) {
+		$info = isset( $c['info'] ) && is_array( $c['info'] ) ? $c['info'] : null;
+		?>
+		<section class="tq-dash-card tq-dash-card--class" aria-labelledby="tq-dash-class-title">
+			<header class="tq-dash-card__head">
+				<h3 class="tq-dash-card__title" id="tq-dash-class-title"><?php echo self::icon( 'book', 20 ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- static SVG. ?><span><?php esc_html_e( 'Your class', 'tangnest-thinking-quest' ); ?></span></h3>
+			</header>
+			<?php if ( ! $info || '' === $info['teacher'] ) : ?>
+				<?php if ( $info ) : ?>
+					<p class="tq-dash-class__name"><?php echo esc_html( $info['classroom'] ); ?></p>
+				<?php endif; ?>
+				<p class="tq-dash-card__sub"><?php esc_html_e( 'Your teacher and class time will appear here soon.', 'tangnest-thinking-quest' ); ?></p>
+			<?php else : ?>
+				<p class="tq-dash-class__name"><?php echo esc_html( $info['classroom'] ); ?></p>
+				<p class="tq-dash-card__sub">
+					<?php
+					/* translators: %s: teacher's name. */
+					echo esc_html( sprintf( __( 'Teacher: %s', 'tangnest-thinking-quest' ), $info['teacher'] ) );
+					?>
+				</p>
+				<p class="tq-dash-class__time"><?php echo esc_html( $info['time'] ); ?></p>
+				<?php if ( ! empty( $info['next_session'] ) ) : ?>
+					<?php $ts = strtotime( $info['next_session']['starts_at'] . ' UTC' ); ?>
+					<p class="tq-dash-class__next">
+						<?php
+						/* translators: 1: weekday and date, 2: start time, 3: class title. */
+						echo esc_html( sprintf( __( 'Next class: %1$s, %2$s · %3$s', 'tangnest-thinking-quest' ), LiveService::format( $ts, 'l j F' ), LiveService::format( $ts, 'H:i' ), $info['next_session']['title'] ) );
+						?>
+					</p>
+				<?php endif; ?>
+			<?php endif; ?>
+		</section>
+		<?php
 	}
 
 	/**

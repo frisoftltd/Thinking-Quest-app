@@ -1474,6 +1474,43 @@ body.tq-dash-home .tutor-dashboard-header-left > .tutor-h5 {
 	transition: none;
 }
 
+/* 0.17.0: "Your class" (the course's switch "Teachers see only their own classrooms" is on). */
+.tq-dash .tq-dash-card--class .tq-dash-class__name {
+	margin: 0 20px 4px;
+	color: #0b525b;
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.tq-dash .tq-dash-card--class .tq-dash-card__sub,
+.tq-dash .tq-dash-card--class .tq-dash-class__time,
+.tq-dash .tq-dash-card--class .tq-dash-class__next {
+	margin: 0 20px 6px;
+	color: #52617b;
+	font-size: 0.9375rem;
+	line-height: 1.45;
+}
+
+.tq-dash .tq-dash-card--class .tq-dash-class__next {
+	margin-bottom: 18px;
+	color: #132241;
+	font-weight: 600;
+}
+
+.tq-dash .tq-dash-card--class > :last-child {
+	margin-bottom: 18px;
+}
+
+@media (max-width: 640px) {
+	.tq-dash .tq-dash-card--class .tq-dash-class__name,
+	.tq-dash .tq-dash-card--class .tq-dash-card__sub,
+	.tq-dash .tq-dash-card--class .tq-dash-class__time,
+	.tq-dash .tq-dash-card--class .tq-dash-class__next {
+		margin-inline: 14px;
+	}
+}
+
 /* ======================================================================================
  * 0.9.3 (owner comments 3-5). Learner chrome only (Home learners and the Student demo of staff).
  * ====================================================================================== */

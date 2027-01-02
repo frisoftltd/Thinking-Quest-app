@@ -143,7 +143,9 @@ final class CommsController {
 		}
 		$role = $this->messages->role( $thread, 'GET' === $request->get_method() );
 		if ( '' === $role ) {
-			return $this->forbidden();
+			// 0.17.0: with the switch on, a conversation outside the teacher's classrooms answers
+			// like a missing one.
+			return $this->discussions->limited_course( (int) $thread['course_id'] ) ? $this->not_found() : $this->forbidden();
 		}
 		$this->threads[ (int) $thread['id'] ] = array(
 			'thread' => $thread,
@@ -194,6 +196,10 @@ final class CommsController {
 		if ( ! $this->discussions->can_write( (int) $post['course_id'] ) ) {
 			return $this->forbidden();
 		}
+		$access = $this->discussions->post_access( $post ); // 0.17.0: classroom topics.
+		if ( '' === $access && $this->discussions->limited_course( (int) $post['course_id'] ) ) {
+			return $this->not_found();
+		}
 		if ( CommsRules::APPROVED !== $post['status'] ) {
 			// A waiting or hidden post: invisible to learners, closed to replies for everyone.
 			return $this->discussions->can_moderate( (int) $post['course_id'] ) ? new \WP_Error( 'tq_closed', __( 'Only shared posts can get replies.', 'tangnest-thinking-quest' ), array( 'status' => 409 ) ) : $this->forbidden();
@@ -218,6 +224,9 @@ final class CommsController {
 		if ( ! $this->discussions->can_moderate( (int) $post['course_id'] ) ) {
 			return $this->forbidden();
 		}
+		if ( 'manage' !== $this->discussions->post_access( $post ) ) {
+			return $this->not_found(); // 0.17.0: another classroom's topic, or a whole-course topic for a limited teacher.
+		}
 		$this->posts[ (int) $post['id'] ] = $post;
 		return true;
 	}
@@ -238,6 +247,9 @@ final class CommsController {
 		}
 		if ( ! $this->discussions->can_moderate( (int) $post['course_id'] ) ) {
 			return $this->forbidden();
+		}
+		if ( 'manage' !== $this->discussions->post_access( $post ) ) {
+			return $this->not_found(); // 0.17.0
 		}
 		$this->replies[ (int) $reply['id'] ] = $reply;
 		return true;
@@ -401,7 +413,7 @@ final class CommsController {
 		if ( $fields ) {
 			return new \WP_Error( 'tq_invalid', implode( ' ', $fields ), array( 'status' => 400, 'fields' => $fields ) );
 		}
-		$post = $this->discussions->create( (int) $request['id'], $title, $text );
+		$post = $this->discussions->create( (int) $request['id'], $title, $text, (int) $request->get_param( 'classroom' ) );
 		if ( ! $post ) {
 			return $this->status_error( 500 );
 		}

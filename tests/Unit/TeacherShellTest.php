@@ -43,6 +43,7 @@ require dirname( __DIR__, 2 ) . '/src/Domain/MenuRules.php';
 require dirname( __DIR__, 2 ) . '/src/Frontend/Home/DashboardChrome.php';
 require dirname( __DIR__, 2 ) . '/src/Frontend/LearnerMenu.php';
 require dirname( __DIR__, 2 ) . '/src/Frontend/Teacher/TeacherShell.php';
+require dirname( __DIR__, 2 ) . '/src/Frontend/Teacher/ClassroomBar.php'; // 0.17.0
 // 0.10.0: the bell is printed only while live classes are on; logged out here, so it prints ''.
 if ( ! function_exists( 'is_user_logged_in' ) ) {
 	function is_user_logged_in() {

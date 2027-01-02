@@ -32,6 +32,7 @@ use Tangnest\ThinkingQuest\Install\Migrations\Migration018Exam;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration019ReportNotes;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration020ActivitiesV4;
 use Tangnest\ThinkingQuest\Install\Migrations\Migration021Classrooms;
+use Tangnest\ThinkingQuest\Install\Migrations\Migration022ClassAccess;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -88,6 +89,9 @@ final class Migrator {
 	/** Schema with classrooms, placements and their history (0.16.0). */
 	const CLASSROOMS_SCHEMA = 21;
 
+	/** Schema with classroom access: switch table, classroom_id on sessions and posts (0.17.0). */
+	const CLASS_ACCESS_SCHEMA = 22;
+
 	/**
 	 * Numbered migrations, in order.
 	 *
@@ -116,6 +120,7 @@ final class Migrator {
 			19 => Migration019ReportNotes::class,
 			20 => Migration020ActivitiesV4::class,
 			21 => Migration021Classrooms::class,
+			22 => Migration022ClassAccess::class,
 		);
 	}
 
@@ -258,6 +263,15 @@ final class Migrator {
 	 */
 	public static function classrooms_ready() {
 		return (int) get_option( self::OPTION, 0 ) >= self::CLASSROOMS_SCHEMA;
+	}
+
+	/**
+	 * True when the stored schema has classroom access (0.17.0).
+	 *
+	 * @return bool
+	 */
+	public static function class_access_ready() {
+		return (int) get_option( self::OPTION, 0 ) >= self::CLASS_ACCESS_SCHEMA;
 	}
 
 	/**

@@ -10,6 +10,7 @@
 
 namespace Tangnest\ThinkingQuest\Frontend;
 
+use Tangnest\ThinkingQuest\Frontend\Teacher\ClassroomBar;
 use Tangnest\ThinkingQuest\Access\AccessService;
 use Tangnest\ThinkingQuest\Content\ChapterOutline;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
@@ -646,6 +647,8 @@ final class ChapterShortcode {
 				$home['top']['tshell'] = array(
 					'course'  => $this->adapter->course_title( (int) $chapter['tutor_course_id'] ),
 					'learner' => $lesson_url . '#tq-home',
+					'classes' => $this->access instanceof \Tangnest\ThinkingQuest\Access\AccessService ? ( new ClassroomBar( $this->access ) )->data( (int) $chapter['tutor_course_id'] ) : null, // 0.17.0
+					'back'    => $teacher_base,
 				);
 			}
 		}

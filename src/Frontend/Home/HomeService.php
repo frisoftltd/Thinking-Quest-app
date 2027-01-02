@@ -11,6 +11,8 @@
 namespace Tangnest\ThinkingQuest\Frontend\Home;
 
 use Tangnest\ThinkingQuest\Access\Capabilities;
+use Tangnest\ThinkingQuest\Access\ClassScope;
+use Tangnest\ThinkingQuest\Integration\ClassroomInfo;
 use Tangnest\ThinkingQuest\Data\ChapterRepository;
 use Tangnest\ThinkingQuest\Domain\BadgeState;
 use Tangnest\ThinkingQuest\Domain\ExamState;
@@ -47,6 +49,9 @@ final class HomeService {
 
 	/** @var LiveService|null 0.10.0: the "Next class" card. */
 	private $live = null;
+
+	/** @var ClassScope|null 0.17.0: the "Your class" card (switch on only). */
+	private $classes = null;
 
 	public function __construct( TutorAdapter $adapter, ChapterRepository $chapters ) {
 		$this->adapter  = $adapter;
@@ -91,6 +96,38 @@ final class HomeService {
 				)
 			);
 		}
+		return $p;
+	}
+
+	/**
+	 * 0.17.0.
+	 *
+	 * @param ClassScope $classes Classroom scope.
+	 */
+	public function set_classes( ClassScope $classes ) {
+		$this->classes = $classes;
+	}
+
+	/**
+	 * 0.17.0: "Your class" (classroom name, teacher, weekly time, next class) while the course's
+	 * switch "Teachers see only their own classrooms" is on. A learner without a classroom sees
+	 * "Your teacher and class time will appear here soon." Switch off: the panel is unchanged.
+	 * Only the learner's own classroom; never other learners.
+	 *
+	 * @param array $p      Panel.
+	 * @param int   $course Course.
+	 * @return array
+	 */
+	private function with_classroom( $p, $course ) {
+		if ( ! $this->classes || ! isset( $p['state'] ) || in_array( $p['state'], array( 'error', 'empty' ), true ) || ! $this->classes->is_on( (int) $course ) ) {
+			return $p;
+		}
+		$card = array(
+			'type' => 'classroom',
+			'info' => ClassroomInfo::for_learner( (int) get_current_user_id(), (int) $course ),
+		);
+		$at   = ( isset( $p['cards'][0]['type'] ) && 'live' === $p['cards'][0]['type'] ) ? 1 : 0;
+		array_splice( $p['cards'], $at, 0, array( $card ) );
 		return $p;
 	}
 
@@ -289,7 +326,7 @@ final class HomeService {
 		try {
 			foreach ( $this->providers as $provider ) {
 				if ( $provider->supports( (int) $course_id ) ) {
-					return $this->with_badges( $this->with_comms( $this->with_live( $provider->panel( $course, $this->cache['user'], (int) $chapter_id ), (int) $course_id, false ) ), false );
+					return $this->with_classroom( $this->with_badges( $this->with_comms( $this->with_live( $provider->panel( $course, $this->cache['user'], (int) $chapter_id ), (int) $course_id, false ) ), false ), (int) $course_id );
 				}
 			}
 		} catch ( \Throwable $e ) {
