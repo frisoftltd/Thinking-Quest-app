@@ -2,10 +2,12 @@
 
 ## Version
 
-- Released: 0.17.0 (per course switch "Teachers see only their own classrooms", off by default; with it on a teacher
+- Released: 0.17.1 (look fixes on the activity screens; "Turn off" for "Teachers see only their own classrooms" asks
+  first on a confirm page; no migration, schema 22).
+- Previous: 0.17.0 (per course switch "Teachers see only their own classrooms", off by default; with it on a teacher
   sees only the learners of their classrooms on every Thinking Quest screen; classroom live classes and topics;
-  "My classrooms" in the teacher bar; "Your class" on learner Home; Tutor's learner pages redirect for these teachers).
-- Previous: 0.16.0 (classrooms and placements: administrator screen Thinking Quest → Classrooms, rounds of 5,
+  "My classrooms" in the teacher bar; "Your class" on learner Home; Tutor's learner pages redirect for these teachers),
+  0.16.0 (classrooms and placements: administrator screen Thinking Quest → Classrooms, rounds of 5,
   exception, move, remove, change teacher, pause, archive; nothing changed for teachers or learners),
   0.15.0 (Chapter 1 activity corrections: robot marker, blocks, practices, launch panel, automatic
   matching in Activity 2, prediction lock, missing-work notice, return to Home after submit; content version 4),
@@ -1108,6 +1110,24 @@ Restyled pages (allow-list, light mode only): my-courses, quiz-attempts, announc
 account (Profile, Settings), assignments, certificate, analytics, zoom, google-meet, my-bundles,
 bundles. Not restyled: Tutor's Home (also through the escape hatch), builders, any other page.
 
+### Look fixes and the Turn off confirm page (0.17.1)
+
+Brief (pasted, not in the repo). No migration (schema 22). No answer, question text, access rule or stored data
+changed; no Tutor file edited.
+
+- Activity screens, `work.css` only (block "0.17.1 look fixes" at the end): the `.tq-work.tq-work p` reset outranked
+  the old spacing rules of the launch text, "Position from START" and the yellow help text, so they are restated with
+  more weight (8 to 12 px, as elsewhere). The arrow of a launch link gets 8px before it (the link is a flex box, so
+  the space in the arrow text was dropped). The run checkbox gets 10px after it (its label is display:block, so the
+  flex gap never applied) and its missing-work outline sits 2px out. On a phone (container up to 670px) the
+  "View test N" cell and button lose their side padding and the button is as wide as its text, at the left.
+- Classrooms screen: "Turn off" in the On box still posts to `tq_cr_switch` with on=0 (same nonce, `guard()`), but
+  without the new `confirmed=1` field the handler only redirects to `view=access_off` and changes nothing. That page
+  (administrators only, like the whole screen) says every instructor of the course sees all learners again and that
+  classroom topics and live classes, with their join links, become visible to the whole course; "Turn off" posts
+  on=0 with confirmed=1, "Keep it on" goes back to the overview. Already off = a short line, no form.
+- Rollback: install the 0.17.0 zip. Nothing stored changes; "Turn off" is one click again.
+
 ### Teachers see only their own classrooms (0.17.0)
 
 Brief (pasted, not in the repo) plus Part C of the handoff. Migration 22 (schema 22). Switch off (the default) =
@@ -1591,6 +1611,21 @@ Who gets what (only while "New Home dashboard" is on):
 
 
 ## Tests run
+
+- 0.17.1, outside the repo unless named: `php -l` on every touched PHP file; unit tests 44 suites, 3108 checks (PHP 32
+  suites 2421, JS 12 suites 687). Database flow (`tests/Browser/v0171/gen_flow0171.py`: flow0170 plus Phase AC
+  before CA10; throwaway MariaDB) 1769 of 1769: acceptance rows 2 (one classroom, one learner: 1/25, 24 open seats,
+  the teacher sees that one learner), 16 (cards by activity and the activity queues stay in the chosen classroom),
+  18 (two siblings in different classrooms each see only their own) and 20 (enrolment ended with the switch on: seat
+  freed, access gone, work kept, back through Unassigned), and the Turn off confirm page (the overview button has no
+  confirm field; first click = redirect, nothing changed, no history row; the page text and both buttons; an
+  instructor and an expired form are refused; the second click turns it off with one history row and no
+  notification; already off = no form); CA10 then runs on the switch turned off this way. Browser (headless Edge):
+  the 0.15.0 groups layout, practice, a2 (match table) and notice (missing work) at 1440 and 390 all pass;
+  `tests/Browser/v0171/look0171.py` (the six places measured, the confirm page with the keyboard) 18 of 18 at 1440
+  and 19 of 19 at 390. On this small PC Edge's GPU process stalls now and then (clicks and screenshots time out
+  waiting for a frame while the page itself is stable), so look0171 runs with --disable-gpu, one width per run.
+  Pictures in Downloads\tq-0.17.1-pictures (synthetic). Leak checks: 0 NEW.
 
 - 0.17.0, outside the repo unless named: `php -l` on every touched PHP file; unit tests 44 suites, 3108 checks (PHP 32
   suites 2421, JS 12 suites 687). Database flow (`tests/Browser/v0170/gen_flow0170.py`: the whole 0.15.0 flow with
@@ -2211,6 +2246,16 @@ Teachers see only their own classrooms (0.17.0) — NOT RUN (owner, after the re
     its live class has no Join link.
 11. Give Teacher A a second classroom: "My classrooms" appears; choosing one narrows the lists.
 12. Turn the switch off: everything is as in step 1.
+
+Look fixes and Turn off confirm (0.17.1) — NOT RUN (owner, after the release; made-up accounts only):
+1. Update Now; plugin 0.17.1; `tq_db_version` stays 22.
+2. At 1440 and on a phone, as a made-up learner: the text under "Open VEXcode VR" has space above it; the arrows of
+   "Open VEXcode VR" and "Official VEX activity" have a space before them; both practices: the maps do not touch
+   Reset or "Position from START", and "Position from START" does not touch the compass.
+3. Submit Activity 3 without ticking "I ran the program": the outline does not cover the "I"; the yellow help text
+   has space on the left. Activity 2 Compare on a phone: "View test N" starts at the left edge.
+4. Classrooms, switch on: click "Turn off": the confirm page opens and the switch is still on (reload the overview);
+   "Keep it on" goes back; "Turn off" on the confirm page turns it off.
 
 Classrooms (0.16.0) — NOT RUN (owner, after the release; backup first; made-up accounts only):
 1. Update Now; plugin 0.16.0; `tq_db_version` = 21; Thinking Quest → Classrooms opens for an administrator only.
@@ -3050,7 +3095,7 @@ Phase 1 and earlier:
 
 Now: on staging, run the staging test at the top of "Tests NOT RUN" (27 steps, made-up accounts only; backup
 first), the 0.14.2 one-font list, the 0.15.0 activity-corrections list (12 steps) and the 0.16.0 classrooms list
-(12 steps) and the 0.17.0 list (12 steps), writing PASSED / FAILED.
+(12 steps), the 0.17.0 list (12 steps) and the 0.17.1 list (4 steps), writing PASSED / FAILED.
 
 After the 0.13.0 release: on staging, take a database backup, upload the checked chapter file on the Private
 content page, update, check `tq_db_version` = 18 (migration 18), run the 0.13.0 NOT RUN list (made-up accounts

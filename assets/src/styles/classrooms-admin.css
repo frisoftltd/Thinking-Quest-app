@@ -61,3 +61,6 @@
 .tq-cr .tq-cr__confirm {
 	margin-top: 18px;
 }
+/* 0.17.1: the Turn off confirm page, one consequence per line. */
+.tq-cr .tq-cr__offlist { max-width: 60rem; margin: 0 0 12px 1.8em; padding: 0; list-style: disc outside; }
+.tq-cr .tq-cr__offlist li { margin-bottom: 6px; }

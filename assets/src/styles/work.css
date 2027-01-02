@@ -4164,3 +4164,19 @@ body.tq-keyboard .tq-work--act3 .tq-a3__h2:focus-visible {
 	.tq-rev__a3 .tq-a3m__row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 	.tq-rev__a3 .tq-a3m__head { grid-column: 1 / -1; }
 }
+/* 0.17.1 look fixes. The .tq-work.tq-work p reset outranked the spacing below, so it is restated with more weight. */
+.tq-work.tq-work--act3 p.tq-a3__launch-text { margin: 10px 0 4px; }
+.tq-work.tq-work--act3 .tq-a3__launch--short p.tq-a3__launch-text { margin: 0 0 10px; }
+.tq-work--act3 .tq-a3__launch-btn + .tq-a3__launch-help { margin-top: 8px; }
+.tq-work--act3 a.tq-a3__btn > span[aria-hidden="true"] { margin-left: 8px; }
+.tq-work.tq-work--act3 p.tq-a3__ppos { margin: 6px 0 0; }
+.tq-work.tq-work--act3 .tq-a3__pmap + p.tq-a3__ppos,
+.tq-work.tq-work--act3 .tq-a3__c8 + p.tq-a3__ppos { margin-top: 10px; }
+.tq-work--act3 .tq-a3__pview > .tq-a3__pctl + .tq-a3__pmap { margin-top: 12px; }
+.tq-work.tq-work--act3 .tq-a3__tick .tq-a3__check { margin: 0 10px 0 0; vertical-align: middle; }
+.tq-work.tq-work--act3 .tq-a3__tick .tq-a3__check.tq-a3__need { outline-offset: 2px; }
+.tq-work.tq-work--act3 p.tq-a3n__inline { margin: 6px 0 10px; padding: 8px 12px; }
+@container (max-width: 670px) {
+	.tq-work--act3 .tq-a3m__row > .tq-a3m__cell:not(.tq-a3m__cell--pred):not(.tq-a3m__cell--saw) { padding-left: 0; padding-right: 0; }
+	.tq-work--act3 .tq-a3m__row > .tq-a3m__cell .tq-a3__link { align-self: flex-start; padding-left: 0; padding-right: 0; text-align: left; }
+}

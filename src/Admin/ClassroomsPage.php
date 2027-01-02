@@ -139,13 +139,16 @@ final class ClassroomsPage {
 			return;
 		}
 		$view = $this->get_key( 'view' );
-		if ( 'access' !== $view ) {
+		if ( 'access' !== $view && 'access_off' !== $view ) {
 			$this->render_access_box( $course );
 		}
 		$data = $this->service->overview( $course );
 		switch ( $view ) {
 			case 'access':
 				$this->render_access_check( $course ); // 0.17.0
+				break;
+			case 'access_off':
+				$this->render_access_off( $course ); // 0.17.1
 				break;
 			case 'create':
 				$this->render_form( $data, null );
@@ -325,6 +328,38 @@ final class ClassroomsPage {
 	}
 
 	/**
+	 * The confirm page before turning the switch off (0.17.1). Nothing changes until "Turn off" here.
+	 *
+	 * @param int $course Course.
+	 */
+	private function render_access_off( $course ) {
+		echo '<h2>' . esc_html__( 'Turn off "Teachers see only their own classrooms"?', 'tangnest-thinking-quest' ) . '</h2>';
+		if ( ! $this->classes || ! $this->classes->ready() ) {
+			echo '<p>' . esc_html__( 'This is available after the database update (schema 22). Reload this page.', 'tangnest-thinking-quest' ) . '</p>';
+			$this->back_link( $course );
+			return;
+		}
+		if ( ! $this->classes->is_on( $course ) ) {
+			echo '<p>' . esc_html__( 'This is already off for this course.', 'tangnest-thinking-quest' ) . '</p>';
+			$this->back_link( $course );
+			return;
+		}
+		echo '<div class="tq-cr__check">';
+		echo '<p>' . esc_html__( 'When you turn this off:', 'tangnest-thinking-quest' ) . '</p>';
+		echo '<ul class="tq-cr__offlist">';
+		echo '<li>' . esc_html__( 'Every instructor of the course sees all learners again: their reviews, messages, files, badges, examinations and reports.', 'tangnest-thinking-quest' ) . '</li>';
+		echo '<li>' . esc_html__( 'Classroom discussion topics and classroom live classes, with their join links, become visible to the whole course.', 'tangnest-thinking-quest' ) . '</li>';
+		echo '</ul>';
+		echo '<p>' . esc_html__( 'Nothing is deleted. Classrooms and placements stay, and you can turn it on again later.', 'tangnest-thinking-quest' ) . '</p>';
+		echo '</div>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="tq-cr__confirm">';
+		echo '<input type="hidden" name="action" value="tq_cr_switch"><input type="hidden" name="course" value="' . esc_attr( (string) $course ) . '"><input type="hidden" name="on" value="0"><input type="hidden" name="confirmed" value="1">';
+		wp_nonce_field( ClassroomService::NONCE );
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Turn off', 'tangnest-thinking-quest' ) . '</button> ';
+		echo '<a class="button" href="' . esc_url( self::url( array( 'course' => $course ) ) ) . '">' . esc_html__( 'Keep it on', 'tangnest-thinking-quest' ) . '</a></p></form>';
+	}
+
+	/**
 	 * Open reviews of learners without a classroom (administrators handle them).
 	 *
 	 * @param int $course Course.
@@ -368,11 +403,16 @@ final class ClassroomsPage {
 	}
 
 	/**
-	 * Turn the switch on (from the check page) or off.
+	 * Turn the switch on (from the check page) or off (from the confirm page: 0.17.1).
+	 * A "Turn off" without the confirm field only opens the confirm page and changes nothing.
 	 */
 	public function handle_switch() {
 		$this->guard();
 		$course = $this->post_int( 'course' );
+		if ( 1 !== $this->post_int( 'on' ) && 1 !== $this->post_int( 'confirmed' ) ) {
+			wp_safe_redirect( self::url( array( 'course' => $course, 'view' => 'access_off' ) ) );
+			exit;
+		}
 		$r      = $this->service->set_switch( $course, 1 === $this->post_int( 'on' ), $this->nonce() );
 		$this->finish( $r, array( 'course' => $course ) );
 	}
